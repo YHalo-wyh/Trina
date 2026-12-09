@@ -219,7 +219,7 @@ class TestTerminalUI(unittest.TestCase):
         body = clean_text(text)
         # 标志与字标都由上下半块像素合成，彩色模式只出现 ▀/▄。
         self.assertIn("▀", body)
-        self.assertEqual(clean_text(text).splitlines()[-1].strip(), f"v{__version__}")
+        self.assertIn(f"v{__version__}", clean_text(text))
         self.assertNotIn("睡莲紫雾", text)
         self.assertNotIn("模型", text)
         self.assertNotIn("/play", text)

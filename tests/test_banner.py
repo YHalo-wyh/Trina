@@ -19,12 +19,15 @@ class BannerTests(unittest.TestCase):
                                     for character in text))
                 self.assertNotIn("\x1b[", text)
                 if width >= 40:
-                    characters = set("".join(text.splitlines()[:-1]))
+                    body = "".join(line for line in text.splitlines()[:-1]
+                                   if f"v{__version__}" not in line)
+                    characters = set(body)
                     # 无色模式靠 ▀▄█ 的覆盖率画轮廓，不再有实心 ▓。
                     self.assertLessEqual(characters, set(" █▀▄▓I╲╱_|/-\\"))
                     self.assertTrue({"▀", "▄"} <= characters)
                 self.assertLessEqual(max(map(len, text.splitlines())), width)
-                self.assertEqual(text.splitlines()[-1].strip(), f"v{__version__}")
+                # 版本号贴在字标下方，不再固定在最后一行。
+                self.assertIn(f"v{__version__}", text)
         # 宽屏多出右侧字标，高度不变但宽度更大。
         self.assertGreater(max(map(len, render_home(width=88).splitlines())),
                            max(map(len, render_home(width=40).splitlines())))

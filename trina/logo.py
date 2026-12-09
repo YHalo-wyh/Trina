@@ -54,19 +54,17 @@ MARK = (
 )
 
 #: 参考图重采样得到的字标网格（34×12 像素）。
+#: 参考图重采样得到的字标网格（30×9 像素）。
 TEXT = (
-    "WWWWWWW         WW                ",
-    "WWWWWWW         WW                ",
-    "WWWWWWW         WW                ",
-    "   W                              ",
-    "   W    WWWWW  WWW  WWWWW   WWWWW ",
-    "   W    WWWWWW WWW  WWWWWWW WWWWWW",
-    "   W    WWW WW  WW  WW   WW     WW",
-    "   W    WW      WW  WW   WW  WWWWW",
-    "   W    WW      WW  WW   WW WWWWWW",
-    "   W    WW      WW  WW   WW W   WW",
-    "   W    WW     WWWW WW   WW WWWWWW",
-    "   W    WW     WWWW WW   WW  WWWWW",
+    "WWWWWW        WW              ",
+    "WWWWWW        WW              ",
+    "  WW                          ",
+    "  WW   WWWWW WWW  WWWW   WWWW ",
+    "  WW   WW  W  WW  WW  W     WW",
+    "  WW   WW     WW  W   W  WWWWW",
+    "  WW   WW     WW  W   WWWWWWWW",
+    "  WW   WW    WWWW W   WWWWWWWW",
+    "  WW   WW    WWWW W   WW WWWWW",
 )
 
 MARK_W, MARK_H = len(MARK[0]), len(MARK)
@@ -152,10 +150,16 @@ def render(width: int = 80, *, colored: bool = False, phase: float = 0.0) -> lis
 
     if width >= CANVAS_W + 2:
         pad = " " * max(0, (width - CANVAS_W) // 2)
-        rows = [[("", pad)] + list(line) for line in lines]
-        # 版本号独占最后一行，居中排在字标下方。
+        rows = [_trim([("", pad)] + list(line)) for line in lines]
+        # 版本号贴在字标正下方那一行，不等到整块底部。
+        top = max(0, (CANVAS_H - len(TEXT)) // 2)
+        index = min(len(rows) - 1, (top + len(TEXT)) // 2 + 1)
         inner = " " * max(0, (CANVAS_W - MARK_W - GAP - len(version_line)) // 2)
-        rows.append([("", pad + " " * (MARK_W + GAP) + inner)] + version_row)
+        used = sum(len(t) for _, t in rows[index])
+        target = len(pad) + MARK_W + GAP + len(inner)
+        if used < target:
+            rows[index].append(("", " " * (target - used)))
+        rows[index].extend(version_row)
         return rows
 
     # 窄屏只保留徽记：裁掉右侧字标列。
@@ -178,6 +182,14 @@ def render(width: int = 80, *, colored: bool = False, phase: float = 0.0) -> lis
     label = "TRINA"
     pad = " " * max(0, (width - len(label)) // 2)
     return [[("", pad), (f"fg:{TEXT_INK}", label)] if colored else [("", pad + label)], version_row]
+
+
+def _trim(row: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """去掉行尾的空白片段，便于按列号右接内容。"""
+    trimmed = list(row)
+    while trimmed and not trimmed[-1][1].strip():
+        trimmed.pop()
+    return trimmed
 
 
 def plain(lines: list[list[tuple[str, str]]]) -> list[str]:
