@@ -738,16 +738,17 @@ class ConsoleSessionTests(unittest.TestCase):
         plain = ConsoleContext("运行中", "model", "/workspace", "任务")
         self.assertNotIn("⏱", "".join(value for _, value in plain.rail(88)))
 
-    def test_rail_is_a_rule_with_directory_anchored_right(self):
+    def test_rail_keeps_directory_anchored_right_without_a_rule(self):
         from trina.console_state import ConsoleContext, _cells
 
         context = ConsoleContext("运行中", "model", "C:/workspace/project", "任务",
                                  context_tokens=25_000, context_window=500_000)
         rail = context.rail(88)
         text = "".join(value for _, value in rail)
-        # 上下文占用由状态行的 CTX 方框承担，横线只剩分隔线与目录。
+        # 不再画分隔横线：整行只有填充空格与右侧目录。
         self.assertNotIn("◔", text)
-        self.assertTrue(text.startswith("─"), text)
+        self.assertNotIn("─", text)
+        self.assertTrue(text.startswith(" "), text)
         self.assertTrue(text.endswith("C:/workspace/project"), text)
         self.assertEqual(_cells(text), 88)
 

@@ -185,7 +185,8 @@ class ConsoleContext:
             fragments.append(("class:context.branch", branch))
         if workers:
             fragments.append(("class:context.workers", workers))
-        fragments.append(("class:rail", ("-" if self.ascii_mode else "─") * remaining))
+        # 不再画分隔横线：用空格占位，工作目录仍贴最右。
+        fragments.append(("", " " * remaining))
         fragments.append(("class:context.path", path_text))
         return fragments
 
