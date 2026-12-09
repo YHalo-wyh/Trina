@@ -1044,7 +1044,8 @@ class EnhancedConsoleInput:
 
     def show_home(self) -> None:
         from .terminal import render_home
-        self.write(render_home(color=not self._plain, palette=self._output_palette))
+        self.write(render_home(color=not self._plain, palette=self._output_palette,
+                                rows=self.app.output.get_size().rows))
         self._home_animation = not self._plain and self._motion == "full"
 
     def _animate_home(self) -> None:
@@ -1055,7 +1056,8 @@ class EnhancedConsoleInput:
         from .terminal import render_home
         self._home_frame = frame
         with self._content_lock:
-            chunk = render_home(color=True, phase=frame * .3, palette=self._output_palette)
+            chunk = render_home(color=True, phase=frame * .3, palette=self._output_palette,
+                                rows=self.app.output.get_size().rows)
             self._chunks[0] = chunk
             self._char_count = len(chunk)
             self.transcript_control.invalidate_from(0)

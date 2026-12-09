@@ -456,8 +456,11 @@ def _render_tool_box_fragments(title: str, arguments: str, output: str, stderr: 
 
 
 def render_home(*, width: int | None = None, color: bool = False, phase: float = 0,
-                palette: Palette = "trina") -> str:
-    """首页显示睡莲月牙标志与右侧字标；Saturn 皮肤改用行星加块状字标。"""
+                palette: Palette = "trina", rows: int | None = None) -> str:
+    """首页显示睡莲月牙标志与右侧字标；Saturn 皮肤改用行星加块状字标。
+
+    传入 ``rows`` 时按可视行数上下留白，让标志落在终端垂直中间。
+    """
     from . import __version__
     from .banner import render_version
     from .ui_theme import theme_name
@@ -483,6 +486,11 @@ def render_home(*, width: int | None = None, color: bool = False, phase: float =
             # 无色模式直接拼字符，避免混入 SGR 复位序列。
             logo = "\n".join("".join(text for _, text in line) for line in mark)
     # 默认标志自带版本号，不再重复追加。
+    if rows is not None and rows > 0:
+        used = logo.count("\n") + 1
+        pad = max(0, (rows - used) // 2)
+        if pad:
+            logo = "\n" * pad + logo
     value = logo + "\n"
     return _responsive(value, lambda new_width: str(render_home(
         width=new_width, color=color, phase=phase, palette=palette)), requested_width)

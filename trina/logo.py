@@ -24,41 +24,55 @@ TEXT_INK = "#FFFFFF"
 VERSION_INK = "#8A8A93"
 
 #: 参考图重采样得到的徽记网格（14×16 像素）。
+#: 参考图重采样得到的徽记网格（18×24 像素）。
 MARK = (
-    '    pmmpprr   ',
-    '  rlmr      pp',
-    ' rlp   pp   pp',
-    ' lp  prlWrp   ',
-    'rl  plcWWclp  ',
-    'mp pmlcWWclmpr',
-    'm  rppmmmmppr ',
-    'p  pcccllcccm ',
-    'rr plppWWpplp ',
-    ' r     cW     ',
-    '       cWr    ',
-    '  pp   cWr    ',
-    '  rp   cWr    ',
-    '    r rmmr    ',
-    'rr rprrrrrrpr ',
-    'pp    rrrr    ',
+    "      plmmmpr     ",
+    "    rllp     r  r ",
+    "   pcm         rlp",
+    "  pcm     m    rlp",
+    " rlm     pWp      ",
+    " ml   rmrcWlrm    ",
+    " lp  rplcWWWclpr  ",
+    "rl  rpllcWcWclmpr ",
+    "mm rmmmlcWWWclmmm ",
+    "lp  rppmllllmpppr ",
+    "m   rppppppppppp  ",
+    "p   mWWWWWWWWWWWr ",
+    "rr  pcmppcWlpplcr ",
+    "rp       cWl      ",
+    " rr      cWl      ",
+    "  r      cWl      ",
+    "   r     cWl      ",
+    "  rlmr   cWl      ",
+    "   mp    cWl      ",
+    "         cWl      ",
+    "     r rrpmprr r  ",
+    "    rprrppppr rp  ",
+    "mmp  rrrprrrrrrr  ",
+    "rr       rpr      ",
 )
 
-#: 参考图重采样得到的字标网格（28×9 像素）。
+#: 参考图重采样得到的字标网格（32×14 像素）。
 TEXT = (
-    'WWWWWW       W              ',
-    'WWWWWW       W              ',
-    '  WW     W       WWW   WWW  ',
-    '  WW  WWWWW WW  WWWWW  WWWW ',
-    '  WW  WWW W  W  WW  WW    WW',
-    '  WW  WW     W  WW  WW WWWW ',
-    '  WW  WW     WW WW  WWWW  WW',
-    '  WW  WW    WWWWWW  WW WWWWW',
-    '  W    W    WWW  W  W  WWWW ',
+    "WWWWWWW        W                ",
+    "WWWWWWW        WW               ",
+    "WWWWWWW        W                ",
+    "  WW                            ",
+    "  WW   WW WW  WW   WWWW   WWWW  ",
+    "  WW   WWWWWW WWW  WWWWW  WWWW  ",
+    "  WW   WWWWWW WWW  WWWWWW    WW ",
+    "  WW   WWW WW  WW  W   WW     W ",
+    "  WW   WW      WW  W   WW WWWWW ",
+    "  WW   WW      WW  W   WW WWWWW ",
+    "  WW   WW      W   W   WWWW  WW ",
+    "  WW   WW     WWW  W   WWWW   W ",
+    "  WW   WW    WWWWW W   WW WWWWW ",
+    "  WW   WW    WWWWW W   WW WWWWW ",
 )
 
 MARK_W, MARK_H = len(MARK[0]), len(MARK)
 TEXT_W, TEXT_H = len(TEXT[0]), len(TEXT)
-GAP = 2
+GAP = 3
 CANVAS_W, CANVAS_H = MARK_W + GAP + TEXT_W, MARK_H
 
 
