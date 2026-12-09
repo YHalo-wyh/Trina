@@ -875,6 +875,15 @@ class EnhancedConsoleInput:
         self.tasks_window = Window(FormattedTextControl(self._tasks), wrap_lines=False,
                                    dont_extend_height=True, height=self._tasks_height)
         self.input_window = Window(control, wrap_lines=True, height=Dimension(min=1, max=5), dont_extend_height=True)
+        # 输入区用圆角矩形包住：左右两列竖线由 Window(char=…) 逐行铺满，
+        # 上下边框随终端宽度重算，状态行留在框内右侧对齐。窄屏不加边框，
+        # 避免两列竖线把本来就紧张的底栏内容挤掉。
+        self.input_frame_left = Window(char="│" if not plain else "|",
+                                       width=lambda: 1 if self._framed() else 0, style="class:frame.border")
+        self.input_frame_right = Window(char="│" if not plain else "|",
+                                        width=lambda: 1 if self._framed() else 0, style="class:frame.border")
+        self.input_frame_pad_left = Window(width=lambda: 1 if self._framed() else 0)
+        self.input_frame_pad_right = Window(width=lambda: 1 if self._framed() else 0)
         self.usage_window = Window(
             FormattedTextControl(self._usage), wrap_lines=False, dont_extend_height=True,
             height=lambda: self._usage_height(),
@@ -888,16 +897,24 @@ class EnhancedConsoleInput:
                 ConditionalContainer(self.tasks_window, Condition(lambda: self._tasks_height() > 0)),
                 self.activity_window,
                 Window(FormattedTextControl(self._rail), height=1, wrap_lines=False),
-                self.input_window,
-                ConditionalContainer(
-                    Window(FormattedTextControl(self._menu), wrap_lines=False, dont_extend_height=True,
-                           height=lambda: self._menu_height()),
-                    Condition(lambda: self._menu_height() > 0)),
-                Window(FormattedTextControl(self._status), height=self._status_height, wrap_lines=False),
-                ConditionalContainer(
-                    Window(FormattedTextControl(self._hud), wrap_lines=False, dont_extend_height=True,
-                           height=lambda: self._hud_height()),
-                    Condition(lambda: self._hud_height() > 0)),
+                Window(FormattedTextControl(self._input_frame_top), height=lambda: 1 if self._framed() else 0,
+                       wrap_lines=False),
+                VSplit([
+                    self.input_frame_left,
+                    self.input_frame_pad_left,
+                    HSplit([
+                        self.input_window,
+                        ConditionalContainer(
+                            Window(FormattedTextControl(self._menu), wrap_lines=False, dont_extend_height=True,
+                                   height=lambda: self._menu_height()),
+                            Condition(lambda: self._menu_height() > 0)),
+                        Window(FormattedTextControl(self._status), height=self._status_height, wrap_lines=False),
+                    ]),
+                    self.input_frame_pad_right,
+                    self.input_frame_right,
+                ]),
+                Window(FormattedTextControl(self._input_frame_bottom), height=lambda: 1 if self._framed() else 0,
+                       wrap_lines=False),
                 ConditionalContainer(self.usage_window, Condition(lambda: self.context is None)),
             ])
         toast = ConditionalContainer(
@@ -1196,18 +1213,43 @@ class EnhancedConsoleInput:
         menu_height = self._menu_height() if count else 0
         if not menu_height:
             return count
-        # 为正文、活动栏、横线和最多三行输入留出空间。
-        reserved = (menu_height + self._status_height() + self._usage_height() + 6
-                    + int(self._update_notice is not None) + self._hud_height())
+        # 为正文、活动栏、横线和输入框上下边框留出空间。
+        reserved = (menu_height + self._status_height() + self._usage_height() + 8
+                    + int(self._update_notice is not None))
         return max(0, min(count, self.app.output.get_size().rows - reserved))
+
+    def _frame_width(self) -> int:
+        """输入框整宽：左右各一格竖线，中间是内容区。"""
+        return max(8, self.app.output.get_size().columns)
+
+    def _framed(self) -> bool:
+        """窄屏不加边框：两列竖线会把底栏内容挤掉，此时保持原样。"""
+        return self.app.output.get_size().columns >= 40
+
+    def _input_frame_top(self):
+        if not self._framed():
+            return []
+        width = self._frame_width()
+        if self._plain:
+            return [("class:frame.border", "+" + "-" * (width - 2) + "+")]
+        return [("class:frame.border", "╭" + "─" * (width - 2) + "╮")]
+
+    def _input_frame_bottom(self):
+        if not self._framed():
+            return []
+        width = self._frame_width()
+        if self._plain:
+            return [("class:frame.border", "+" + "-" * (width - 2) + "+")]
+        return [("class:frame.border", "╰" + "─" * (width - 2) + "╯")]
 
     def _status(self):
         from .terminal import clean_text
+        inner = max(1, self._frame_width() - (4 if self._framed() else 0))
         if self.context is not None:
-            fragments = self._context_view().footer(self.app.output.get_size().columns)
+            fragments = self._context_view().footer(inner)
             if not self._mouse_enabled:
                 from .console_state import _fit_cells
-                fragments += [("class:context.label", "\n" + _fit_cells("原生选取模式 · F2 恢复滚动", self.app.output.get_size().columns))]
+                fragments += [("class:context.label", "\n" + _fit_cells("原生选取模式 · F2 恢复滚动", inner))]
             return fragments
         native = " · 原生选取模式 · F2 恢复滚动" if not self._mouse_enabled else ""
         return [("class:status", clean_text(self.status()).replace("\n", " ") + native)]
@@ -1239,45 +1281,6 @@ class EnhancedConsoleInput:
         size = self.app.output.get_size()
         text = self.usage(size.columns, size.rows < 16)
         return 1 if text else 0
-
-    def _hud_snapshot(self):
-        """HUD 与皮肤无关：彩色终端且已接入上下文就显示，ASCII 与 --plain 关闭。"""
-        if self.context is None or self._plain:
-            return None
-        from .ui_theme import ascii_mode
-        if ascii_mode(self._output_palette):
-            return None
-        from .hud import Snapshot
-        view = self._context_view()
-        return Snapshot(context_tokens=view.context_tokens, context_window=view.context_window,
-                        cache_rate=view.cache_rate, threshold=view.threshold,
-                        tps=view.tps, live=view.live)
-
-    def _hud_lines(self) -> list[list[tuple[str, str]]]:
-        """同一帧内高度与内容都要问一次，按终端尺寸与快照缓存结果。"""
-        snapshot = self._hud_snapshot()
-        if snapshot is None:
-            return []
-        size = self.app.output.get_size()
-        key = (size.columns, size.rows, snapshot)
-        cached = getattr(self, "_hud_cache", None)
-        if cached is not None and cached[0] == key:
-            return cached[1]
-        from .hud import render
-        lines = render(snapshot, size.columns, rows=size.rows)
-        self._hud_cache = (key, lines)
-        return lines
-
-    def _hud_height(self) -> int:
-        return len(self._hud_lines())
-
-    def _hud(self):
-        fragments: list[tuple[str, str]] = []
-        for index, line in enumerate(self._hud_lines()):
-            if index:
-                fragments.append(("", "\n"))
-            fragments.extend(line)
-        return fragments
 
     def _activity(self):
         from .terminal import clean_text

@@ -104,13 +104,6 @@ def ui_style(value: str | Callable[[], str], *, plain: bool = False) -> dict[str
         "field": f"bg:{colors['ink']} {colors['text']}",
         "button.focused": f"bg:{colors['surface']} {colors['text']} bold",
         "running": colors["running"], "success": colors["success"], "error": colors["error"],
-        "hud.rule": colors["border"], "hud.title": "bold " + colors["primary"],
-        "hud.label": "bold " + colors["muted"], "hud.dim": colors["muted"],
-        "hud.value": "bold " + colors["text"], "hud.compact": colors["muted"],
-        "hud.context": colors["primary"], "hud.context.gold": "bold " + colors["waiting"],
-        "hud.cache": colors["secondary"], "hud.ring.off": colors["border"],
-        "hud.gold": "bold " + colors["waiting"], "hud.alert": "bold " + colors["error"],
-        "hud.live": "bold " + colors["success"],
     }
 
 

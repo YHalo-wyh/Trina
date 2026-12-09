@@ -307,43 +307,10 @@ Python/JSON 等无跨行状态的常规代码行使用有界高亮缓存；检�
 | 五行块状字标与副标题 | `TRINA` 同款块字体，按列金到浅金渐变，副标题走星环青 |
 | `ORBITAL TELEMETRY` 金色大写分区 | `section_header()` / `rule()` / `field()` |
 | `╭─ Saturn ─╮` 与 `│ ◎ > … │` | `composer_top()` / `composer_row()` / `composer_bottom()`，宽度严格等于入参 |
-| `CTX ░░░░░░░░ 42%` | 轨道仪表 `gauge()`：卫星位置即已用比例，`◉` 表示越过 85%，同时接进 `ConsoleContext.rail()` |
+| `CTX ░░░░░░░░ 42%` | `context_telemetry()`，同时接进 `ConsoleContext.rail()` |
 | `◎ main`、`▸└─ ⠋ reviewer` | `satellite_rows()`、`spinner_for()`、`ROOT_GLYPH` / `TREE_GLYPH` |
 | `#f0c674` / `#22d3ee` / `#1e293b` | `theme_palette()` 与 `output_palette()`，被 `ui_theme` 和 `output_styles` 直接引用，避免两处色值漂移 |
 
 两处刻意与参考实现不同：仪表用 `▓/░` 同时区分已用与未用，不靠颜色单独承载状态，`--plain` 与 ASCII 主题下仍可读；窄窗口继续沿用原有三档字标，不为皮肤新增行数。模块只返回字符，`colored=False` 时不含 SGR，字符布局与彩色时逐列一致。
 
 回归见 `tests/test_saturn_skin.py`，字符预览见[证据](../evidence/20261209-saturn-skin/preview.txt)。
-
-### 输入区下方的 HUD
-
-启用 Saturn 皮肤且终端高度 ≥ 30 行时，输入区下边框之后多出一块 HUD（`trina/hud.py`）：
-
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-                         TRINA · MOONLIT HUD
-                          CONTEXT       CACHE
-                          ⣠⣤⣤⣤⣤⡀         ⢀⣤⣤⣤⣄
-                        ⣰⣿⠟⠉⠙⠛⠿⣿⣷⡀      ⢰⣿⠋ ⠉⢻⣷
-                       ⢸⣿⠁     ⠘⣿⣿      ⢸⣷⡀  ⣰⣿
-                       ⢸⣿       ⢻⣿       ⠙⠿⠷⠿⠟⠁
-                       ⠈⢻⣷⣄   ⢀⣴⣿⠋        ◉ 92%
-                         ⠉⠻⠿⠿⠿⠿⠋⠁       HIT RATE
-                           ◉ 68%
-                         340k/500k
-          Remaining 160k    Pressure NORMAL    Threshold 80%
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- TPS  34.2 tok/s                                     ● LIVE
-```
-
-| 组件 | 规则 |
-|---|---|
-| Context 圆环 | 24 段盲文点阵，点亮段数按实际比例取整；越过压缩阈值整环转金色 |
-| Cache 圆环 | 18 段，取自供应商报告的缓存命中率，没有报告显示 `--` |
-| 压力 | `NORMAL` / `ELEVATED`（越过阈值）/ `CRITICAL`（≥ 90%） |
-| 剩余与阈值 | `Remaining` 为窗口减已用，`Threshold` 取自 `llm.compaction_threshold` |
-| TPS | 只显示实测输出速率：首个流事件到返回用量的时长，纳秒级请求（< 50ms）不记录 |
-| 刷新 | 跟随主界面 `refresh_interval`（`full` 动效下 0.2s），不额外起定时器 |
-| 退化 | 高度 < 30 行或宽度不足时压成一行 `◉ 68% · C 92% · 34.2 t/s` |
-
-HUD 只读已经发生的事实：不预测剩余轮次、不画趋势曲线，缺失的用量显示 `--`。回归见 `tests/test_hud.py`。

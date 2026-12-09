@@ -1,43 +1,28 @@
 python : .........................................................................ssssssssss...........................
 .......................................................................................................................
-..............................................................Exception in callback 
-_Win32Handles.add_win32_handle.<locals>.ready() at D:\python310\lib\site-packages\prompt_toolkit\input\win32.py:728
+..................................................................................s....................................
+.......................................................................................................................
+.......................................................................................................................
+.......................................................................................................................
+.......................................................................................................................
+.......................................................................................................................
+..............................................
 At line:1 char:194
 + ... NG='utf-8'; python -m unittest discover -s tests *> evidence\20261209 ...
 +                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (..................ut\win32.py:728:String) [], RemoteException
+    + CategoryInfo          : NotSpecified: (.................................:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
  
-handle: <Handle _Win32Handles.add_win32_handle.<locals>.ready() at 
-D:\python310\lib\site-packages\prompt_toolkit\input\win32.py:728>
-Traceback (most recent call last):
-  File "D:\python310\lib\asyncio\events.py", line 80, in _run
-    self._context.run(self._callback, *self._args)
-  File "D:\python310\lib\site-packages\prompt_toolkit\input\win32.py", line 733, in ready
-    run_in_executor_with_context(wait, loop=loop)
-  File "D:\python310\lib\site-packages\prompt_toolkit\eventloop\utils.py", line 34, in run_in_executor_with_context
-    return loop.run_in_executor(None, ctx.run, func, *args)
-  File "D:\python310\lib\asyncio\base_events.py", line 814, in run_in_executor
-    self._check_default_executor()
-  File "D:\python310\lib\asyncio\base_events.py", line 519, in _check_default_executor
-    raise RuntimeError('Executor shutdown has been called')
-RuntimeError: Executor shutdown has been called
-....................s..................................................................................................
-.......................................................................................................................
-.......................................................................................................................
-.......................................................................................................................
-.......................................................................................................................
-.....................................................................................................................
 ----------------------------------------------------------------------
-Ran 1003 tests in 214.007s
+Ran 989 tests in 215.329s
 
 OK (skipped=11)
-[eval] 已自动拉起 lab 靶机 127.0.0.1:49198
-报告: C:\Users\WYH\AppData\Local\Temp\tmpw_ibnkyp\saved_report.md
-报告: C:\Users\WYH\AppData\Local\Temp\tmpw_ibnkyp\saved_report.html
-报告: C:\Users\WYH\AppData\Local\Temp\tmpyl_4kz7l\sample-swarm_report.md
-报告: C:\Users\WYH\AppData\Local\Temp\tmpyl_4kz7l\sample-swarm_report.html
-报告: C:\Users\WYH\AppData\Local\Temp\tmpyl_4kz7l\sample-swarm_report.json
-报告: C:\Users\WYH\AppData\Local\Temp\tmpyl_4kz7l\sample-swarm_report.md
-报告: C:\Users\WYH\AppData\Local\Temp\tmpyl_4kz7l\sample-swarm_report.html
-报告: C:\Users\WYH\AppData\Local\Temp\tmpyl_4kz7l\sample-swarm_report.json
+[eval] 已自动拉起 lab 靶机 127.0.0.1:60959
+报告: C:\Users\WYH\AppData\Local\Temp\tmphx3v1fd7\saved_report.md
+报告: C:\Users\WYH\AppData\Local\Temp\tmphx3v1fd7\saved_report.html
+报告: C:\Users\WYH\AppData\Local\Temp\tmp7ssuzi8o\sample-swarm_report.md
+报告: C:\Users\WYH\AppData\Local\Temp\tmp7ssuzi8o\sample-swarm_report.html
+报告: C:\Users\WYH\AppData\Local\Temp\tmp7ssuzi8o\sample-swarm_report.json
+报告: C:\Users\WYH\AppData\Local\Temp\tmp7ssuzi8o\sample-swarm_report.md
+报告: C:\Users\WYH\AppData\Local\Temp\tmp7ssuzi8o\sample-swarm_report.html
+报告: C:\Users\WYH\AppData\Local\Temp\tmp7ssuzi8o\sample-swarm_report.json

@@ -77,18 +77,17 @@ class LayoutTests(unittest.TestCase):
                 self.assertEqual(plain(colored[1]), skin.composer_row("abc", width))
 
     def test_dock_drops_right_side_when_narrow(self):
-        left, right = "trina · 就绪", "CTX ═══●──── 41%"
+        left, right = "trina · 就绪", "CTX ▓▓░░░░░░ 41%"
         self.assertEqual(skin.cells(skin.dock(left, right, 60)), 60)
         narrow = skin.dock(left, right, 18)
         self.assertNotIn("CTX", narrow)
         self.assertLessEqual(skin.cells(narrow), 18)
 
-    def test_gauge_is_an_orbit_track(self):
-        self.assertEqual(skin.gauge(-1.0), "●" + "─" * 7)
-        self.assertEqual(skin.gauge(2.0), "═" * 7 + "◉")
-        self.assertEqual(skin.gauge(0.5), "════●───")
+    def test_gauge_clamps_and_keeps_width(self):
+        self.assertEqual(skin.gauge(-1.0), "░" * 8)
+        self.assertEqual(skin.gauge(2.0), "▓" * 8)
+        self.assertEqual(skin.gauge(0.5), "▓" * 4 + "░" * 4)
         self.assertEqual(len(skin.gauge(0.3, 5)), 5)
-        self.assertEqual(len(skin.gauge(0.92)), 8)
 
     def test_satellite_tree_marks_root_and_focus(self):
         rows = skin.satellite_rows(
@@ -127,9 +126,9 @@ class ThemeWiringTests(unittest.TestCase):
         rail = "".join(text for _, text in saturn.rail(120))
         self.assertIn(skin.ROOT_GLYPH, footer)
         self.assertIn("CTX", rail)
-        self.assertIn("●", rail)
+        self.assertIn("▓", rail)
         default = ConsoleContext(**options)
-        self.assertNotIn("═", "".join(text for _, text in default.rail(120)))
+        self.assertNotIn("▓", "".join(text for _, text in default.rail(120)))
 
 
 if __name__ == "__main__":

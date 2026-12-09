@@ -592,11 +592,7 @@ class Console:
                               provider=llm.profile or llm.backend, thinking=llm.reasoning_effort, session=session,
                               custom_fields=ui.status_line_custom,
                               ascii_mode=ascii_mode(ui.output_palette),
-                              skin="saturn" if theme_name(ui.output_palette) == "saturn" else "trina",
-                              cache_rate=self.view.usage_data().get("cache_hit_rate"),
-                              threshold=llm.compaction_threshold,
-                              tps=self.view.tps(),
-                              live=self.view.phase != "idle")
+                              skin="saturn" if theme_name(ui.output_palette) == "saturn" else "trina")
 
     def _footer_usage(self, width: int, compact: bool = False) -> str:
         return self.view.footer(width, compact, preset=self.config.ui.status_line_preset,

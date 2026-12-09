@@ -10,14 +10,9 @@
 
 | 文件 | 内容 |
 |---|---|
-| `render_preview.py` | 生成预览的脚本，直接调用 `trina.saturn_skin` 与 `trina.hud` 的公开函数 |
+| `render_preview.py` | 生成预览的脚本，直接调用 `trina.saturn_skin` 的公开函数 |
 | `preview.txt` | `render_preview.py` 的无色输出，逐行可复核 |
 | `unit-tests.log` | `python -m unittest discover -s tests` 的完整输出 |
-
-## 覆盖范围
-
-- `trina/saturn_skin.py`：行星字标、圆角输入框、轨道仪表、子 Worker 树；
-- `trina/hud.py`：输入区下方的 24/18 段盲文圆环、压力指示与实测输出速率。
 
 ## 复现
 
@@ -35,4 +30,4 @@ python -m unittest discover -s tests
 
 ## 版本
 
-实现见 `trina/saturn_skin.py` 与 `trina/hud.py`，接线见 `trina/ui_theme.py`、`trina/output_styles.py`、`trina/console_state.py`、`trina/terminal.py`、`trina/console_ui.py`、`trina/interactive.py`、`trina/config.py`，回归见 `tests/test_saturn_skin.py` 与 `tests/test_hud.py`。
+实现见 `trina/saturn_skin.py`，接线见 `trina/ui_theme.py`、`trina/output_styles.py`、`trina/console_state.py`、`trina/terminal.py`、`trina/console_ui.py`、`trina/interactive.py`、`trina/config.py`，回归见 `tests/test_saturn_skin.py`。
