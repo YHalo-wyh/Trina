@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.5`
+当前版本 `v0.6.6`
 
 ```text
        ·                  ✦                  ·
@@ -243,22 +243,12 @@ python3 -m trina lab --http --ssh                         # 本地靶机（HTTP 
 python3 -m unittest discover -s tests                   # 完整回归，数量和结果以本轮原始输出为准
 ```
 
-## 可选宿主集成（oh-my-pi 扩展）
-
-底座是 pi；`.omp/` 只是可选的宿主扩展目录，不参与核心运行，也不改变底座。
-
-- `.omp/extensions/trina.ts`：把 Trina 暴露成宿主工具 —— `trina_run` / `trina_tool` / `trina_guard` / `trina_tools` / `trina_report`，并注册 `/pentest` 命令；扩展不额外拦截宿主内建 `bash`。
-- `.omp/skills/pentest-agent/SKILL.md`：渗透作业技能（何时用、怎么用、护栏规则、报告规范）。
-- `.omp/skills/solve-challenge` 与 `.omp/skills/ctf-*`：项目级 CTF 分类、解题参考、相似题检索与 writeup 技能；固定上游提交及 MIT 许可见 `.omp/skills/CTF_SKILLS_SOURCE.md`。
-- `.omp/config.yml`：项目级配置覆盖（默认留空，示例见注释）。
-
 ## 目录
 
 ```
 trina/            核心包（brain / tools / adapters / report / eval / lab；洞察层：hypotheses / failure / evidence_graph / board）
 configs/        主配置
 docs/           方案与文档（PLAN / ARCHITECTURE / GUARDRAILS / EVAL / RUNBOOK）
-.omp/           可选宿主扩展（oh-my-pi 扩展 + 技能 + 配置覆盖）
 logs/           审计哈希链（每 run 一个 JSONL）
 runs/           运行工作区（state.json 等）
 reports/        报告（Markdown / HTML / 评测报告）

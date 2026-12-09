@@ -122,7 +122,7 @@ class LLMConfig:
     cache_features: list[str] = field(default_factory=list)
     cache_namespace: str = "trina"
     #: 保守的本地上下文预算，不代表供应商声明的模型容量。
-    context_window: int = 0  # 0 自动：DeepSeek 500K，已确认百万模型 1M
+    context_window: int = 0  # 0 自动：DeepSeek 与已确认的百万模型均为 1M
     compaction_threshold: float = 0.8
     context_keep_messages: int = 8
     state_checkpoint_interval: int = 16

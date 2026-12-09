@@ -26,14 +26,14 @@ from trina.tools.schema import function_schema
 
 
 class BinaryContractTests(unittest.TestCase):
-    def test_real_registry_schemas_and_500k_default(self):
+    def test_real_registry_schemas_and_default_window(self):
         registry = build_registry(["binary"])
         self.assertEqual(len(registry.names()), 10)
         for spec in registry.specs():
             native = function_schema(spec)
             self.assertEqual(native["function"]["name"], spec.name)
             self.assertEqual(native["function"]["parameters"]["additionalProperties"], False)
-        self.assertEqual(TrinaConfig().llm.effective_context_window, 500000)
+        self.assertEqual(TrinaConfig().llm.effective_context_window, 1000000)
         self.assertEqual(TrinaConfig().with_overrides(llm__model="gpt-4.1").llm.effective_context_window, 1000000)
 
     def test_mi_nested_values_async_errors_and_precision(self):

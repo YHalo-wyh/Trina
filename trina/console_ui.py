@@ -89,12 +89,13 @@ COMMAND_ICONS = {
     "系统": ("·", "neutral"),
 }
 COMMAND_SYMBOLS = {
-    "model": "✧", "status": "⊙", "help": "?", "resume": "↶", "new": "+",
-    "tools": "⌘", "tool": "›", "setup": "⊞",
-    "play": "▷", "run": "→", "plan": "⊡", "tasks": "≡", "schedule": "◷", "jobs": "▤",
-    "board": "▦", "queue": "≔", "pause": "Ⅱ", "stop": "□",
-    "branch": "⎇", "repo": "⧉", "worktree": "⊕",
-    "history": "≣", "save": "↓", "quit": "⇥",
+    # 统一用圆环/圆点一族，避免方块和尖角混排。
+    "model": "◉", "status": "◎", "help": "◌", "resume": "↺", "new": "⊕",
+    "tools": "⊙", "tool": "◦", "setup": "◍",
+    "play": "▶", "run": "➤", "plan": "◐", "tasks": "◒", "schedule": "◔", "jobs": "◕",
+    "board": "⊚", "queue": "⊛", "pause": "Ⅱ", "stop": "■",
+    "branch": "⎇", "repo": "⧉", "worktree": "⊖",
+    "history": "⊗", "save": "⇣", "quit": "⇥",
 }
 COMMAND_ICON_PALETTE = {
     "gold": ("#dbc19a", "#342b23"),
@@ -636,7 +637,7 @@ class EnhancedConsoleInput:
         from prompt_toolkit.layout import Layout, HSplit, VSplit, Window, ConditionalContainer, FloatContainer, Float
         from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
         from prompt_toolkit.layout.dimension import Dimension
-        from prompt_toolkit.layout.processors import AfterInput, BeforeInput
+        from prompt_toolkit.layout.processors import BeforeInput
         from prompt_toolkit.filters import Condition
         from prompt_toolkit.styles import Style
         from prompt_toolkit.output import ColorDepth
@@ -847,7 +848,7 @@ class EnhancedConsoleInput:
             styles["command.badge.active"] = "bold #272032 bg:#d7bee7"
         style = Style.from_dict(styles)
         control = BufferControl(buffer=self.buffer, input_processors=[
-            BeforeInput(self._input_label), AfterInput(self._input_hint),
+            BeforeInput(self._input_label),
         ])
         self.input_control = control
         from .transcript import TranscriptControl
@@ -893,7 +894,7 @@ class EnhancedConsoleInput:
                     Window(FormattedTextControl(self._update_banner), height=1, wrap_lines=False),
                     Condition(lambda: self._update_notice is not None),
                 ),
-                VSplit([self.output_window, self.scrollbar_window]),
+                self.output_window,
                 ConditionalContainer(self.tasks_window, Condition(lambda: self._tasks_height() > 0)),
                 self.activity_window,
                 Window(FormattedTextControl(self._rail), height=1, wrap_lines=False),
@@ -908,13 +909,13 @@ class EnhancedConsoleInput:
                             Window(FormattedTextControl(self._menu), wrap_lines=False, dont_extend_height=True,
                                    height=lambda: self._menu_height()),
                             Condition(lambda: self._menu_height() > 0)),
-                        Window(FormattedTextControl(self._status), height=self._status_height, wrap_lines=False),
                     ]),
                     self.input_frame_pad_right,
                     self.input_frame_right,
                 ]),
                 Window(FormattedTextControl(self._input_frame_bottom), height=lambda: 1 if self._framed() else 0,
                        wrap_lines=False),
+                Window(FormattedTextControl(self._status), height=self._status_height, wrap_lines=False),
                 ConditionalContainer(self.usage_window, Condition(lambda: self.context is None)),
             ])
         toast = ConditionalContainer(
@@ -1244,7 +1245,8 @@ class EnhancedConsoleInput:
 
     def _status(self):
         from .terminal import clean_text
-        inner = max(1, self._frame_width() - (4 if self._framed() else 0))
+        # 留一列右边界：整行写满最后一格时终端会换行。
+        inner = max(1, self._frame_width() - 1)
         if self.context is not None:
             fragments = self._context_view().footer(inner)
             if not self._mouse_enabled:

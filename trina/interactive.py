@@ -582,6 +582,14 @@ class Console:
             if jobs is not None:
                 count, _ = jobs.running_activity()
                 background = f"后台 {count}" if count else ""
+        from .hud import Snapshot as HudSnapshot, status_variants
+        hud_variants = ()
+        if not ascii_mode(ui.output_palette):
+            hud_variants = status_variants(HudSnapshot(
+                context_tokens=context_tokens, context_window=llm.effective_context_window,
+                cache_rate=self.view.usage_data().get("cache_hit_rate"),
+                threshold=llm.compaction_threshold, tps=self.view.tps(),
+                live=self.view.phase != "idle"))
         return ConsoleContext(status=status + queued, model=_display_model(llm.model),
                               directory=str(Path.cwd()), task=title or self._task_title or "新对话",
                               progress=progress, context_tokens=context_tokens,
@@ -592,7 +600,8 @@ class Console:
                               provider=llm.profile or llm.backend, thinking=llm.reasoning_effort, session=session,
                               custom_fields=ui.status_line_custom,
                               ascii_mode=ascii_mode(ui.output_palette),
-                              skin="saturn" if theme_name(ui.output_palette) == "saturn" else "trina")
+                              skin="saturn" if theme_name(ui.output_palette) == "saturn" else "trina",
+                              hud_variants=hud_variants)
 
     def _footer_usage(self, width: int, compact: bool = False) -> str:
         return self.view.footer(width, compact, preset=self.config.ui.status_line_preset,

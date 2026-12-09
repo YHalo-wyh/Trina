@@ -35,7 +35,6 @@ trina run --target <目标> --set scope.trust_mode=restricted
 - 旧的参数与载荷禁止模式不参与拒绝，包括 `--os-shell`、写文件、数据修改等模式。
 - `max_brute_attempts` 不作为拒绝上限。
 - HTTP 跨源重定向可继续执行，每一跳仍记录执行信息。
-- `.omp/extensions/trina.ts` 不再拦截 omp 内建 bash，也不要求 `/pentest` 先确认授权。
 
 ## 3. 始终保留的执行机制
 

@@ -13,9 +13,9 @@ from trina.providers import ProfileStore, ProviderProfile
 
 
 class ModelContextTests(unittest.TestCase):
-    def test_deepseek_500k_and_confirmed_million_models(self):
+    def test_deepseek_and_confirmed_million_models(self):
         for model in ("deepseek-chat", "DeepSeek V4.1 Flash Max", "deepseek-v4-pro"):
-            self.assertEqual(LLMConfig(model=model).effective_context_window, 500000)
+            self.assertEqual(LLMConfig(model=model).effective_context_window, 1000000)
         for model in ("gpt-4.1", "gpt-5.4", "gpt-5.6-sol", "gpt-6.1-sol", "gemini-2.5-pro", "claude-sonnet-4-6", "claude-opus-4.6", "claude-sonnet-5-5"):
             self.assertEqual(LLMConfig(model=model).effective_context_window, 1000000)
         self.assertEqual(LLMConfig(model="unknown-vendor-model").effective_context_window, 32768)
@@ -49,7 +49,7 @@ class ModelContextTests(unittest.TestCase):
             loaded = ProfileStore(store.path)
             self.assertEqual(loaded.profiles[first].context_window, 750000)
             manager.set_context_window("auto")
-            self.assertEqual(cfg.llm.effective_context_window, 500000)
+            self.assertEqual(cfg.llm.effective_context_window, 1000000)
 
     def test_provider_form_draft_keeps_context_and_rejects_invalid_input(self):
         from prompt_toolkit.application.current import create_app_session

@@ -146,7 +146,7 @@ Claude 预算型模型的短输出健康检查不足 1024 Token 时关闭本次�
 
 ## 流式传输与标准消息
 
-在线请求统一由 `OpenAICompatBackend.complete_messages()` 发出，`backend` 仅保留 `openai` 与离线 `replay`。OMP 后端、`/backend` 命令、OMP 模型数据库读取与独立模型持久化均已删除；`.omp/skills` 和可选工具扩展仍作为项目技能与外部调用集成存在。
+在线请求统一由 `OpenAICompatBackend.complete_messages()` 发出，`backend` 仅保留 `openai` 与离线 `replay`。OMP 后端、`/backend` 命令、OMP 模型数据库读取与独立模型持久化均已删除；宿主扩展与技能目录已移出仓库，本仓库只保留 pi 底座与 Trina 自身模块。
 
 Chat Completions 发送标准 `messages` 数组；Anthropic Messages 将首条 system 放入 `system`，其余消息保留角色；Responses 将首条 system 放入 `instructions`，其余消息以结构化 `input` 数组发送。多轮历史保留 user/assistant 边界；原生工具调用保留 tool_calls 与匹配的 tool 结果。消息不通过 `USER:` 或 `ASSISTANT:` 标签字符串模拟。
 

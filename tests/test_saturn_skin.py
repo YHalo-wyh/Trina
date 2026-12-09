@@ -125,10 +125,10 @@ class ThemeWiringTests(unittest.TestCase):
         footer = "".join(text for _, text in saturn.footer(120))
         rail = "".join(text for _, text in saturn.rail(120))
         self.assertIn(skin.ROOT_GLYPH, footer)
-        self.assertIn("CTX", rail)
-        self.assertIn("▓", rail)
+        self.assertNotIn("◔", rail)
+        self.assertTrue(rail.rstrip().endswith("D:/proj"), rail)
         default = ConsoleContext(**options)
-        self.assertNotIn("▓", "".join(text for _, text in default.rail(120)))
+        self.assertEqual(rail, "".join(text for _, text in default.rail(120)))
 
 
 if __name__ == "__main__":

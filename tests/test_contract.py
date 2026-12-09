@@ -17,7 +17,7 @@ class MachineContractTests(unittest.TestCase):
         report = check(ROOT)
         self.assertTrue(report.ok, "\n".join(report.errors))
         self.assertEqual(report.deliverables, 6)
-        self.assertEqual(report.requirements, 24)
+        self.assertEqual(report.requirements, 23)
 
     def test_contract_cannot_replace_whitelisted_commands(self) -> None:
         data = copy.deepcopy(load_contract(ROOT))
@@ -31,17 +31,6 @@ class MachineContractTests(unittest.TestCase):
         data["requirements"][0]["rules"][0]["tests"] = ["tests.missing.Unknown.test_absent"]
         report = check(ROOT, data=data)
         self.assertTrue(any("引用不存在的测试" in error for error in report.errors))
-
-    def test_ctf_skill_inventory_is_complete(self) -> None:
-        names = {
-            "solve-challenge", "ctf-web", "ctf-pwn", "ctf-crypto", "ctf-reverse",
-            "ctf-forensics", "ctf-misc", "ctf-osint", "ctf-malware", "ctf-ai-ml",
-            "ctf-similar-search", "ctf-writeup",
-        }
-        missing = [name for name in sorted(names) if not (ROOT / ".omp" / "skills" / name / "SKILL.md").is_file()]
-        self.assertEqual(missing, [])
-        self.assertTrue((ROOT / ".omp" / "skills" / "CTF_SKILLS_SOURCE.md").is_file())
-        self.assertTrue((ROOT / ".omp" / "skills" / "ctf-skills.LICENSE").is_file())
 
 
 if __name__ == "__main__":

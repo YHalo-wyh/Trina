@@ -13,7 +13,6 @@
 ```mermaid
 flowchart TB
     CLI["trina.cli<br/>run/tool/guard/eval/report/lab/audit"]
-    OMPEXT[".omp/extensions/trina.ts<br/>可选宿主扩展桥接"]
     AGENT["trina.brain.runtime.AgentRuntime<br/>统一批量动作循环"]
     SCHED["SwarmRuntime / CoordinationRuntime<br/>任务队列、租约、Worker Pool"]
     PROMPTS["trina.brain.prompts<br/>通用 Agent system + 运行协议 + 容错解析"]
@@ -35,8 +34,7 @@ flowchart TB
 
     CLI --> AGENT
     CLI --> SCHED --> COORD
-    OMPEXT --> CLI
-    SCHED --> AGENT --> PROMPTS
+        SCHED --> AGENT --> PROMPTS
     AGENT --> LLM
     COORD --> AGENT
     AGENT --> POLICY --> APPROVAL --> REG
@@ -218,7 +216,6 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；浏览器采
 | 新评测场景 | `trina/eval/scenarios/<suite>.yaml` | 必须声明 ground truth 与 `scoped_classes`，否则 precision 口径失真 |
 | 新 LLM 后端 | `trina/llm/<name>_backend.py` + `make_backend` 分支 | 实现结构化 `complete_messages()`、流事件、终止校验及 `usage` |
 | 新报告格式 | `trina/report/` | 保持 HTML 自包含 |
-| omp 侧新工具 | `.omp/extensions/trina.ts` | 一律转调 `python3 -m trina …`，不要绕过护栏 |
 
 ## 8. Capability Fabric 与上下文
 

@@ -47,14 +47,14 @@ class ConsoleSessionTests(unittest.TestCase):
             editor.buffer.text = "/"
             editor.buffer.cursor_position = 1
             root = "".join(fragment[1] for fragment in editor._menu())
-            self.assertIn("✧ /model", root)
-            self.assertIn("⊙ /status", root)
-            self.assertIn("▷ /play", root)
-            self.assertIn("→ /run", root)
+            self.assertIn("◉ /model", root)
+            self.assertIn("◎ /status", root)
+            self.assertIn("▶ /play", root)
+            self.assertIn("➤ /run", root)
             editor.buffer.text = "/setu"
             editor.buffer.cursor_position = 5
             preview = "".join(fragment[1] for fragment in editor._menu())
-            self.assertIn("⊞ /setup", preview)
+            self.assertIn("◍ /setup", preview)
             self.assertTrue(all(get_cwidth(line) == 34 for line in preview.splitlines()))
             self.assertEqual(len(preview.splitlines()), editor._menu_height())
             self.assertTrue(preview.splitlines()[-1].endswith("╯"))
@@ -73,8 +73,8 @@ class ConsoleSessionTests(unittest.TestCase):
 
         with create_pipe_input() as pipe:
             for columns, active, inactive in (
-                (72, ("class:command.badge.active", " ✧ "), ("class:command.badge.gold", " ⊞ ")),
-                (26, ("class:selected class:command.icon.lilac", "✧ "), (" class:command.icon.gold", "⊞ ")),
+                (72, ("class:command.badge.active", " ◉ "), ("class:command.badge.gold", " ◍ ")),
+                (26, ("class:selected class:command.icon.lilac", "◉ "), (" class:command.icon.gold", "◍ ")),
             ):
                 with self.subTest(columns=columns):
                     output = Vt100_Output(io.StringIO(), lambda: Size(rows=18, columns=columns), enable_cpr=False)
@@ -610,7 +610,8 @@ class ConsoleSessionTests(unittest.TestCase):
                             size[0] = Size(rows=12, columns=38)
                             pipe.send_text("/models\r")
                             await until(model_opened.is_set)
-                            self.assertIn("F1", stream.getvalue())
+                            # 输入框不再显示快捷键提示，只保留提示符。
+                            self.assertIn("Trina ›", stream.getvalue())
                             pipe.send_text("\x1b")
                             await until(lambda: not editor.app._running_in_terminal)
                             self.assertEqual(ProfileStore().active, "secondary")
@@ -737,14 +738,16 @@ class ConsoleSessionTests(unittest.TestCase):
         plain = ConsoleContext("运行中", "model", "/workspace", "任务")
         self.assertNotIn("⏱", "".join(value for _, value in plain.rail(88)))
 
-    def test_context_meter_is_left_aligned_and_directory_stays_right(self):
+    def test_rail_is_a_rule_with_directory_anchored_right(self):
         from trina.console_state import ConsoleContext, _cells
 
         context = ConsoleContext("运行中", "model", "C:/workspace/project", "任务",
                                  context_tokens=25_000, context_window=500_000)
         rail = context.rail(88)
         text = "".join(value for _, value in rail)
-        self.assertTrue(text.startswith("◔ 5%"), text)
+        # 上下文占用由状态行的 CTX 方框承担，横线只剩分隔线与目录。
+        self.assertNotIn("◔", text)
+        self.assertTrue(text.startswith("─"), text)
         self.assertTrue(text.endswith("C:/workspace/project"), text)
         self.assertEqual(_cells(text), 88)
 

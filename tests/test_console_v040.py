@@ -114,7 +114,7 @@ class ConsoleV040Tests(unittest.TestCase):
                 self.assertLessEqual(_cells(text), width)
             if width >= 20:
                 self.assertIn("Code", "".join(t for _, t in context.footer(width)))
-        self.assertIn("class:context.hot", {s for s, _ in context.rail(88)})
+        self.assertNotIn("◔", "".join(t for _, t in context.rail(88)))
 
     def test_activity_shows_current_step_hint_during_execution(self):
         import threading

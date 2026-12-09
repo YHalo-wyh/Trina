@@ -131,7 +131,6 @@ flowchart TB
 │   ├── report/               报告生成
 │   ├── eval/                 评测框架 + 场景库
 │   └── lab/                  ★ 故意脆弱的本地靶机（验证与自测用）
-├── .omp/                     可选 omp 集成（skill / extension / config 覆盖）
 ├── reports/                  生成的报告
 └── logs/                     审计与运行日志
 ```

@@ -21,7 +21,7 @@ def parse_context_window(value: str | int) -> int:
 def default_context_window(model: str, base_url: str = "") -> int:
     name = model.casefold().replace("_", "-")
     if "deepseek" in name or "deepseek.com" in base_url.casefold():
-        return 500000
+        return 1000000
     # 已核对的百万窗口系列；未知中转别名可用显式配置声明，不能据品牌推测。
     if re.search(r"gpt-(?:4\.1|5\.[456](?!-mini|-nano)|6-(?:astra|sol|luna)|6\.1-(?:sol|terra))(?:\b|-)", name):
         return 1000000

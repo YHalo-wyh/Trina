@@ -78,6 +78,7 @@ class ConsoleContext:
     model_in_footer: bool = True
     ascii_mode: bool = False
     skin: str = "trina"
+    hud_variants: tuple[tuple[tuple[str, str], ...], ...] = ()
 
     def _custom(self, name: str) -> bool:
         return self.preset != "custom" or name in {item.strip() for item in self.custom_fields.split(",")}
@@ -109,12 +110,18 @@ class ConsoleContext:
         right: list[tuple[str, str]] = []
         # 给模型保留可读宽度，统计占右侧，缓存优先于累计 Token / I/O。
         right_budget = max(0, remaining - 24 - progress_width)
+        # 仪表候选优先：整块放得下就用它，放不下才退回累计用量字段。
+        for variant in self.hud_variants:
+            if sum(_cells(text) for _, text in variant) <= right_budget:
+                right = list(variant)
+                break
         def metric_enabled(style: str) -> bool:
             if self.preset != "custom":
                 return True
             return self._custom("cache" if "cache" in style else "tokens")
 
-        for style, value in (item for item in self.metrics if metric_enabled(item[0])):
+        items = () if right else self.metrics
+        for style, value in (item for item in items if metric_enabled(item[0])):
             candidate = right + ([("class:context.label", "  ")] if right else []) + [(style, value)]
             if sum(_cells(text) for _, text in candidate) <= right_budget:
                 right = candidate
@@ -156,27 +163,11 @@ class ConsoleContext:
         return result
 
     def rail(self, width: int) -> list[tuple[str, str]]:
-        """上下文仪表贴最左，工作目录锚定到最右，中间用横线填满。"""
+        """分支与 Worker 贴左，工作目录锚定到最右，中间用横线填满。"""
         width = max(1, width)
         path_prefix = " > " if self.ascii_mode else " 📁 " if width >= 16 else " "
         path_limit = width if width < 28 else max(12, min(width // 2, 54))
         path_text = path_prefix + _fit_cells(self.directory, path_limit - _cells(path_prefix), tail=True)
-        context_text = ""
-        if self._custom("context") and width >= 28 and self.context_window > 0:
-            if self.context_tokens is None:
-                context_text = f"CTX {_number(self.context_window)} " if self.ascii_mode else f"◔ {_number(self.context_window)} "
-            else:
-                ratio = max(0.0, self.context_tokens / self.context_window)
-                percent = min(999, round(ratio * 100))
-                if width < 64 or not self.context_bar or self.preset == "compact":
-                    context_text = f"CTX {percent}% " if self.ascii_mode else f"◔ {percent}% "
-                elif self.skin == "saturn":
-                    from .saturn_skin import gauge as saturn_gauge
-                    context_text = f"CTX {saturn_gauge(ratio)} {percent}% "
-                else:
-                    filled = min(8, max(0, round(min(1.0, ratio) * 8)))
-                    gauge = ("#" * filled + "-" * (8 - filled)) if self.ascii_mode else ("▰" * filled + "▱" * (8 - filled))
-                    context_text = f"{'CTX' if self.ascii_mode else '◔'} {percent}% {gauge} "
         duration_text = ""
         if self.duration_seconds is not None and width >= 64:
             from .board import _seconds
@@ -185,12 +176,9 @@ class ConsoleContext:
         if self._custom("git") and self.branch and width >= 80:
             branch = (" GIT " if self.ascii_mode else " ⎇ ") + _fit_cells(self.branch, min(20, width // 6)) + " "
         workers = ((" W " if self.ascii_mode else " ⠿ ") + self.workers + " ") if self._custom("workers") and self.workers and width >= 96 else ""
-        remaining = max(0, width - _cells(path_text) - _cells(context_text) - _cells(duration_text) - _cells(branch) - _cells(workers))
+        remaining = max(0, width - _cells(path_text) - _cells(duration_text) - _cells(branch) - _cells(workers))
+        # 上下文占用已经由状态行上的 CTX 方框承担，横线只留分支、Worker 和目录。
         fragments: list[tuple[str, str]] = []
-        if context_text:
-            ratio = (self.context_tokens or 0) / max(1, self.context_window)
-            tone = "context.hot" if ratio >= .85 else "context.warn" if ratio >= .65 else "context.meter"
-            fragments.append(("class:" + tone, context_text))
         if duration_text:
             fragments.append(("class:context.duration", duration_text))
         if branch:
@@ -219,6 +207,8 @@ class ConsoleState:
     missing_cache_write: int = 0
     missing_cost: int = 0
     context_tokens: int | None = None
+    first_event: float | None = None
+    last_tps: float | None = None
     _lock: Any = field(default_factory=threading.RLock, repr=False)
 
     def set_activity(self, phase: str, label: str) -> None:
@@ -228,6 +218,7 @@ class ConsoleState:
     def model_started(self) -> None:
         with self._lock:
             self.pending += 1
+            self.first_event = None
             self.set_activity("waiting", "请求模型")
 
     def model_event(self, event: Any) -> None:
@@ -237,10 +228,19 @@ class ConsoleState:
         with self._lock:
             if event.type in labels:
                 self.phase, self.label = labels[event.type]
+            # 输出速率只统计首个流事件之后的生成期，不把等待首包算进 tok/s。
+            if self.first_event is None and event.type in {"start", "thinking_delta", "text_delta"}:
+                self.first_event = time.monotonic()
 
     def model_finished(self, usage: LLMUsage | None) -> None:
         with self._lock:
             usage = usage or LLMUsage()
+            finished = time.monotonic()
+            if self.first_event is not None and usage.output_reported and usage.output_tokens > 0:
+                elapsed = finished - self.first_event
+                if elapsed >= 0.05:
+                    self.last_tps = usage.output_tokens / elapsed
+            self.first_event = None
             if usage.input_reported:
                 # 最近一次完整请求的输入量近似当前窗口占用；累计 Token 另行统计。
                 self.context_tokens = usage.input_tokens
@@ -260,6 +260,11 @@ class ConsoleState:
         with self._lock:
             return self.phase, self.label, max(0.0, time.monotonic() - self.since)
 
+    def tps(self) -> float | None:
+        """最近一次请求的实测输出速率；没有可用的输出 Token 时返回 ``None``。"""
+        with self._lock:
+            return self.last_tps
+
     def reset(self) -> None:
         with self._lock:
             self.usage = LLMUsage(calls=0)
@@ -267,6 +272,8 @@ class ConsoleState:
             self.missing_cache = self.missing_cache_read = self.missing_cache_write = 0
             self.missing_cost = self.pending = 0
             self.context_tokens = None
+            self.first_event = None
+            self.last_tps = None
             self.set_activity("idle", "就绪")
 
     def usage_data(self) -> dict[str, Any]:
