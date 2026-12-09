@@ -872,6 +872,23 @@ class EnhancedConsoleInput:
             on_press=self._cancel_wheel_scroll,
         )
         self.scrollbar_window = Window(self.scrollbar_control, width=1, wrap_lines=False, always_hide_cursor=True)
+        # 右侧一列不可见的滚轮接收面：不画字符，只把滚轮交给主界面。
+        from prompt_toolkit.layout.controls import UIControl as _UIControl, UIContent as _UIContent
+        from prompt_toolkit.mouse_events import MouseEventType as _MouseEventType
+
+        wheel_scroll = self._wheel_scroll
+
+        class _WheelControl(_UIControl):
+            def create_content(self, width: int, height: int):
+                return _UIContent([[] for _ in range(max(1, height))])
+
+            def mouse_handler(self, event):
+                if event.event_type == _MouseEventType.SCROLL_UP:
+                    wheel_scroll(3)
+                elif event.event_type == _MouseEventType.SCROLL_DOWN:
+                    wheel_scroll(-3)
+
+        self.wheel_rail = Window(_WheelControl(), width=1, wrap_lines=False, always_hide_cursor=True)
         self.activity_window = Window(FormattedTextControl(self._activity), height=1, wrap_lines=False)
         self.tasks_window = Window(FormattedTextControl(self._tasks), wrap_lines=False,
                                    dont_extend_height=True, height=self._tasks_height)
@@ -894,7 +911,7 @@ class EnhancedConsoleInput:
                     Window(FormattedTextControl(self._update_banner), height=1, wrap_lines=False),
                     Condition(lambda: self._update_notice is not None),
                 ),
-                self.output_window,
+                VSplit([self.output_window, self.wheel_rail]),
                 ConditionalContainer(self.tasks_window, Condition(lambda: self._tasks_height() > 0)),
                 self.activity_window,
                 Window(FormattedTextControl(self._rail), height=1, wrap_lines=False),
@@ -1247,10 +1264,11 @@ class EnhancedConsoleInput:
 
     def _status(self):
         from .terminal import clean_text
-        # 留一列右边界：整行写满最后一格时终端会换行。
-        inner = max(1, self._frame_width() - 1)
+        # 左右各留一格：左边与输入框内容对齐，右边避免写满最后一格。
+        inner = max(1, self._frame_width() - 2)
         if self.context is not None:
-            fragments = self._context_view().footer(inner)
+            # 与输入框内容同一起点：左侧留两格。
+            fragments = [("", "  ")] + self._context_view().footer(inner)
             if not self._mouse_enabled:
                 from .console_state import _fit_cells
                 fragments += [("class:context.label", "\n" + _fit_cells("原生选取模式 · F2 恢复滚动", inner))]

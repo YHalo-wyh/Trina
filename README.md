@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.15`
+当前版本 `v0.6.17`
 
 ```text
        ·                  ✦                  ·
@@ -13,7 +13,9 @@
   ▄█▓▄    █▓   ▀█▓   ▀███▓▀   █▓    █▓  █▓    █▓
 ```
 
-Trina 是面向 CTF 与授权攻防环境的自动化 Agent，以 [pi](https://github.com/badlogic/pi-mono) 为底座，提供真实浏览器、原生二进制分析、任务级并行 Worker、证据链和可恢复运行状态。
+Trina 是面向 CTF 与授权攻防环境的本地自动化 Agent 运行时。它把模型推理、任务调度、工具执行、范围控制、事件流、证据链和报告交付连接成一条可恢复闭环，支持单任务、交互对话和多 Worker Swarm。底层继续使用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
+
+README 采用“定位、快速开始、运行架构、能力与文档”的阅读顺序，组织方式参考 [Saturn](https://github.com/Saturn-Universe/Saturn) 的公开 README，图中节点对应 Trina 当前模块契约。
 
 输入 `trina` 打开交互控制台，输入 `trina update` 安装更新。 [模型操作说明](docs/MODELS.md) · [界面说明](docs/CLI_UI.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md)
 
@@ -34,6 +36,190 @@ Trina 是面向 CTF 与授权攻防环境的自动化 Agent，以 [pi](https://g
 | [工具、成果与复测](docs/TOOL_STACK/TOOL_STACK.md) | 完整工具安装、API侦察、流量关联、资产覆盖和ScopeSentry模块 |
 | [临时任务模块](docs/TASK_MODULES.md) | Capability + `AGENT.md` 的可插拔平台适配 |
 | [更新日志](docs/CHANGELOG/CHANGELOG.md) | 版本变化和兼容说明 |
+
+## 运行架构
+
+Trina 将一次任务拆成入口与控制、统一运行时、受控执行、状态与交付四层。`AgentRuntime` 负责单任务与对话循环，`SwarmRuntime` 负责事件驱动调度和 Worker Pool。动作进入 `ToolRegistry` 后依次经过参数校验、授权控制、护栏、审计与超时处理，工具结果回到 `RunState` 和持久事件流，报告从同一份状态生成。
+
+### 总体拓扑
+
+~~~mermaid
+flowchart LR
+    subgraph IN["入口与控制"]
+        CLI["trina CLI / Console"]
+        PLAY["trina play / eval / bench"]
+        SWARM["trina swarm"]
+        USER["人工输入、审批与介入"]
+    end
+
+    subgraph RUNTIME["统一运行时"]
+        AR["AgentRuntime<br/>模型 → 批量动作 → 回执"]
+        SR["SwarmRuntime<br/>Planner + Intent + Worker Pool"]
+        CR["CoordinationRuntime<br/>任务状态、租约、共享事实索引"]
+    end
+
+    subgraph POLICY["执行控制"]
+        AC["AuthorizationController<br/>注册、预算、撤权"]
+        REG["ToolRegistry<br/>参数校验、动作等级、超时"]
+        GUARD["ScopeGuard<br/>目标、命令、载荷、速率"]
+        AUDIT["AuditLog<br/>SHA-256 哈希链"]
+    end
+
+    subgraph CAP["能力与适配"]
+        FABRIC["CapabilityFabric<br/>按任务租用能力"]
+        TOOLS["工具实现<br/>HTTP / Browser / Binary / Workspace / API"]
+        ADAPTERS["靶场适配<br/>local / docker / http-range / tsecbench"]
+    end
+
+    subgraph DATA["状态与交付"]
+        STATE["RunState<br/>facts / evidence / timeline / hypotheses"]
+        EVENTS["EventBus<br/>SQLite 持久事件流与消费者游标"]
+        REPORT["报告与工作台<br/>Markdown / HTML / board / review"]
+    end
+
+    CLI --> AR
+    PLAY --> AR
+    SWARM --> SR
+    USER --> AR
+    USER --> AC
+    AR <--> CR
+    SR --> CR
+    SR --> AR
+    AR --> AC
+    AC --> REG
+    REG --> GUARD
+    GUARD --> TOOLS
+    REG --> AUDIT
+    GUARD --> AUDIT
+    FABRIC --> REG
+    ADAPTERS --> AR
+    TOOLS --> STATE
+    AR --> STATE
+    AR --> EVENTS
+    CR --> EVENTS
+    AUDIT --> EVENTS
+    STATE --> REPORT
+    EVENTS --> REPORT
+~~~
+
+### 单次运行闭环
+
+~~~mermaid
+sequenceDiagram
+    autonumber
+    participant U as 用户或 CLI
+    participant R as AgentRuntime
+    participant M as LLM
+    participant C as AuthorizationController
+    participant T as ToolRegistry
+    participant G as ScopeGuard
+    participant X as 工具与靶场适配器
+    participant S as RunState 与 EventBus
+    participant O as Report 与 Board
+
+    U->>R: 提交 target、goal 与运行配置
+    R->>S: 创建运行快照与事件游标
+    loop 直到目标完成或预算结束
+        R->>M: 发送状态摘要、证据缺口与可用工具
+        M-->>R: 返回 tool_calls 或 finish
+        R->>C: 检查注册、预算与撤权状态
+        alt 动作获准
+            C->>T: 提交动作及批内依赖
+            T->>G: 检查目标、命令、载荷与速率
+            alt 护栏放行
+                G-->>T: allow 与执行租约
+                T->>X: 执行工具并等待超时或取消
+                X-->>T: 返回结构化结果与原始证据
+                T->>S: 吸收 facts、evidence 与 timeline
+                S-->>R: 返回状态差量和事件
+            else 护栏拒绝
+                G-->>T: deny 与拒绝原因
+                T->>S: 记录边界事件
+                S-->>R: 回灌拒绝原因与下一步上下文
+            end
+        else 需要人工审批
+            C-->>U: 请求批准或拒绝
+            U-->>C: 返回审批结果
+            C-->>R: 继续或结束当前动作
+        else 控制器拒绝
+            C->>S: 记录策略拒绝
+            S-->>R: 回灌拒绝原因
+        end
+    end
+    R->>O: 读取 RunState、事件与审计摘要
+    O-->>U: 输出报告、复核视图与复现信息
+~~~
+
+### Swarm 任务拓扑
+
+~~~mermaid
+flowchart TB
+    GOAL["目标与题目集合"]
+    CMD["Commander<br/>拆分目标、汇总结果、人工介入"]
+    PLAN["事件驱动 Planner<br/>只在状态修订时推进"]
+    INTENT["Intent 队列<br/>去重、租约、依赖、恢复"]
+
+    subgraph WORKERS["隔离 Worker"]
+        W1["Worker A<br/>独立 AgentRuntime + RunState"]
+        W2["Worker B<br/>独立 AgentRuntime + RunState"]
+        W3["Worker C<br/>独立 AgentRuntime + RunState"]
+    end
+
+    BUS["events.sqlite3<br/>追加事件 + 消费者游标"]
+    FACTS["共享事实索引<br/>来源、证据引用、观察、失败"]
+    OUTPUT["按题报告 + Swarm 总览"]
+
+    GOAL --> CMD
+    CMD --> PLAN
+    PLAN --> INTENT
+    INTENT --> W1
+    INTENT --> W2
+    INTENT --> W3
+    W1 --> BUS
+    W2 --> BUS
+    W3 --> BUS
+    BUS --> PLAN
+    W1 --> FACTS
+    W2 --> FACTS
+    W3 --> FACTS
+    FACTS --> CMD
+    FACTS -.按需读取.-> W1
+    FACTS -.按需读取.-> W2
+    FACTS -.按需读取.-> W3
+    W1 --> OUTPUT
+    W2 --> OUTPUT
+    W3 --> OUTPUT
+    CMD --> OUTPUT
+~~~
+
+### 状态、证据与报告闭环
+
+~~~mermaid
+flowchart LR
+    TARGET["目标、约束与运行配置"]
+    OBS["工具观察<br/>响应、截图、二进制、流量"]
+    FACT["RunState facts<br/>主机、服务、凭据、发现、Flag"]
+    HYP["Hypothesis Ledger<br/>open → verifying → confirmed / refuted / blocked"]
+    GRAPH["EvidenceGraph<br/>目标 → 资产 → 路径 → 发现 → 证据"]
+    AUDIT2["AuditLog<br/>allow / deny / timeout / cancel"]
+    REVIEW["Review<br/>声明、证据、覆盖、边界"]
+    REPORT2["Markdown + 自包含 HTML"]
+    LOOP["复测、补充目标与人工复核"]
+
+    TARGET --> OBS
+    OBS --> FACT
+    FACT --> HYP
+    FACT --> GRAPH
+    OBS --> AUDIT2
+    HYP --> GRAPH
+    GRAPH --> REVIEW
+    AUDIT2 --> REVIEW
+    REVIEW --> REPORT2
+    REPORT2 --> LOOP
+    LOOP -.-> TARGET
+~~~
+
+架构契约、模块边界与恢复规则见 [架构与模块契约](docs/ARCHITECTURE.md)。Swarm 的事件、租约、双图与 Worker 隔离见 [Swarm 使用说明](docs/SWARM.md)，计划背景与评测入口见 [项目计划](docs/PLAN.md)。
 
 ## 项目使用说明
 
