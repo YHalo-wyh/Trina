@@ -3,18 +3,23 @@ from __future__ import annotations
 
 from typing import Callable, Final
 
+from .saturn_skin import theme_palette as _saturn_palette
+
 
 THEME_ALIASES: Final = {
     "trina": "dark",
     "contrast": "high_contrast",
     "mono": "ascii",
     "high-contrast": "high_contrast",
+    "amber": "saturn",
+    "gold": "saturn",
 }
 
 THEME_LABELS: Final = {
     "dark": "Dark · 深色粉紫",
     "light": "Light · 浅色高可读",
     "high_contrast": "High Contrast · 高对比",
+    "saturn": "Saturn · 琥珀金 + 星环青",
     "ascii": "ASCII · 无色兼容",
 }
 
@@ -34,6 +39,7 @@ _COLORS: Final = {
         "border": "#ffffff", "surface": "#151515", "surface_alt": "#000000", "ink": "#000000",
         "success": "#8ff0ac", "waiting": "#ffdb70", "error": "#ff8d9e", "running": "#73cfff",
     },
+    "saturn": _saturn_palette(),
     "ascii": {},
 }
 

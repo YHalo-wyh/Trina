@@ -399,8 +399,8 @@ class UIConfig:
             raise ConfigError("ui.status_line_separator 必须为 dot/pipe/slash")
         if type(self.context_bar) is not bool or self.motion not in {"full", "reduced", "none"}:
             raise ConfigError("ui.context_bar 必须为布尔值，ui.motion 必须为 full/reduced/none")
-        if self.output_palette not in {"trina", "contrast", "mono", "dark", "light", "high_contrast", "ascii"}:
-            raise ConfigError("ui.output_palette 必须为 dark/light/high_contrast/ascii（兼容 trina/contrast/mono）")
+        if self.output_palette not in {"trina", "contrast", "mono", "dark", "light", "high_contrast", "saturn", "ascii"}:
+            raise ConfigError("ui.output_palette 必须为 dark/light/high_contrast/saturn/ascii（兼容 trina/contrast/mono）")
         for name in ("completion_notify", "error_notify", "command_icons"):
             if type(getattr(self, name)) is not bool:
                 raise ConfigError(f"ui.{name} 必须为布尔值")

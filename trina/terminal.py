@@ -422,22 +422,28 @@ def _render_tool_box_fragments(title: str, arguments: str, output: str, stderr: 
     return fragments
 
 
-def render_home(*, width: int | None = None, color: bool = False, phase: float = 0) -> str:
-    """首页仅显示终端字符字标与版本。"""
+def render_home(*, width: int | None = None, color: bool = False, phase: float = 0,
+                palette: Palette = "trina") -> str:
+    """首页仅显示终端字符字标与版本；Saturn 皮肤改用行星加块状字标。"""
     from . import __version__
     from .banner import render_banner, render_version
+    from .ui_theme import theme_name
 
     requested_width = width
     width = max(20, width if width is not None else terminal_width())
-    logo = render_banner(width, color=color, colors=(THEME["rose"], THEME["violet"]), phase=phase)
+    if theme_name(palette) == "saturn":
+        from .saturn_skin import render_logo
+        logo = "\n".join(render_logo(width, colored=color, frame=int(round(phase / .3))))
+    else:
+        logo = render_banner(width, color=color, colors=(THEME["rose"], THEME["violet"]), phase=phase)
     value = logo + "\n" + render_version(__version__, width, color=color, phase=phase) + "\n"
     return _responsive(value, lambda new_width: str(render_home(
-        width=new_width, color=color, phase=phase)), requested_width)
+        width=new_width, color=color, phase=phase, palette=palette)), requested_width)
 
 
-def show_home(*, output, color: bool) -> None:
+def show_home(*, output, color: bool, palette: Palette = "trina") -> None:
     """字符输出不依赖终端图片能力，也不探测标准输入。"""
-    output(render_home(color=color))
+    output(render_home(color=color, palette=palette))
 
 
 def render_step(step: Any, *, width: int | None = None, color: bool = False) -> str:

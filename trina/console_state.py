@@ -53,7 +53,7 @@ def _join_segments(groups: list[list[tuple[str, str]]], separator: str = "dot") 
 
 @dataclass(frozen=True)
 class ConsoleContext:
-    """工作台只读上下文：顶部会话信息与底栏运行指标共用。"""
+    """工作台只读上下文：活动栏与底栏共用，正文不再保留固定标题区。"""
 
     status: str
     model: str
@@ -77,41 +77,7 @@ class ConsoleContext:
     custom_fields: str = "tokens,cache,context,git,workers,background"
     model_in_footer: bool = True
     ascii_mode: bool = False
-
-    def header(self, width: int) -> list[tuple[str, str]]:
-        """响应式工作区标题；80 列以上分两行，窄屏只保留会话与状态。"""
-        from . import __version__
-
-        width = max(1, width)
-        mark = "*" if self.ascii_mode else "◆"
-        state_mark = ">" if self.ascii_mode else "●"
-        brand = f" {mark} TRINA v{__version__} "
-        state = f"{state_mark} {self.status} "
-        session = self.session or self.task or "新对话"
-        room = max(1, width - _cells(brand) - _cells(state) - 3)
-        line = [("class:workspace.brand", brand), ("class:context.label", "│ " if not self.ascii_mode else "| "),
-                ("class:workspace.session", _fit_cells(session, room))]
-        used = sum(_cells(text) for _, text in line)
-        line.extend([("", " " * max(1, width - used - _cells(state))), ("class:workspace.state", state)])
-        if width < 58:
-            return line
-
-        path_mark = ">" if self.ascii_mode else "▣"
-        model_mark = "@" if self.ascii_mode else "◈"
-        path_budget = max(12, min(width // 2, 54))
-        path = f" {path_mark} " + _fit_cells(self.directory, path_budget - 3, tail=True)
-        model_parts = [value for value in (self.provider, self.model) if value]
-        model = f"{model_mark} " + " / ".join(model_parts)
-        if self.thinking:
-            model += f" · Thinking {self.thinking}"
-        model = _fit_cells(model, max(1, width - _cells(path) - 3))
-        gap = max(1, width - _cells(path) - _cells(model))
-        line.extend([("", "\n"), ("class:workspace.meta", path), ("", " " * gap),
-                     ("class:workspace.model", model)])
-        return line
-
-    def header_height(self, width: int) -> int:
-        return 2 if width >= 58 else 1
+    skin: str = "trina"
 
     def _custom(self, name: str) -> bool:
         return self.preset != "custom" or name in {item.strip() for item in self.custom_fields.split(",")}
@@ -119,9 +85,10 @@ class ConsoleContext:
     def footer(self, width: int) -> list[tuple[str, str]]:
         """左侧角色/模型，右侧真实用量；按列预算收起低优先级字段。"""
         width = max(1, width)
-        icon = "o" if self.ascii_mode else "◌"
+        saturn = self.skin == "saturn" and not self.ascii_mode
+        icon = "o" if self.ascii_mode else ("◎" if saturn else "◌")
         if "运行" in self.status:
-            icon = ">" if self.ascii_mode else "●"
+            icon = ">" if self.ascii_mode else ("◐" if saturn else "●")
         elif "暂停" in self.status:
             icon = "||" if self.ascii_mode else "Ⅱ"
         elif "审批" in self.status:
@@ -136,7 +103,7 @@ class ConsoleContext:
             groups.append([("class:context.label", _fit_cells(self.provider, max(4, width // 6)))])
         if self.preset == "custom" and self._custom("background") and self.background:
             groups.append([("class:context.state", _fit_cells(self.background, max(4, width // 7)))])
-        remaining = width - _cells(role)
+        remaining = width - sum(_cells(text) for _, text in _join_segments(groups, self.separator))
         progress = self.progress.split(" · 工具", 1)[0]
         progress_width = _cells(progress) + 3 if progress and width >= 56 else 0
         right: list[tuple[str, str]] = []
@@ -163,8 +130,18 @@ class ConsoleContext:
         if remaining >= 8 and self.model_in_footer and self._custom("model"):
             model_budget = remaining - 3
             model_budget -= sum(sum(_cells(text) for _, text in group) + 3 for group in extras)
-            marker = "@ " if self.ascii_mode else "◈ "
-            groups.append([("class:context.model", _fit_cells(marker + self.model, max(4, model_budget)))])
+            marker = "@ " if self.ascii_mode else ("◎ " if saturn else "◈ ")
+            thinking = f" [{_fit_cells(self.thinking, 8)}]" if self.thinking else ""
+            if model_budget < _cells(thinking) + 12:
+                thinking = ""
+            model = self.model
+            # 空间不足先省供应商，保留当前模型与思考档位；自定义供应商已有独立字段。
+            if self.provider and self.preset not in {"compact", "custom"}:
+                full = f"{self.provider} / {model}"
+                if _cells(marker + full + thinking) <= model_budget:
+                    model = full
+            groups.append([("class:context.model", _fit_cells(marker + model, max(4, model_budget - _cells(thinking)))),
+                           ("class:context.label", thinking)])
             groups.extend(extras)
         elif self.preset == "custom" and self._custom("background") and self.status != "就绪" and remaining >= 8:
             groups.append([("class:context.state", _fit_cells(icon + " " + self.status, max(4, remaining - 2)))])
@@ -193,6 +170,9 @@ class ConsoleContext:
                 percent = min(999, round(ratio * 100))
                 if width < 64 or not self.context_bar or self.preset == "compact":
                     context_text = f"CTX {percent}% " if self.ascii_mode else f"◔ {percent}% "
+                elif self.skin == "saturn":
+                    from .saturn_skin import gauge as saturn_gauge
+                    context_text = f"CTX {saturn_gauge(ratio)} {percent}% "
                 else:
                     filled = min(8, max(0, round(min(1.0, ratio) * 8)))
                     gauge = ("#" * filled + "-" * (8 - filled)) if self.ascii_mode else ("▰" * filled + "▱" * (8 - filled))

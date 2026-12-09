@@ -453,7 +453,7 @@ class Console:
                     self.output = original_output
             return 0
         try:
-            show_home(output=self._display, color=self.color)
+            show_home(output=self._display, color=self.color, palette=self._home_palette())
             interrupt_exit_armed = False
             while not self.exit_requested:
                 try:
@@ -557,7 +557,7 @@ class Console:
             if self._task_max_steps:
                 progress = f"步骤 {step}/{self._task_max_steps}"
         from .worker_roles import WORKER_ROLES
-        from .ui_theme import ascii_mode
+        from .ui_theme import ascii_mode, theme_name
         ui = self.config.ui
         role = WORKER_ROLES[self._active_worker][0] if is_chat or not self.session.running else "Task Agent"
         duration_seconds = None
@@ -591,8 +591,8 @@ class Console:
                               metrics=self.view.metrics(), workers=self.subworkers.badge, background=background,
                               provider=llm.profile or llm.backend, thinking=llm.reasoning_effort, session=session,
                               custom_fields=ui.status_line_custom,
-                              model_in_footer=ui.status_line_preset == "custom" and "model" in ui.status_line_custom.split(","),
-                              ascii_mode=ascii_mode(ui.output_palette))
+                              ascii_mode=ascii_mode(ui.output_palette),
+                              skin="saturn" if theme_name(ui.output_palette) == "saturn" else "trina")
 
     def _footer_usage(self, width: int, compact: bool = False) -> str:
         return self.view.footer(width, compact, preset=self.config.ui.status_line_preset,
@@ -613,6 +613,11 @@ class Console:
             except OSError:
                 return ""
         return ""
+
+    def _home_palette(self) -> str:
+        """首页字标配色跟随 ui.output_palette；测试替身没有配置时回退默认主题。"""
+        ui = getattr(getattr(self, "config", None), "ui", None)
+        return str(getattr(ui, "output_palette", "trina"))
 
     def _prompt_status(self) -> str:
         context = self._footer_context()
@@ -1732,13 +1737,13 @@ class Console:
         from .ui_theme import THEME_LABELS
         value = args[0] if len(args) == 1 else None
         if len(args) > 1:
-            raise ValueError("/theme dark|light|high_contrast|ascii")
+            raise ValueError("/theme dark|light|high_contrast|saturn|ascii")
         if not args and self._input is None and not self._custom_output and enhanced_input_available():
             value = select_option("工作台主题", [ChoiceSpec(name, label) for name, label in THEME_LABELS.items()],
                                   subtitle="当前 " + self.config.ui.output_palette)
         if value is not None:
             if value not in PALETTES:
-                raise ValueError("/theme dark|light|high_contrast|ascii")
+                raise ValueError("/theme dark|light|high_contrast|saturn|ascii")
             self.config.ui.output_palette = value
             self._refresh_output_palette()
         self._display(render_answer("## 输出配色 · " + self.config.ui.output_palette + "\n\n"

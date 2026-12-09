@@ -35,7 +35,7 @@ python -m trina
 python -m trina console --plain
 ```
 
-字形由 `trina/banner.py` 内固定的填充、切角与装饰字符直接组成，不读取 PNG、字体文件或附件。半格字符仅用于固定字形的切角，不参与图片采样。彩色模式只添加 ANSI SGR 前景色，不使用背景色像素、半格拼图或终端图片协议。首页显示不需要 Pillow 或 Rich。
+字形由 `trina/banner.py` 内固定的填充、切角与装饰字符直接组成，不读取 PNG、字体文件或附件。半格字符仅用于固定字形的切角，不参与图片采样。彩色模式只添加 ANSI SGR 前景色，不使用背景色像素、半格拼图或终端图片协议。首页显示不需要 Pillow 或 Rich。选用 Saturn 皮肤时改由 `trina/saturn_skin.py` 的 `render_logo()` 生成行星加块状字标，见 [Saturn 皮肤](#saturn-皮肤2026-12-09)。
 
 宽度足够时显示七行字形及一行星点，窄窗口使用五行紧凑斜切字形，极窄窗口显示 `TRINA`；所有行与版本号按可用列数居中。`--plain`、`NO_COLOR`、`TERM=dumb` 或输出重定向时关闭颜色，保留对应宽度的字符字形。首页不读取终端响应，不影响预先输入的内容。此前用于图片显示的 `TRINA_LOGO_MODE` 已移除。
 
@@ -51,7 +51,7 @@ Enter 会提交已经写完整的命令。输入 `/` 或只写了命令缩写时
 
 空闲时输入 `/setup`，用方向键或搜索选择设置项。模型与供应商、思考强度和上下文窗口沿用供应商配置。界面可设置输出配色、底栏密度和分隔符、上下文指示条、完成与错误提醒，以及命令菜单图标。
 
-例如 `/setup theme contrast` 切换高对比配色，`/setup footer compact` 精简底栏，`/setup icons off` 关闭命令图标。界面偏好立即生效，默认保存在 `~/.trina/ui-preferences.sqlite3`。可用 `TRINA_HOME` 切换保存目录，显式 `--config` 和 `--set` 仍可定义启动时使用的界面设置。
+例如 `/setup theme contrast` 切换高对比配色，`/setup footer compact` 精简底栏，`/setup icons off` 关闭命令图标。界面偏好立即生效，默认保存在 `~/.trina/ui-preferences.sqlite3`。可用 `TRINA_HOME` 切换保存目录，显式 `--config` 和 `--set` 仍可定义启动时使用的界面设置。`/theme saturn` 切换到 Saturn 皮肤，见 [Saturn 皮肤](#saturn-皮肤2026-12-09)。
 
 Ctrl+C 进入退出清理时，先停止任务、调度器和 Subworker，并唤醒暂停/待审批任务，再在共用的 5 秒期限内等待线程。清理期间再次 Ctrl+C 跳过剩余线程等待，继续回收会话、后台进程和靶机，不从 `thread.join()` 抛出中断堆栈。资源回收自身仍受各工具的关闭超时约束，不能保证任意同步调用立即结束。
 
@@ -294,3 +294,23 @@ Python/JSON 等无跨行状态的常规代码行使用有界高亮缓存；检�
 ## 上下文与缓存
 
 `/context` 查看当前输入估算、预算、继承检查点次数、前缀变化和实际未命中输入。`/compact` 在空闲聊天中保存完整历史并创建继承检查点，运行任务在请求边界自动处理。缓存命中率继续只使用供应商报告，不把本地字节当作 Token。供应商策略、压缩保护及验证边界见 [缓存感知运行时](CACHE_RUNTIME.md)。
+
+## Saturn 皮肤（2026-12-09）
+
+`trina/saturn_skin.py` 参照 [Saturn](https://github.com/Saturn-Universe/Saturn) 的 TUI 视觉语汇，重做首页字标、主题配色与底栏仪表；原有布局预算、分档规则和状态判据不变，皮肤只在同一套字符位置上换形状与颜色。
+
+启用方式：`/theme saturn`、`/setup theme saturn` 或 `ui.output_palette: saturn`（`amber`、`gold` 为别名，配置校验同样接受）。
+
+| Saturn 元素 | Trina 落地 |
+|---|---|
+| 盲文点阵行星，环面按遮挡分前后 | `render_logo()` 十行三十列行星，帧号只改变自转相位 |
+| 五行块状字标与副标题 | `TRINA` 同款块字体，按列金到浅金渐变，副标题走星环青 |
+| `ORBITAL TELEMETRY` 金色大写分区 | `section_header()` / `rule()` / `field()` |
+| `╭─ Saturn ─╮` 与 `│ ◎ > … │` | `composer_top()` / `composer_row()` / `composer_bottom()`，宽度严格等于入参 |
+| `CTX ░░░░░░░░ 42%` | `context_telemetry()`，同时接进 `ConsoleContext.rail()` |
+| `◎ main`、`▸└─ ⠋ reviewer` | `satellite_rows()`、`spinner_for()`、`ROOT_GLYPH` / `TREE_GLYPH` |
+| `#f0c674` / `#22d3ee` / `#1e293b` | `theme_palette()` 与 `output_palette()`，被 `ui_theme` 和 `output_styles` 直接引用，避免两处色值漂移 |
+
+两处刻意与参考实现不同：仪表用 `▓/░` 同时区分已用与未用，不靠颜色单独承载状态，`--plain` 与 ASCII 主题下仍可读；窄窗口继续沿用原有三档字标，不为皮肤新增行数。模块只返回字符，`colored=False` 时不含 SGR，字符布局与彩色时逐列一致。
+
+回归见 `tests/test_saturn_skin.py`，字符预览见[证据](../evidence/20261209-saturn-skin/preview.txt)。

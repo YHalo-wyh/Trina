@@ -1,4 +1,4 @@
-"""交互控制台的命令目录、斜杠补全与增强输入框。
+﻿"""交互控制台的命令目录、斜杠补全与增强输入框。
 
 本模块只负责展示和输入，不执行命令。命令最终仍由 ``trina.interactive``
 分发到原有控制器、护栏与审计链。
@@ -291,7 +291,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
                                                         ChoiceSpec("remove", "移除干净工作树")),
                 options=(OptionSpec(("--base",), "新工作树的提交起点", "<引用>"), OptionSpec(("--repo",), "源仓库", "<目录>"),
                          OptionSpec(("--existing",), "使用已有分支"))),
-    CommandSpec("theme", "会话与模型", "切换工作台主题与语义配色", "theme [dark|light|high_contrast|ascii]", aliases=("colors",),
+    CommandSpec("theme", "会话与模型", "切换工作台主题与语义配色", "theme [dark|light|high_contrast|saturn|ascii]", aliases=("colors",),
                 positional_choices=(ChoiceSpec("dark", "深色粉紫"), ChoiceSpec("light", "浅色高可读"),
                                     ChoiceSpec("high_contrast", "高对比"), ChoiceSpec("ascii", "ASCII 无色兼容"))),
     CommandSpec("notify", "会话与模型", "切换或测试 Agent 完成提醒", "notify [on|off|test]",
@@ -884,10 +884,6 @@ class EnhancedConsoleInput:
                     Window(FormattedTextControl(self._update_banner), height=1, wrap_lines=False),
                     Condition(lambda: self._update_notice is not None),
                 ),
-                ConditionalContainer(
-                    Window(FormattedTextControl(self._header), height=self._header_height, wrap_lines=False),
-                    Condition(lambda: self.context is not None),
-                ),
                 VSplit([self.output_window, self.scrollbar_window]),
                 ConditionalContainer(self.tasks_window, Condition(lambda: self._tasks_height() > 0)),
                 self.activity_window,
@@ -1026,7 +1022,7 @@ class EnhancedConsoleInput:
 
     def show_home(self) -> None:
         from .terminal import render_home
-        self.write(render_home(color=not self._plain))
+        self.write(render_home(color=not self._plain, palette=self._output_palette))
         self._home_animation = not self._plain and self._motion == "full"
 
     def _animate_home(self) -> None:
@@ -1037,7 +1033,7 @@ class EnhancedConsoleInput:
         from .terminal import render_home
         self._home_frame = frame
         with self._content_lock:
-            chunk = render_home(color=True, phase=frame * .3)
+            chunk = render_home(color=True, phase=frame * .3, palette=self._output_palette)
             self._chunks[0] = chunk
             self._char_count = len(chunk)
             self.transcript_control.invalidate_from(0)
@@ -1198,18 +1194,8 @@ class EnhancedConsoleInput:
             return count
         # 为正文、活动栏、横线和最多三行输入留出空间。
         reserved = (menu_height + self._status_height() + self._usage_height() + 6
-                    + self._header_height() + int(self._update_notice is not None))
+                    + int(self._update_notice is not None))
         return max(0, min(count, self.app.output.get_size().rows - reserved))
-
-    def _header(self):
-        if self.context is None:
-            return []
-        return self._context_view().header(self.app.output.get_size().columns)
-
-    def _header_height(self) -> int:
-        if self.context is None:
-            return 0
-        return self._context_view().header_height(self.app.output.get_size().columns)
 
     def _status(self):
         from .terminal import clean_text

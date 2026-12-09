@@ -4,6 +4,15 @@ from __future__ import annotations
 from typing import Callable
 
 Palette = str | Callable[[], str]
+
+
+def _saturn() -> dict[str, str]:
+    """Saturn 皮肤的正文配色与工作台主题同源，避免两处色值漂移。"""
+    from .saturn_skin import output_palette
+
+    return output_palette()
+
+
 PALETTES = {
     "trina": {"text": "#ede5f2", "heading": "bold #edb2d2", "code": "#c7a5e8", "quote": "#9b7bc7",
               "muted": "#a595b3", "thinking": "#a995be", "running": "#91b9ed", "success": "#9bd3b2",
@@ -27,6 +36,7 @@ PALETTES = {
                       "warning": "#ffdb70", "error": "#ff8d9e", "diff_added": "#8ff0ac", "diff_removed": "#ff8d9e",
                       "diff_header": "#73cfff"},
     "ascii": {},
+    "saturn": _saturn(),
 }
 
 
