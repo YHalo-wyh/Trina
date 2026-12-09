@@ -467,16 +467,23 @@ def render_home(*, width: int | None = None, color: bool = False, phase: float =
     if theme_name(palette) == "saturn":
         from .saturn_skin import render_logo
         logo = "\n".join(render_logo(width, colored=color, frame=int(round(phase / .3))))
+        logo += "\n" + render_version(__version__, width, color=color, phase=phase)
     else:
         from .logo import render as render_mark
-        from .markdown_view import fragments_to_ansi
-        fragments: list[tuple[str, str]] = []
-        for index, line in enumerate(render_mark(width, colored=color)):
-            if index:
-                fragments.append(("", "\n"))
-            fragments.extend(line)
-        logo = fragments_to_ansi(fragments)
-    value = logo + "\n" + render_version(__version__, width, color=color, phase=phase) + "\n"
+        mark = render_mark(width, colored=color, phase=phase)
+        if color:
+            from .markdown_view import fragments_to_ansi
+            fragments: list[tuple[str, str]] = []
+            for index, line in enumerate(mark):
+                if index:
+                    fragments.append(("", "\n"))
+                fragments.extend(line)
+            logo = fragments_to_ansi(fragments)
+        else:
+            # 无色模式直接拼字符，避免混入 SGR 复位序列。
+            logo = "\n".join("".join(text for _, text in line) for line in mark)
+    # 默认标志自带版本号，不再重复追加。
+    value = logo + "\n"
     return _responsive(value, lambda new_width: str(render_home(
         width=new_width, color=color, phase=phase, palette=palette)), requested_width)
 

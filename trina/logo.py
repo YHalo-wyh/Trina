@@ -1,133 +1,93 @@
-"""首页字标：左侧睡莲月牙标志，右侧白色 Trina 字标。
+"""首页字标：左侧像素 T 徽记，右侧白色 Trina 与版本号。
 
-形状全部由像素栅格算出（月牙＝两个圆相减，花瓣＝旋转椭圆，茎与横臂是矩形，
-水波是椭圆描边），再用 ``▀`` 把上下两个像素压成一格字符，前景上像素、背景下像素。
-因此终端里看到的是字符拼出来的图案，不依赖图片协议，``colored=False`` 时退回纯字符。
+标志是字符网格画出来的：顶部粉到品红的横梁、竖向渐变的字干、底部青色收口，
+上方一弯月牙与四颗星芒，两侧各一片叶形装饰。网格里放的是颜色键，再按半块字符
+渲染——``▀`` 上半用前景色、下半用背景色，一格字符装两个像素。
+
+右侧 ``trina`` 用 7×8 点阵字，一像素一格；没有颜色时换成 ``█/▀/▄/空格``，
+轮廓依然成立。
 """
 from __future__ import annotations
 
-import math
-
-#: 像素画布；字符行数是它的一半。
-CANVAS_W, CANVAS_H = 36, 20
-#: 标志与字标之间的空隙。
-GAP = 4
-
 PANEL = "#101014"
-VIOLET = "#A78BFA"
-VIOLET_LIGHT = "#C9B3F5"
-VIOLET_DIM = "#6D5A94"
-LOTUS = ("#8B5CF6", "#A78BFA", "#C4A5FF", "#DCC9FF")
-CORE = "#FFF3D6"
-WHITE = "#FFFFFF"
 
-BRAILLE_ROWS = CANVAS_H // 2
+#: 颜色键 → 十六进制。
+INK = {
+    "P": "#FF5FA2",   # 粉
+    "M": "#C13BF0",   # 品红
+    "V": "#8B5CF6",   # 紫
+    "B": "#5B8DEF",   # 蓝
+    "C": "#4FE3D0",   # 青
+    "L": "#B78CFF",   # 淡紫
+    "W": "#FFFFFF",   # 星芒
+    "w": "#6F6A7A",   # 星芒暗帧
+}
+TEXT_INK = "#FFFFFF"
+VERSION_INK = "#8A8A93"
 
+#: 标志画布（像素）。
+W, H = 34, 18
 
-def _ellipse(x: float, y: float, cx: float, cy: float, a: float, b: float, angle: float = 0.0) -> bool:
-    dx, dy = x - cx, y - cy
-    cos, sin = math.cos(-angle), math.sin(-angle)
-    u, v = dx * cos - dy * sin, dx * sin + dy * cos
-    return (u / a) ** 2 + (v / b) ** 2 <= 1.0
-
-
-def shape(w: int = CANVAS_W, h: int = CANVAS_H) -> list[list[str | None]]:
-    """返回逐像素颜色矩阵；``None`` 表示背景。"""
-    cx, cy = w / 2, h * 0.42
-    grid: list[list[str | None]] = [[None] * w for _ in range(h)]
-
-    def put(x: float, y: float, ink: str) -> None:
-        ix, iy = int(round(x)), int(round(y))
-        if 0 <= ix < w and 0 <= iy < h:
-            grid[iy][ix] = ink
-
-    # 月牙：同心圆环只取左半侧 120°，与花瓣分开。
-    for y in range(h):
-        for x in range(w):
-            dx, dy = x - (cx - 9.2), y - cy
-            distance = math.hypot(dx, dy)
-            angle = math.degrees(math.atan2(dy, dx))
-            if 7.0 <= distance <= 8.4 and abs(angle) >= 95:
-                put(x, y, VIOLET_LIGHT)
-
-    # 外圈六片薄花瓣，向外张开；奇偶交替两档紫，形成层次。
-    for index in range(6):
-        angle = index * math.pi / 3
-        px = cx + math.sin(angle) * 4.2
-        py = cy - math.cos(angle) * 3.8
-        ink = LOTUS[0] if index % 2 else LOTUS[1]
-        for y in range(h):
-            for x in range(w):
-                if _ellipse(x, y, px, py, 3.4, 1.6, angle):
-                    put(x, y, ink)
-    # 内圈五片更短的花瓣。
-    for index in range(5):
-        angle = index * math.pi / 2.5 + 0.35
-        px = cx + math.sin(angle) * 2.6
-        py = cy - math.cos(angle) * 2.4
-        for y in range(h):
-            for x in range(w):
-                if _ellipse(x, y, px, py, 2.8, 1.3, angle):
-                    put(x, y, LOTUS[2])
-    for y in range(h):
-        for x in range(w):
-            if _ellipse(x, y, cx, cy, 2.4, 2.0):
-                put(x, y, LOTUS[3])
-            if _ellipse(x, y, cx, cy, 1.3, 1.2):
-                put(x, y, CORE)
-
-    # T 形托座：横臂在前，竖茎贯穿到底。
-    for y in range(int(cy) + 3, int(cy) + 5):
-        for x in range(w):
-            if abs(x - cx) <= 8.2:
-                put(x, y, VIOLET)
-    for y in range(int(cy) + 3, h):
-        for x in range(w):
-            if abs(x - cx) <= 1.4:
-                put(x, y, VIOLET if y % 2 else VIOLET_LIGHT)
-
-    # 水面：茎底两道横线，比同心椭圆更干净，也不会散成噪点。
-    for x in range(w):
-        if abs(x - cx) <= 9.5:
-            put(x, h - 2, VIOLET_DIM)
-        if abs(x - cx) <= 5.5:
-            put(x, h - 1, VIOLET)
-
-    # 星芒：中央一颗四角星，两侧各一颗小星。
-    for sx, sy, size in ((cx, 1.6, 2), (cx - 8.4, 3.4, 1), (cx + 8.6, 2.6, 1)):
-        for delta in range(-size, size + 1):
-            put(sx + delta, sy, WHITE)
-            put(sx, sy + delta, WHITE)
-    return grid
+#: 7×8 点阵字，一像素一格。
+GLYPHS = {
+    "t": ("#######", "#######", "...##..", "...##..", "...##..", "...##..", "...##..", "...##.."),
+    "r": (".......", ".......", ".#####.", ".##..#.", ".##....", ".##....", ".##....", ".##...."),
+    "i": ("...##..", ".......", "..###..", "...##..", "...##..", "...##..", "...##..", "...##.."),
+    "n": (".......", ".......", ".#####.", ".##..#.", ".##..#.", ".##..#.", ".##..#.", ".##..#."),
+    "a": (".......", ".......", "..###..", ".....##", "..#####", ".##..##", "..#####", "......."),
+}
+TEXT = "trina"
+GAP = " "
 
 
-def _cells(grid: list[list[str | None]], colored: bool = True) -> list[list[tuple[str, str]]]:
-    """把像素矩阵压成字符行。
+def _grid(phase: float = 0.0) -> list[list[str]]:
+    """把标志画成字符网格：每格是颜色键或空格。"""
+    cells = [[" "] * W for _ in range(H)]
 
-    两半都有色时用上下双色 ``▀``；只有一半时用 ``▀``/``▄`` 单色，
-    这样无色终端也能看出轮廓，不会整片都是实心块。
-    """
-    lines: list[list[tuple[str, str]]] = []
-    for row in range(len(grid) // 2):
-        cells: list[tuple[str, str]] = []
-        for column in range(len(grid[0])):
-            top = grid[row * 2][column]
-            bottom = grid[row * 2 + 1][column]
-            if top and bottom:
-                cells.append((f"fg:{top} bg:{bottom}", "▀") if colored else ("", "█"))
-            elif top:
-                cells.append((f"fg:{top}", "▀"))
-            elif bottom:
-                cells.append((f"fg:{bottom}", "▄"))
-            else:
-                cells.append(("", " "))
-        lines.append(cells)
-    return lines
+    def put(x: int, y: int, key: str) -> None:
+        if 0 <= x < W and 0 <= y < H:
+            cells[y][x] = key
+
+    # 顶部横梁：左粉、中品红、右粉。
+    for x in range(4, 30):
+        key = "P" if x < 13 else "M" if x < 21 else "P"
+        put(x, 5, key)
+        put(x, 6, key)
+
+    # 竖干：品红 → 紫 → 蓝。
+    for y in range(7, 16):
+        key = "M" if y < 11 else "V" if y < 14 else "B"
+        for x in range(14, 20):
+            put(x, y, key)
+
+    # 底部青色收口。
+    for y in (16, 17):
+        for x in range(13, 21):
+            put(x, y, "C")
+
+    # 两侧叶形装饰：每行向中轴收一格，形成斜翼。
+    for step, (left, right) in enumerate(((5, 11), (6, 10), (7, 9))):
+        y = 8 + step
+        ink = "V" if step % 2 else "L"
+        for x in range(left, right + 1):
+            put(x, y, ink)
+            put(W - 1 - x, y, ink)
+
+    # 月牙：贴着横梁上方的一弯细弧，开口朝右。
+    for x, y in ((18, 0), (17, 1), (16, 2), (16, 3), (17, 4)):
+        put(x, y, "L")
+
+    # 星芒：四角小十字；按帧号明暗交替，只有颜色变化，字形不变。
+    for index, (cx, cy) in enumerate(((9, 2), (25, 2), (6, 4), (28, 4))):
+        ink = "W" if (int(phase) + index) % 4 < 2 else "w"
+        for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+            put(cx + dx, cy + dy, ink)
+    return cells
 
 
-def _merge(cells: list[tuple[str, str]]) -> list[tuple[str, str]]:
+def _merge(line: list[tuple[str, str]]) -> list[tuple[str, str]]:
     merged: list[tuple[str, str]] = []
-    for style, text in cells:
+    for style, text in line:
         if merged and merged[-1][0] == style:
             merged[-1] = (style, merged[-1][1] + text)
         else:
@@ -135,49 +95,64 @@ def _merge(cells: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return merged
 
 
-def wordmark() -> tuple[str, ...]:
-    """白色 Trina 字标：实心块字体，五行等高。"""
-    from .banner import compact_wordmark
+def _half_rows(cells: list[list[str]], *, colored: bool) -> list[list[tuple[str, str]]]:
+    """像素网格压成字符行。"""
+    rows: list[list[tuple[str, str]]] = []
+    for row in range(len(cells) // 2):
+        line: list[tuple[str, str]] = []
+        for column in range(W):
+            top, bottom = cells[row * 2][column], cells[row * 2 + 1][column]
+            top_ink, bottom_ink = INK.get(top), INK.get(bottom)
+            if top_ink and bottom_ink and colored:
+                style, glyph = f"fg:{top_ink} bg:{bottom_ink}", "▀"
+            elif top_ink and bottom_ink:
+                style, glyph = f"fg:{top_ink}", "█"
+            elif top_ink:
+                style, glyph = f"fg:{top_ink}", "▀"
+            elif bottom_ink:
+                style, glyph = f"fg:{bottom_ink}", "▄"
+            else:
+                style, glyph = "", " "
+            line.append((style, glyph))
+        rows.append(_merge(line))
+    return rows
 
-    lines = compact_wordmark()
-    width = max(len(line) for line in lines)
-    return tuple(line.ljust(width) for line in lines)
+
+def text_rows() -> list[str]:
+    """``trina`` 点阵文本，8 行、每行 39 列。"""
+    rows: list[str] = []
+    for line in range(8):
+        rows.append(GAP.join(GLYPHS[letter][line] for letter in TEXT))
+    return rows
 
 
-def render(width: int = 80, *, colored: bool = False) -> list[list[tuple[str, str]]]:
-    """按可用列数选档：标志+字标 → 仅标志 → 纯文字。"""
+def render(width: int = 80, *, colored: bool = False, phase: float = 0.0) -> list[list[tuple[str, str]]]:
+    """按可用宽度选档：标志+文字 → 仅标志 → 纯文字。"""
+    from . import __version__ as version
+
     width = max(5, width)
-    mark = wordmark()
-    mark_width = len(mark[0])
-    logo = _cells(shape(), colored)
+    logo = _half_rows(_grid(phase), colored=colored)
+    text = text_rows()
+    text_width = len(text[0])
+    version_line = f"v{version}"
+    version_row = ([(f"fg:{VERSION_INK}", version_line)] if colored else [("", version_line)])
 
-    if width >= CANVAS_W + GAP + mark_width:
-        while len(logo) < len(mark):
-            logo.append([("", " ")] * CANVAS_W)
-        top = max(0, (len(logo) - len(mark)) // 2)
+    if width >= W + 3 + text_width:
         rows: list[list[tuple[str, str]]] = []
-        for index in range(len(logo)):
-            line = _merge(logo[index]) + [("", " " * GAP)]
-            title_index = index - top
-            if 0 <= title_index < len(mark):
-                text = mark[title_index]
-                if colored:
-                    line.append((f"fg:{WHITE}", text))
-                else:
-                    line.append(("", text))
-            rows.append(line)
-        return [_paint(row, colored) for row in rows]
+        for index, line in enumerate(logo):
+            row = list(line) + [("", "   ")]
+            if index < len(text):
+                body = text[index].replace("#", "█").replace(".", " ")
+                row.append((f"fg:{TEXT_INK}", body) if colored else ("", body))
+            rows.append(row)
+        rows.append([("", " " * (W + 3))] + version_row)
+        return rows
 
-    if width >= CANVAS_W:
-        return [_paint(_merge(line), colored) for line in logo]
+    if width >= W:
+        return [list(line) for line in logo] + [[("", " " * (W - len(version_line)))] + version_row]
 
     label = "TRINA"
-    return [[(f"fg:{WHITE}", label)] if colored else [("", label)]]
-
-
-def _paint(cells: list[tuple[str, str]], colored: bool) -> list[tuple[str, str]]:
-    """无色模式去掉所有样式，只留字符。"""
-    return cells if colored else [("", text) for _, text in cells]
+    return [[(f"fg:{TEXT_INK}", label)] if colored else [("", label)], version_row]
 
 
 def plain(lines: list[list[tuple[str, str]]]) -> list[str]:
