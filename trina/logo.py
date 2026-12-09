@@ -1,10 +1,9 @@
-"""首页字标：左侧方形像素 T 徽记，右侧白色 Trina 与版本号。
+"""首页字标：左侧睡莲托举的白色 T 徽记，右侧白色 Trina 与版本号。
 
-徽记画在 16×16 像素的方形画布上（终端里就是 16 列 × 8 行，格子本身 2:1，
-因此看起来是正方形）：横梁左粉右品红、字干三档渐变、底部青色收口、两侧小翼，
-上方一弯月牙和一颗星芒。右侧文字用 `banner.compact_wordmark()` 的五行实心块字体，
-比徽记矮，保持"字标不抢标志"的比例。
+复刻像素徽记的做法：左侧一弯月牙、两枚星芒，中间三层莲瓣（外紫内白）坐在白色
+T 形托座上，底部两圈紫色水波；右侧是白色 `Trina` 点阵字，比徽记略矮。
 
+形状写成几何：月牙是圆环截取左半段，莲瓣是旋转椭圆，T 是矩形，水波是椭圆描边。
 半块字符渲染：``▀`` 上半用前景、下半用背景；无色模式换成 ``█/▀/▄/空格``。
 """
 from __future__ import annotations
@@ -15,69 +14,92 @@ PANEL = "#101014"
 
 #: 颜色键 → 十六进制。
 INK = {
-    "P": "#FF5FA2",   # 粉
-    "M": "#C13BF0",   # 品红
-    "V": "#8B5CF6",   # 紫
-    "B": "#5B8DEF",   # 蓝
-    "C": "#4FE3D0",   # 青
-    "L": "#B78CFF",   # 淡紫
-    "W": "#FFFFFF",   # 星芒
-    "w": "#6F6A7A",   # 星芒暗帧
+    "P": "#8B5CF6",   # 外瓣紫
+    "M": "#B98CFF",   # 中瓣淡紫
+    "L": "#DCC9FF",   # 内瓣浅紫
+    "C": "#F4ECFF",   # 花心近白
+    "W": "#FFFFFF",   # T 形托座与字标
+    "R": "#7A5BC4",   # 水波
+    "S": "#C9B3F5",   # 月牙与星芒
+    "s": "#6F5C9A",   # 星芒暗帧
 }
-#: 五行点阵字，比徽记矮，笔画一像素一格。
-GLYPHS = {
-    "T": ("#####", "..#..", "..#..", "..#..", "..#.."),
-    "r": (".....", ".####", ".#...", ".#...", ".#..."),
-    "i": (".#...", ".....", ".#...", ".#...", ".#..."),
-    "n": (".....", ".####", ".#..#", ".#..#", ".#..#"),
-    "a": (".....", ".###.", "#...#", "#...#", ".###."),
-}
-TEXT = "Trina"
 TEXT_INK = "#FFFFFF"
 VERSION_INK = "#8A8A93"
 
-#: 方形画布：16×16 像素 = 16 列 × 8 行字符。
-W = H = 16
+#: 徽记画布（像素）。
+W, H = 28, 20
+
+#: 七行点阵字，笔画一像素一格。
+GLYPHS = {
+    "T": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+    "r": (".....", ".....", ".####", ".#...", ".#...", ".#...", ".#..."),
+    "i": (".#...", ".....", ".#...", ".#...", ".#...", ".#...", ".#..."),
+    "n": (".....", ".....", ".####", ".#..#", ".#..#", ".#..#", ".#..#"),
+    "a": (".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###."),
+}
+TEXT = "Trina"
 GAP = 3
 
 
+def _petal(x: float, y: float, cx: float, cy: float, a: float, b: float, angle: float) -> bool:
+    dx, dy = x - cx, y - cy
+    cos, sin = math.cos(-angle), math.sin(-angle)
+    u, v = dx * cos - dy * sin, dx * sin + dy * cos
+    return (u / a) ** 2 + (v / b) ** 2 <= 1.0
+
+
+#: 莲瓣逐行图案：以 T 的中轴（第 14 列）对称展开。
+_LOTUS = (
+    (3, 13, "PPP"),
+    (4, 12, "PMMMP"),
+    (5, 11, "PMLLLMP"),
+    (6, 11, "PMcCcMP"),
+    (7, 12, "PMMMP"),
+    (8, 13, "PMP"),
+)
+#: 月牙弧线：左上起、左下收。
+_CRESCENT = ((6, 2), (5, 3), (4, 4), (3, 5), (2, 6), (2, 7), (2, 8), (2, 9),
+             (3, 10), (4, 11), (5, 12), (6, 13))
+
+
 def _grid(phase: float = 0.0) -> list[list[str]]:
-    """把徽记画成 16×16 字符网格：每格是颜色键或空格。"""
+    """把徽记画成字符网格：月牙、莲瓣、星芒按坐标铺，T 形托座与水波按像素铺。"""
     cells = [[" "] * W for _ in range(H)]
 
     def put(x: int, y: int, key: str) -> None:
         if 0 <= x < W and 0 <= y < H:
             cells[y][x] = key
 
-    # 横梁：两行，左粉、中品红、右粉。
-    for x in range(2, 14):
-        key = "P" if x < 6 else "M" if x < 10 else "P"
-        put(x, 5, key)
-        put(x, 6, key)
+    for x, y in _CRESCENT:
+        put(x, y, "S")
 
-    # 字干：四格宽，品红 → 紫 → 蓝。
-    for y in range(7, 13):
-        key = "M" if y < 9 else "V" if y < 11 else "B"
-        for x in range(6, 10):
-            put(x, y, key)
+    for row, column, chunk in _LOTUS:
+        for offset, key in enumerate(chunk):
+            put(column + offset, row, "C" if key == "c" else key)
 
-    # 底部青色收口。
-    for y in (13, 14):
-        for x in range(5, 11):
-            put(x, y, "C")
+    # T 形托座：白色横梁与竖干。
+    for x in range(6, 22):
+        put(x, 10, "W")
+        put(x, 11, "W")
+    for y in range(12, 18):
+        for x in range(13, 17):
+            put(x, y, "W")
 
-    # 两侧小翼：每侧两格，靠中轴高、向外低一格。
-    for x, y, key in ((4, 8, "L"), (3, 9, "V"), (11, 8, "L"), (12, 9, "V")):
-        put(x, y, key)
+    # 水波：三道横线，越靠下越短，读作向外扩散的涟漪。
+    for x in range(4, 25):
+        if (x - 4) % 3 != 2:
+            put(x, 16, "R")
+    for x in range(7, 22):
+        if (x - 7) % 3 != 2:
+            put(x, 17, "R")
+    for x in range(11, 18):
+        put(x, 18, "R")
 
-    # 月牙：左上四像素弧。
-    for x, y in ((5, 1), (4, 2), (4, 3), (6, 2)):
-        put(x, y, "L")
-
-    # 星芒：右上十字，按帧明暗切换，字形不变。
-    spark = "W" if math.sin(phase * 3) >= 0 else "w"
-    for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
-        put(11 + dx, 2 + dy, spark)
+    # 星芒：右上与左下各一颗，按帧明暗切换。
+    spark = "S" if math.sin(phase * 3) >= 0 else "s"
+    for sx, sy in ((22, 3), (9, 15)):
+        for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+            put(sx + dx, sy + dy, spark)
     return cells
 
 
@@ -115,11 +137,11 @@ def _half_rows(cells: list[list[str]], *, colored: bool) -> list[list[tuple[str,
 
 
 def text_lines() -> tuple[str, ...]:
-    """五行点阵字拼出的 Trina，笔画用实心块。"""
-    rows = [""] * 5
+    """七行点阵 `Trina`，笔画实心。"""
+    rows = [""] * 7
     for index, letter in enumerate(TEXT):
         glyph = GLYPHS[letter]
-        for row in range(5):
+        for row in range(7):
             rows[row] += glyph[row]
             if index != len(TEXT) - 1:
                 rows[row] += " "
@@ -127,7 +149,7 @@ def text_lines() -> tuple[str, ...]:
 
 
 def render(width: int = 80, *, colored: bool = False, phase: float = 0.0) -> list[list[tuple[str, str]]]:
-    """按可用宽度选档：徽记+文字 → 仅徽记 → 纯文字。"""
+    """按可用宽度选档：徽记+字标 → 仅徽记 → 纯文字。"""
     from . import __version__ as version
 
     width = max(5, width)

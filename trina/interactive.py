@@ -2334,8 +2334,8 @@ class Console:
         elif self._last_state is not None:
             self._display(render_board(self._last_state, color=self.color))
         else:
-            self._display(render_panel("就绪", rows=[("状态", "空闲"), ("模型", _display_model(self.config.llm.model, self.config.llm.reasoning_effort))],
-                                       footer="输入问题开始对话 · /play 开始任务 · /help 查看命令", color=self.color))
+            # 空行回车不再弹「就绪」状态面板：首页只留标志，不堆状态卡。
+            self._emit("输入问题开始对话，或 /help 查看命令。")
 
     def _cmd_approve(self, args: list[str]) -> None:
         mode = (args[0] if args else "").strip().lower()
