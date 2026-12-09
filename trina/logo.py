@@ -40,14 +40,14 @@ MARK = (
     "l   pprlmccmmrppp ",
     "l                 ",
     "m   WWWWWWWWWWWW  ",
-    "    WW   WWW  WW  ",
-    "         WWW      ",
-    " r       WWW      ",
-    "         WWW      ",
-    "   l     WWW      ",
-    "   mm    WWW      ",
-    "         WWW      ",
-    "         WWWp     ",
+    "    WW  WWWW  WW  ",
+    "        WWWW      ",
+    " r      WWWW      ",
+    "        WWWW      ",
+    "   l    WWWW      ",
+    "   mm   WWWW      ",
+    "        WWWW      ",
+    "        WWWWp     ",
     "    p   pmmpp  p  ",
     "     pppppppppp   ",
     "        r pp      ",
@@ -89,10 +89,21 @@ def _compose() -> list[list[str]]:
     return cells
 
 
+def _blend(start: str, end: str, ratio: float) -> str:
+    ratio = max(0.0, min(1.0, ratio))
+    a = tuple(int(start[i:i + 2], 16) for i in (1, 3, 5))
+    b = tuple(int(end[i:i + 2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(x + (y - x) * ratio):02X}" for x, y in zip(a, b))
+
+
 def _ink(key: str, phase: float) -> str | None:
-    """按帧号给最深的紫色做明暗脉动：只改颜色，不改字形。"""
+    """按帧号做颜色呼吸：只改颜色，不改字形，动画帧之间字符完全一致。"""
     if key == "r" and math.sin(phase * 3) < 0:
         return "#5E4699"
+    if key == "l":                      # 月牙与花瓣边缘
+        return _blend("#B78CFF", "#EDE4FF", 0.5 + 0.5 * math.sin(phase * 2))
+    if key == "c":                      # 花心高光
+        return _blend("#E6DBFF", "#FFFDF5", 0.5 + 0.5 * math.sin(phase * 2 + 1.2))
     return INK.get(key)
 
 
@@ -141,9 +152,11 @@ def render(width: int = 80, *, colored: bool = False, phase: float = 0.0) -> lis
 
     if width >= CANVAS_W + 2:
         pad = " " * max(0, (width - CANVAS_W) // 2)
-        centred = [[("", pad)] + list(line) for line in lines]
-        inner = " " * max(0, (CANVAS_W - len(version_line)) // 2)
-        return centred + [[("", pad + inner)] + version_row]
+        rows = [[("", pad)] + list(line) for line in lines]
+        # 版本号独占最后一行，居中排在字标下方。
+        inner = " " * max(0, (CANVAS_W - MARK_W - GAP - len(version_line)) // 2)
+        rows.append([("", pad + " " * (MARK_W + GAP) + inner)] + version_row)
+        return rows
 
     # 窄屏只保留徽记：裁掉右侧字标列。
     narrow: list[list[tuple[str, str]]] = []
