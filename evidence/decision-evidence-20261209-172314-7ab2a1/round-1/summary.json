@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "status": "success",
+  "verdict": "CONFIRMED",
+  "hypotheses": [
+    {
+      "id": "H-001",
+      "statement": "id 参数可能存在错误型 SQL 注入",
+      "status": "confirmed",
+      "confidence": 0.9,
+      "value": 0.6,
+      "info_gain": 0.6,
+      "cost": 0.4,
+      "risk": 0.2,
+      "next_step": "",
+      "vuln_class": "sqli",
+      "target": "http://127.0.0.1:59411/sqli",
+      "parameter": "id",
+      "evidence": [
+        {
+          "kind": "tool",
+          "tool": "sqli_test",
+          "finding_id": "TRINA-001",
+          "ts": 1796808194.95
+        }
+      ],
+      "notes": [
+        "SQL 注入已验证[错误型]：http://127.0.0.1:59411/sqli 参数 id，DBMS≈MySQL,MariaDB，payload=\"'\""
+      ],
+      "attempts": 1,
+      "stale_attempts": 0,
+      "source": "model",
+      "created_at": 1796808194.604387,
+      "updated_at": 1796808194.9500442,
+      "priority": 0.0,
+      "status_cn": "已确认"
+    }
+  ],
+  "findings": 1,
+  "audit_chain_ok": true,
+  "audit_detail": "哈希链完整：29 条记录，末端 3b6a888fac34…",
+  "reports": [
+    "C:\\Users\\WYH\\Desktop\\网安实训中级\\evidence\\decision-evidence-20261209-172314-7ab2a1\\round-1\\reports\\20261209-172314-4222e3_report.md",
+    "C:\\Users\\WYH\\Desktop\\网安实训中级\\evidence\\decision-evidence-20261209-172314-7ab2a1\\round-1\\reports\\20261209-172314-4222e3_report.html"
+  ],
+  "artifacts": {
+    "events_path": "C:\\Users\\WYH\\Desktop\\网安实训中级\\evidence\\decision-evidence-20261209-172314-7ab2a1\\round-1\\runs\\20261209-172314-4222e3\\events.sqlite3",
+    "traffic_path": "C:\\Users\\WYH\\Desktop\\网安实训中级\\evidence\\decision-evidence-20261209-172314-7ab2a1\\round-1\\runs\\20261209-172314-4222e3\\traffic.sqlite3",
+    "workspace": "C:\\Users\\WYH\\Desktop\\网安实训中级\\evidence\\decision-evidence-20261209-172314-7ab2a1\\round-1\\runs\\20261209-172314-4222e3",
+    "audit_path": "C:\\Users\\WYH\\Desktop\\网安实训中级\\evidence\\decision-evidence-20261209-172314-7ab2a1\\round-1\\logs\\20261209-172314-4222e3.jsonl",
+    "state_file": "C:\\Users\\WYH\\Desktop\\网安实训中级\\evidence\\decision-evidence-20261209-172314-7ab2a1\\round-1\\runs\\20261209-172314-4222e3\\state.json",
+    "performance": "C:\\Users\\WYH\\Desktop\\网安实训中级\\evidence\\decision-evidence-20261209-172314-7ab2a1\\round-1\\runs\\20261209-172314-4222e3\\performance.json"
+  },
+  "limits": "固定决策 + 内置模拟靶机，仅验证执行机制；不衡量模型规划能力或公开基准成绩"
+}
