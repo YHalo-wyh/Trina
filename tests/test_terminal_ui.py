@@ -217,9 +217,8 @@ class TestTerminalUI(unittest.TestCase):
     def test_home_uses_shell_lettering_and_only_version_below_it(self):
         text = render_home(width=88, color=True)
         body = clean_text(text)
-        # 左侧标志用上下半块像素，右侧字标是实心块字体。
+        # 标志与字标都由上下半块像素合成，彩色模式只出现 ▀/▄。
         self.assertIn("▀", body)
-        self.assertIn("█", body)
         self.assertEqual(clean_text(text).splitlines()[-1].strip(), f"v{__version__}")
         self.assertNotIn("睡莲紫雾", text)
         self.assertNotIn("模型", text)
