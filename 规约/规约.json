@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.6",
+  "product_version": "0.6.7",
   "updated_at": "2026-11-28",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
@@ -146,7 +146,7 @@
           "id": "TR-03-R01",
           "level": "MUST",
           "statement": "首页必须用终端字符绘制 TRINA，并在窄宽终端保持可读且只在下方显示版本。",
-          "tests": ["tests.test_banner.BannerTests.test_plain_art_is_filled_text_and_fits_available_columns"]
+          "tests": ["tests.test_banner.BannerTests.test_plain_art_is_a_silhouette_that_fits_available_columns"]
         },
         {
           "id": "TR-03-R02",

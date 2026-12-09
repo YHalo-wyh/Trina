@@ -29,6 +29,11 @@ _COMPACT = tuple(
 )
 
 
+def compact_wordmark() -> tuple[str, ...]:
+    """五行实心块字体拼出的 TRINA，供首页右侧字标复用。"""
+    return _COMPACT
+
+
 def _rgb(value: str) -> tuple[int, int, int]:
     return tuple(int(value[index:index + 2], 16) for index in (1, 3, 5))
 

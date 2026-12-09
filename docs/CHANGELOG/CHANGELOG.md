@@ -1,5 +1,12 @@
 # Trina 更新日志
 
+## 0.6.7 · 2026-12-09 · 首页标志与文档
+
+- 首页改为左侧睡莲月牙标志 + 右侧白色 `TRINA` 字标；标志由像素栅格与半块字符合成，无色模式按覆盖率画轮廓。
+- 新增 [ADR-0046](../ADR/0046-pi-base-and-host-extension-boundary.md)（底座与宿主扩展边界）、[ADR-0047](../ADR/0047-terminal-bottom-bar-information-architecture.md)（终端底栏信息架构）、[ADR-0048](../ADR/0048-home-mark-lotus-and-wordmark.md)（首页标志），并同步两份索引。
+- `docs/CLI_UI.md` 的首页与底栏章节按 0.6.6 实现重写；Harness 增加本版验收口径与首页/仪表入口。
+- 移除 `harness-manifest.md` 中对已移出仓库的技能路径引用。
+
 ## 0.6.6 · 2026-12-09 · 底座与终端界面
 
 - 底座说明改为 pi；`.omp/` 宿主扩展与 CTF 技能移出仓库，机器规约中的 `TR-21` 需求同步下线，需求总数 24 → 23。

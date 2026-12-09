@@ -11,28 +11,35 @@ from trina.terminal import render_home, show_home
 
 
 class BannerTests(unittest.TestCase):
-    def test_plain_art_is_filled_text_and_fits_available_columns(self):
+    def test_plain_art_is_a_silhouette_that_fits_available_columns(self):
         for width in (20, 35, 36, 40, 50, 51, 64, 88, 120):
             with self.subTest(width=width):
                 text = render_home(width=width)
                 self.assertTrue(all(character == "\n" or character.isprintable()
                                     for character in text))
+                self.assertNotIn("\x1b[", text)
                 if width >= 40:
                     characters = set("".join(text.splitlines()[:-1]))
-                    self.assertLessEqual(characters, set(" █▓▀▄·✦"))
-                    self.assertTrue({"█", "▓"} <= characters)
+                    # 无色模式靠 ▀▄█ 的覆盖率画轮廓，不再有实心 ▓。
+                    self.assertLessEqual(characters, set(" █▀▄▓I╲╱_|/-\\"))
+                    self.assertTrue({"▀", "▄"} <= characters)
                 self.assertLessEqual(max(map(len, text.splitlines())), width)
                 self.assertEqual(text.splitlines()[-1].strip(), f"v{__version__}")
-        self.assertGreater(len(render_home(width=88).splitlines()),
-                           len(render_home(width=40).splitlines()))
+        # 宽屏多出右侧字标，高度不变但宽度更大。
+        self.assertGreater(max(map(len, render_home(width=88).splitlines())),
+                           max(map(len, render_home(width=40).splitlines())))
 
-    def test_color_changes_only_foreground_and_preserves_all_characters(self):
-        foreground_sgr = re.compile(r"\x1b\[(?:0|38;2;\d+;\d+;\d+)m")
+    def test_color_adds_sgr_without_changing_layout(self):
+        sgr = re.compile(r"\x1b\[[0-9;]*m")
         for width in (20, 35, 36, 40, 50, 51, 64, 88, 120):
             with self.subTest(width=width):
                 colored = render_home(width=width, color=True)
+                plain = render_home(width=width)
                 self.assertIn("\x1b[38;2;", colored)
-                self.assertEqual(foreground_sgr.sub("", colored), render_home(width=width))
+                # 彩色模式用上下双色 ▀ 表达明暗，字符可能不同，但行列必须一致。
+                self.assertEqual(len(sgr.sub("", colored).splitlines()), len(plain.splitlines()))
+                self.assertEqual([len(line) for line in sgr.sub("", colored).splitlines()],
+                                 [len(line) for line in plain.splitlines()])
 
     def test_terminal_graphics_settings_do_not_change_character_output(self):
         for mode in ("auto", "sixel", "kitty", "iterm"):

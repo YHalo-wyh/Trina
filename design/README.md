@@ -41,6 +41,10 @@
 | [ADR-0042](../ADR/0042-worker-viewport-and-harness-entry.md) | Worker 四格视口与项目级 Harness 入口 | 按行滚动当前批次，工程规则与验收统一入口 |
 | [ADR-0043](../ADR/0043-session-todo-and-sticky-task-card.md) | 会话任务清单与固定任务卡 | 工具、恢复和 TUI 共用清单状态；完整清单由 `/tasks` 查看 |
 | [ADR-0044](../ADR/0044-tool-control-center-and-resolution-view.md) | 工具控制中心与可见性解析 | 搜索注册工具，解释当前 Schema 绑定并显示会话统计 |
+| [ADR-0045](../ADR/0045-offline-competition-memory.md) | 离线竞赛经验库 | 经验卡只影响候选优先级，当前题的独立断言负责验收 |
+| [ADR-0046](../ADR/0046-pi-base-and-host-extension-boundary.md) | 底座表述与宿主扩展边界 | 底座统一写 pi；`.omp/` 移出仓库，`TR-21` 下线 |
+| [ADR-0047](../ADR/0047-terminal-bottom-bar-information-architecture.md) | 终端底栏的信息架构 | 仪表并入状态行，细线进度框 + TPS；横线只留环境信息 |
+| [ADR-0048](../ADR/0048-home-mark-lotus-and-wordmark.md) | 首页标志：睡莲月牙与白色字标 | 左标志右字标；形状由几何算出，无色模式按覆盖率画轮廓 |
 
 ### 基础与历史决策（ADR-0001—0020）
 | 编号 | 决定 | 关键理由 |
