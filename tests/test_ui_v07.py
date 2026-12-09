@@ -162,7 +162,8 @@ class WorkspaceV07Tests(unittest.TestCase):
                 context = ConsoleContext(
                     "运行中", "Chat Test", "C:/workspace/trina", "修复终端交互",
                     context_tokens=12_000, context_window=128_000, provider="Local",
-                    thinking="high", session="UI 升级", model_in_footer=False,
+                    thinking="high", session="UI 升级",
+                    metrics=(("class:context.cache", "缓存 48.1%"), ("class:context.tokens", "Token 19.1k")),
                 )
                 captured: list[str] = []
                 with create_pipe_input() as pipe, create_app_session(input=pipe, output=output):
@@ -183,13 +184,19 @@ class WorkspaceV07Tests(unittest.TestCase):
                         captured.append("\n".join(lines))
                         try:
                             self.assertIs(app.layout.current_control, editor.input_control)
+                            self.assertEqual(editor.output_window.render_info._y_offset, 0)
                         finally:
                             app.exit()
 
                     editor.app.after_render += rendered
                     editor.app.run()
-                self.assertIn("TRINA", captured[0])
-                self.assertIn("UI 升级", captured[0])
+                self.assertNotIn("TRINA", captured[0])
+                self.assertTrue(captured[0].startswith("历史消息"))
+                self.assertEqual(captured[0].count("C:/workspace/trina"), 1)
+                self.assertEqual(captured[0].count("Chat Test"), 1)
+                self.assertIn("[high]", captured[0])
+                self.assertIn("修复终端交互", captured[0])
+                self.assertIn("缓存 48.1%", captured[0])
                 self.assertIn("Trina", captured[0])
                 self.assertEqual(len(captured[0].splitlines()), rows)
 
@@ -200,19 +207,21 @@ class WorkspaceV07Tests(unittest.TestCase):
             pipe.send_text("第一行\x1b\r第二行\r")
             self.assertEqual(editor.read(), "第一行\n第二行")
 
-    def test_header_footer_and_ascii_mode_fit_every_required_width(self):
+    def test_footer_and_ascii_mode_fit_every_required_width(self):
         for columns, _ in SIZES:
             context = ConsoleContext(
                 "运行中", "model", "C:/workspace/project", "会话任务", provider="provider",
                 thinking="high", session="session", branch="main", workers="2 运行 / 1 等待",
-                context_tokens=50, context_window=100, ascii_mode=True, model_in_footer=False,
+                context_tokens=50, context_window=100, ascii_mode=True,
             )
-            header = "".join(text for _, text in context.header(columns))
-            self.assertLessEqual(max(_cells(line) for line in header.splitlines()), columns)
-            self.assertLessEqual(_cells("".join(text for _, text in context.footer(columns))), columns)
+            footer = "".join(text for _, text in context.footer(columns))
+            self.assertLessEqual(_cells(footer), columns)
+            self.assertIn("@ ", footer)
+            self.assertIn("model", footer)
+            self.assertIn("[high]", footer)
             rail = "".join(text for _, text in context.rail(columns))
             self.assertEqual(_cells(rail), columns)
-            self.assertNotIn("◆", header)
+            self.assertNotIn("◈", footer)
             self.assertNotIn("─", rail)
 
     def test_worker_grid_uses_single_four_and_nine_worker_layouts(self):
