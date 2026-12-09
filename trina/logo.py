@@ -23,61 +23,42 @@ INK = {
 TEXT_INK = "#FFFFFF"
 VERSION_INK = "#8A8A93"
 
-#: 参考图重采样得到的徽记网格（18×24 像素）。
+#: 参考图重采样得到的徽记网格（14×16 像素）。
 MARK = (
-    "      plmmmpr     ",
-    "    rllp     r  r ",
-    "   pcm         rlp",
-    "  pcm     m    rlp",
-    " rlm     pWp      ",
-    " ml   rmrcWlrm    ",
-    " lp  rplcWWWclpr  ",
-    "rl  rpllcWcWclmpr ",
-    "mm rmmmlcWWWclmmm ",
-    "lp  rppmllllmpppr ",
-    "m   rppppppppppp  ",
-    "p   mWWWWWWWWWWWr ",
-    "rr  pcmppcWlpplcr ",
-    "rp       cWl      ",
-    " rr      cWl      ",
-    "  r      cWl      ",
-    "   r     cWl      ",
-    "  rlmr   cWl      ",
-    "   mp    cWl      ",
-    "         cWl      ",
-    "     r rrpmprr r  ",
-    "    rprrppppr rp  ",
-    "mmp  rrrprrrrrrr  ",
-    "rr       rpr      ",
+    '    pmmpprr   ',
+    '  rlmr      pp',
+    ' rlp   pp   pp',
+    ' lp  prlWrp   ',
+    'rl  plcWWclp  ',
+    'mp pmlcWWclmpr',
+    'm  rppmmmmppr ',
+    'p  pcccllcccm ',
+    'rr plppWWpplp ',
+    ' r     cW     ',
+    '       cWr    ',
+    '  pp   cWr    ',
+    '  rp   cWr    ',
+    '    r rmmr    ',
+    'rr rprrrrrrpr ',
+    'pp    rrrr    ',
 )
 
-#: 参考图重采样得到的字标网格（32×20 像素）。
+#: 参考图重采样得到的字标网格（28×9 像素）。
 TEXT = (
-    "WWWWWWW        W                ",
-    "WWWWWWW        WW               ",
-    "WWWWWWW        W                ",
-    "  WW                            ",
-    "  WW   WW WW  WW   WWWW   WWWW  ",
-    "  WW   WWWWWW WWW  WWWWW  WWWW  ",
-    "  WW   WWWWWW WWW  WWWWWW    WW ",
-    "  WW   WWW WW  WW  W   WW     W ",
-    "  WW   WW      WW  W   WW WWWWW ",
-    "  WW   WW      WW  W   WW WWWWW ",
-    "  WW   WW      W   W   WWWW  WW ",
-    "  WW   WW     WWW  W   WWWW   W ",
-    "  WW   WW    WWWWW W   WW WWWWW ",
-    "  WW   WW    WWWWW W   WW WWWWW ",
-    "                                ",
-    "                                ",
-    "                                ",
-    "                                ",
-    "                                ",
-    "                                ",
+    'WWWWWW       W              ',
+    'WWWWWW       W              ',
+    '  WW     W       WWW   WWW  ',
+    '  WW  WWWWW WW  WWWWW  WWWW ',
+    '  WW  WWW W  W  WW  WW    WW',
+    '  WW  WW     W  WW  WW WWWW ',
+    '  WW  WW     WW WW  WWWW  WW',
+    '  WW  WW    WWWWWW  WW WWWWW',
+    '  W    W    WWW  W  W  WWWW ',
 )
 
 MARK_W, MARK_H = len(MARK[0]), len(MARK)
 TEXT_W, TEXT_H = len(TEXT[0]), len(TEXT)
-GAP = 3
+GAP = 2
 CANVAS_W, CANVAS_H = MARK_W + GAP + TEXT_W, MARK_H
 
 
@@ -146,7 +127,10 @@ def render(width: int = 80, *, colored: bool = False, phase: float = 0.0) -> lis
     version_row = [(f"fg:{VERSION_INK}", version_line)] if colored else [("", version_line)]
 
     if width >= CANVAS_W + 2:
-        return [list(line) for line in lines] + [[("", " " * 2)] + version_row]
+        pad = " " * max(0, (width - CANVAS_W) // 2)
+        centred = [[("", pad)] + list(line) for line in lines]
+        inner = " " * max(0, (CANVAS_W - len(version_line)) // 2)
+        return centred + [[("", pad + inner)] + version_row]
 
     # 窄屏只保留徽记：裁掉右侧字标列。
     narrow: list[list[tuple[str, str]]] = []
@@ -160,11 +144,14 @@ def render(width: int = 80, *, colored: bool = False, phase: float = 0.0) -> lis
             kept.append((style, text[:room]))
             used += min(len(text), room)
         narrow.append(_merge(kept))
-    if width >= MARK_W + 6:
-        return narrow + [[("", " ")] + version_row]
+    if width >= MARK_W + 8:
+        pad = " " * max(0, (width - MARK_W) // 2)
+        inner = " " * max(0, (MARK_W - len(version_line)) // 2)
+        return [[("", pad)] + list(line) for line in narrow] + [[("", pad + inner)] + version_row]
 
     label = "TRINA"
-    return [[(f"fg:{TEXT_INK}", label)] if colored else [("", label)], version_row]
+    pad = " " * max(0, (width - len(label)) // 2)
+    return [[("", pad), (f"fg:{TEXT_INK}", label)] if colored else [("", pad + label)], version_row]
 
 
 def plain(lines: list[list[tuple[str, str]]]) -> list[str]:
