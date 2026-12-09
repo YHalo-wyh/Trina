@@ -13,7 +13,7 @@
 ```mermaid
 flowchart TB
     CLI["trina.cli<br/>run/tool/guard/eval/report/lab/audit"]
-    OMPEXT[".omp/extensions/trina.ts<br/>omp 工具桥接"]
+    OMPEXT[".omp/extensions/trina.ts<br/>可选宿主扩展桥接"]
     AGENT["trina.brain.runtime.AgentRuntime<br/>统一批量动作循环"]
     SCHED["SwarmRuntime / CoordinationRuntime<br/>任务队列、租约、Worker Pool"]
     PROMPTS["trina.brain.prompts<br/>通用 Agent system + 运行协议 + 容错解析"]

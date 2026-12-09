@@ -13,7 +13,7 @@
   ▄█▓▄    █▓   ▀█▓   ▀███▓▀   █▓    █▓  █▓    █▓
 ```
 
-Trina 是面向 CTF 与授权攻防环境的自动化 Agent，提供真实浏览器、原生二进制分析、任务级并行 Worker、证据链和可恢复运行状态。
+Trina 是面向 CTF 与授权攻防环境的自动化 Agent，以 [pi](https://github.com/badlogic/pi-mono) 为底座，提供真实浏览器、原生二进制分析、任务级并行 Worker、证据链和可恢复运行状态。
 
 输入 `trina` 打开交互控制台，输入 `trina update` 安装更新。 [模型操作说明](docs/MODELS.md) · [界面说明](docs/CLI_UI.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md)
 
@@ -243,9 +243,11 @@ python3 -m trina lab --http --ssh                         # 本地靶机（HTTP 
 python3 -m unittest discover -s tests                   # 完整回归，数量和结果以本轮原始输出为准
 ```
 
-## 可选 omp 集成（在本目录里开启会话）
+## 可选宿主集成（oh-my-pi 扩展）
 
-- `.omp/extensions/trina.ts`：把 Trina 暴露成 omp 工具 —— `trina_run` / `trina_tool` / `trina_guard` / `trina_tools` / `trina_report`，并注册 `/pentest` 命令；扩展不再额外拦截 omp 内建 `bash`。
+底座是 pi；`.omp/` 只是可选的宿主扩展目录，不参与核心运行，也不改变底座。
+
+- `.omp/extensions/trina.ts`：把 Trina 暴露成宿主工具 —— `trina_run` / `trina_tool` / `trina_guard` / `trina_tools` / `trina_report`，并注册 `/pentest` 命令；扩展不额外拦截宿主内建 `bash`。
 - `.omp/skills/pentest-agent/SKILL.md`：渗透作业技能（何时用、怎么用、护栏规则、报告规范）。
 - `.omp/skills/solve-challenge` 与 `.omp/skills/ctf-*`：项目级 CTF 分类、解题参考、相似题检索与 writeup 技能；固定上游提交及 MIT 许可见 `.omp/skills/CTF_SKILLS_SOURCE.md`。
 - `.omp/config.yml`：项目级配置覆盖（默认留空，示例见注释）。
@@ -256,7 +258,7 @@ python3 -m unittest discover -s tests                   # 完整回归，数量�
 trina/            核心包（brain / tools / adapters / report / eval / lab；洞察层：hypotheses / failure / evidence_graph / board）
 configs/        主配置
 docs/           方案与文档（PLAN / ARCHITECTURE / GUARDRAILS / EVAL / RUNBOOK）
-.omp/           可选 omp 集成（扩展 + 技能 + 配置覆盖）
+.omp/           可选宿主扩展（oh-my-pi 扩展 + 技能 + 配置覆盖）
 logs/           审计哈希链（每 run 一个 JSONL）
 runs/           运行工作区（state.json 等）
 reports/        报告（Markdown / HTML / 评测报告）
