@@ -78,6 +78,10 @@ class ConsoleContext:
     model_in_footer: bool = True
     ascii_mode: bool = False
     skin: str = "trina"
+    cache_rate: float | None = None
+    threshold: float = 0.8
+    tps: float | None = None
+    live: bool = False
 
     def _custom(self, name: str) -> bool:
         return self.preset != "custom" or name in {item.strip() for item in self.custom_fields.split(",")}
@@ -219,6 +223,8 @@ class ConsoleState:
     missing_cache_write: int = 0
     missing_cost: int = 0
     context_tokens: int | None = None
+    first_event: float | None = None
+    last_tps: float | None = None
     _lock: Any = field(default_factory=threading.RLock, repr=False)
 
     def set_activity(self, phase: str, label: str) -> None:
@@ -228,6 +234,7 @@ class ConsoleState:
     def model_started(self) -> None:
         with self._lock:
             self.pending += 1
+            self.first_event = None
             self.set_activity("waiting", "请求模型")
 
     def model_event(self, event: Any) -> None:
@@ -237,10 +244,19 @@ class ConsoleState:
         with self._lock:
             if event.type in labels:
                 self.phase, self.label = labels[event.type]
+            # 生成速率只统计到首个流事件之后的时间，避免把等待首包算进 tok/s。
+            if self.first_event is None and event.type in {"start", "thinking_delta", "text_delta"}:
+                self.first_event = time.monotonic()
 
     def model_finished(self, usage: LLMUsage | None) -> None:
         with self._lock:
             usage = usage or LLMUsage()
+            finished = time.monotonic()
+            if self.first_event is not None and usage.output_reported and usage.output_tokens > 0:
+                elapsed = finished - self.first_event
+                if elapsed >= 0.05:
+                    self.last_tps = usage.output_tokens / elapsed
+            self.first_event = None
             if usage.input_reported:
                 # 最近一次完整请求的输入量近似当前窗口占用；累计 Token 另行统计。
                 self.context_tokens = usage.input_tokens
@@ -260,6 +276,11 @@ class ConsoleState:
         with self._lock:
             return self.phase, self.label, max(0.0, time.monotonic() - self.since)
 
+    def tps(self) -> float | None:
+        """最近一次请求的实测输出速率；没有可用的输出 Token 时为 ``None``。"""
+        with self._lock:
+            return self.last_tps
+
     def reset(self) -> None:
         with self._lock:
             self.usage = LLMUsage(calls=0)
@@ -267,6 +288,8 @@ class ConsoleState:
             self.missing_cache = self.missing_cache_read = self.missing_cache_write = 0
             self.missing_cost = self.pending = 0
             self.context_tokens = None
+            self.first_event = None
+            self.last_tps = None
             self.set_activity("idle", "就绪")
 
     def usage_data(self) -> dict[str, Any]:

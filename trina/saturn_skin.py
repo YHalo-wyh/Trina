@@ -5,7 +5,7 @@
 - 行星用盲文点阵立体光栅化，环面按前后遮挡决定明暗，帧号只改变自转相位；
 - 分区标题金色大写，字段名压暗、字段值走星环青；
 - 输入框是圆角单行框，左侧挂 ``◎ > `` 提示符；
-- 底栏左侧主体标识，右侧 CTX 方块仪表、速率与缓存命中率；
+- 底栏左侧主体标识，右侧 CTX 轨道仪表、速率与缓存命中率；
 - 子 Worker 用 ``◎`` 根节点加 ``▸└─`` 缩进树，运行态用盲文转轮。
 
 所有函数只返回字符；``colored=False`` 时输出不含任何 SGR 序列，字符布局与彩色时逐字符一致。
@@ -290,10 +290,19 @@ def field(name: str, value: str, colored: bool = False) -> str:
 
 
 def gauge(ratio: float, cells_count: int = 8) -> str:
-    """方块仪表：实心格数按比例取整，浅点是未用部分，无色也能区分。"""
+    """轨道仪表：卫星落在已用比例对应的格子上，走过的部分重线、未走的轻线。
+
+    与方块填充的差别只在字形：位置本身就是比例，不用数格子；宽度仍严格等于
+    ``cells_count``，无色终端下靠重线/轻线区分已用与未用。
+    """
     total = max(0, cells_count)
-    filled = round(min(1.0, max(0.0, ratio)) * total)
-    return "▓" * filled + "░" * (total - filled)
+    if total <= 0:
+        return ""
+    span = total - 1
+    clamped = min(1.0, max(0.0, ratio))
+    position = min(span, max(0, round(clamped * span)))
+    satellite = "◉" if clamped >= 0.85 else "●"
+    return "═" * position + satellite + "─" * (span - position)
 
 
 def context_telemetry(tokens: int | None, window: int, *, cache: int | None = None,

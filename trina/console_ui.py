@@ -1,4 +1,4 @@
-﻿"""交互控制台的命令目录、斜杠补全与增强输入框。
+"""交互控制台的命令目录、斜杠补全与增强输入框。
 
 本模块只负责展示和输入，不执行命令。命令最终仍由 ``trina.interactive``
 分发到原有控制器、护栏与审计链。
@@ -894,6 +894,10 @@ class EnhancedConsoleInput:
                            height=lambda: self._menu_height()),
                     Condition(lambda: self._menu_height() > 0)),
                 Window(FormattedTextControl(self._status), height=self._status_height, wrap_lines=False),
+                ConditionalContainer(
+                    Window(FormattedTextControl(self._hud), wrap_lines=False, dont_extend_height=True,
+                           height=lambda: self._hud_height()),
+                    Condition(lambda: self._hud_height() > 0)),
                 ConditionalContainer(self.usage_window, Condition(lambda: self.context is None)),
             ])
         toast = ConditionalContainer(
@@ -1194,7 +1198,7 @@ class EnhancedConsoleInput:
             return count
         # 为正文、活动栏、横线和最多三行输入留出空间。
         reserved = (menu_height + self._status_height() + self._usage_height() + 6
-                    + int(self._update_notice is not None))
+                    + int(self._update_notice is not None) + self._hud_height())
         return max(0, min(count, self.app.output.get_size().rows - reserved))
 
     def _status(self):
@@ -1235,6 +1239,45 @@ class EnhancedConsoleInput:
         size = self.app.output.get_size()
         text = self.usage(size.columns, size.rows < 16)
         return 1 if text else 0
+
+    def _hud_snapshot(self):
+        """HUD 只在 Saturn 皮肤、彩色终端且已接入上下文时出现。"""
+        if self.context is None or self._plain:
+            return None
+        from .ui_theme import theme_name
+        if theme_name(self._output_palette) != "saturn":
+            return None
+        from .hud import Snapshot
+        view = self._context_view()
+        return Snapshot(context_tokens=view.context_tokens, context_window=view.context_window,
+                        cache_rate=view.cache_rate, threshold=view.threshold,
+                        tps=view.tps, live=view.live)
+
+    def _hud_lines(self) -> list[list[tuple[str, str]]]:
+        """同一帧内高度与内容都要问一次，按终端尺寸与快照缓存结果。"""
+        snapshot = self._hud_snapshot()
+        if snapshot is None:
+            return []
+        size = self.app.output.get_size()
+        key = (size.columns, size.rows, snapshot)
+        cached = getattr(self, "_hud_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        from .hud import render
+        lines = render(snapshot, size.columns, rows=size.rows)
+        self._hud_cache = (key, lines)
+        return lines
+
+    def _hud_height(self) -> int:
+        return len(self._hud_lines())
+
+    def _hud(self):
+        fragments: list[tuple[str, str]] = []
+        for index, line in enumerate(self._hud_lines()):
+            if index:
+                fragments.append(("", "\n"))
+            fragments.extend(line)
+        return fragments
 
     def _activity(self):
         from .terminal import clean_text
