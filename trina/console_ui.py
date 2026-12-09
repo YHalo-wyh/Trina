@@ -1241,11 +1241,11 @@ class EnhancedConsoleInput:
         return 1 if text else 0
 
     def _hud_snapshot(self):
-        """HUD 只在 Saturn 皮肤、彩色终端且已接入上下文时出现。"""
+        """HUD 与皮肤无关：彩色终端且已接入上下文就显示，ASCII 与 --plain 关闭。"""
         if self.context is None or self._plain:
             return None
-        from .ui_theme import theme_name
-        if theme_name(self._output_palette) != "saturn":
+        from .ui_theme import ascii_mode
+        if ascii_mode(self._output_palette):
             return None
         from .hud import Snapshot
         view = self._context_view()

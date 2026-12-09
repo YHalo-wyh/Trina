@@ -103,6 +103,19 @@ class LayoutTests(unittest.TestCase):
         self.assertIn("68%", text)
         self.assertIn("92%", text)
 
+    def test_hud_styles_exist_for_every_color_palette(self):
+        """HUD 与皮肤无关：默认皮肤也必须定义 hud.* 样式类。"""
+        from trina.ui_theme import THEME_LABELS, ui_style
+
+        for name in THEME_LABELS:
+            if name == "ascii":
+                continue
+            with self.subTest(palette=name):
+                styles = ui_style(name)
+                for role in ("hud.rule", "hud.title", "hud.context", "hud.cache",
+                             "hud.value", "hud.live", "hud.alert", "hud.gold"):
+                    self.assertIn(role, styles)
+
 
 if __name__ == "__main__":
     unittest.main()
