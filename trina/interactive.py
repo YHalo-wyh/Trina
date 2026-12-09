@@ -37,7 +37,7 @@ from .session import APPROVAL_MODES, Session
 from .shutdown import Shutdown
 from .tasks import TaskStore, TaskScheduler
 from .terminal import (
-    PHASES, clean_text, render_approval, render_message,
+    PHASES, clean_text, render_approval, render_message, render_user_block,
     render_panel, render_step, render_answer, render_process, show_home, terminal_width, use_color,
 )
 
@@ -2032,7 +2032,11 @@ class Console:
                 else:
                     self._display(render_answer(text, color=self.color, palette=self._output_palette))
             else:
-                self._display(render_message(text, label="工具" if text.startswith("[工具结果]") else "你", color=self.color))
+                if text.startswith("[工具结果]"):
+                    self._display(render_message(text, label="工具", color=self.color))
+                else:
+                    self._display(render_user_block(text, color=self.color,
+                                                    palette=self._output_palette))
 
     def _cmd_usage(self) -> None:
         data = self.view.usage_data()

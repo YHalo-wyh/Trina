@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from .events import RuntimeEvent
-from .terminal import render_answer, render_message, render_process, render_tool_call, tool_card_input
+from .terminal import render_answer, render_message, render_process, render_tool_call, render_user_block, tool_card_input
 from .tool_names import public_tool_name
 
 
@@ -133,7 +133,7 @@ class EventTranscript:
                 self.output(render_process(f"已达到本轮{unit}上限（{limit}）",
                                            label="收尾", color=self.color, palette=self.palette))
         elif event.kind == "user.message":
-            self.output(render_message(str(payload.get("text", "")), label="你", color=self.color, palette=self.palette))
+            self.output(render_user_block(str(payload.get("text", "")), color=self.color, palette=self.palette))
         elif event.kind == "assistant.delta" and self.editor is not None:
             identity = (event.stream_id, str(payload.get("message_id", "")))
             if self._assistant_id != identity:

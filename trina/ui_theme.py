@@ -116,3 +116,15 @@ def ui_style(value: str | Callable[[], str], *, plain: bool = False) -> dict[str
 
 def glyph(value: str | Callable[[], str], unicode_value: str, ascii_value: str) -> str:
     return ascii_value if ascii_mode(value) else unicode_value
+
+
+def block_colors(value: str | Callable[[], str]) -> tuple[str, str]:
+    """用户输入块的底色与前景：底色取主题 surface，浅色主题同样成立。
+
+    参照 omp 的做法，用户消息整块铺底色形成一层「遮罩」，用来和模型正文区分；
+    无色主题返回空串，调用方退回纯文本排版。
+    """
+    colors = _COLORS[theme_name(value)]
+    if not colors:
+        return "", ""
+    return colors["surface"], colors["text"]

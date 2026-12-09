@@ -228,6 +228,9 @@ def _style_ansi(style: str) -> str:
             values.append("4")
         elif part == "strike":
             values.append("9")
+        elif part.startswith("bg:#") and len(part) == 10:
+            # 底色用于用户输入块的遮罩，十六进制转 48;2;r;g;b。
+            values.append("48;2;" + ";".join(str(int(part[index:index + 2], 16)) for index in (4, 6, 8)))
         elif part.startswith("#") and len(part) == 7:
             values.append("38;2;" + ";".join(str(int(part[index:index + 2], 16)) for index in (1, 3, 5)))
     return f"\x1b[{';'.join(values)}m" if values else ""

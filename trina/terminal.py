@@ -164,6 +164,39 @@ def render_message(message: str, *, label: str = "提示", width: int | None = N
         message, label=label, width=new_width, color=requested_color, palette=palette)), requested_width)
 
 
+def render_user_block(message: str, *, width: int | None = None, color: bool = False,
+                      palette: Palette = "trina") -> str:
+    """用户输入整块铺底色，形成一层遮罩，与模型正文分开。
+
+    底色取主题 ``surface``，行首留一格内边距、右缘补到列宽，因此整行连成一条色带；
+    不再显示「你」之类的人称标签，身份由底色承担。窗口变宽时按 ``ResponsiveText``
+    重新排版，避免历史块停留在旧宽度。
+    """
+    requested_width, requested_color = width, color
+    palette = palette_name(palette)
+    width = max(12, width if width is not None else terminal_width())
+    lines: list[str] = []
+    for raw in (clean_text(message).splitlines() or [""]):
+        lines.extend(_wrap_clean_line(raw, max(1, width - 2)) or [""])
+    if not lines:
+        lines = [""]
+    from .ui_theme import block_colors
+    background, foreground = block_colors(palette)
+    if not color or not background:
+        value = "\n".join("  " + line for line in lines)
+        return _responsive(value, lambda new_width: str(render_user_block(
+            message, width=new_width, color=requested_color, palette=palette)), requested_width)
+    from .markdown_view import fragments_to_ansi
+    style = f"bg:{background} {foreground}"
+    fragments: list[tuple[str, str]] = []
+    for index, line in enumerate(lines):
+        if index:
+            fragments.append(("", "\n"))
+        fragments.append((style, " " + line + " " * max(0, width - 1 - get_cwidth(line))))
+    return _responsive(fragments_to_ansi(fragments), lambda new_width: str(render_user_block(
+        message, width=new_width, color=requested_color, palette=palette)), requested_width)
+
+
 def render_process(message: str, *, label: str = "过程", width: int | None = None, color: bool = False,
                    palette: Palette = "trina") -> str:
     """普通进展直接写入内容区，不套工具窗口。"""
