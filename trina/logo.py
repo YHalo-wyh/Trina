@@ -29,28 +29,7 @@ VERSION_INK = "#8A8A93"
 #: 参考图重采样得到的徽记网格（16×20 像素）。
 #: 参考图重采样得到的徽记网格（18×22 像素）。
 #: 徽记：圆角方框 + 白色 T，边框按行渐变（16 色阶用 l/m/p 三档）。
-MARK = (
-    "    llllllllllll    ",
-    "  llllllllllllllll  ",
-    "ll                ll",
-    "ll                ll",
-    "ll                ll",
-    "ll   WWWWWWWWWW   ll",
-    "ll   WWWWWWWWWW   ll",
-    "mm       WWW      mm",
-    "mm       WWW      mm",
-    "mm       WWW      mm",
-    "mm       WWW      mm",
-    "mm       WWW      mm",
-    "mm       WWW      mm",
-    "pp       WWW      pp",
-    "pp       WWW      pp",
-    "pp                pp",
-    "pp                pp",
-    "pp                pp",
-    "  pppppppppppppppp  ",
-    "    pppppppppppp    ",
-)
+MARK: tuple[str, ...] = ()
 
 #: 字标：手工 6×7 点阵，笔画两像素，字间留一列。
 #: 字标：参考图重采样，字母 a 手工改为可读字形。
@@ -73,10 +52,11 @@ TEXT = (
     "   WW    WW      WWWWW  W    W   WWWWW",
 )
 
-MARK_W, MARK_H = len(MARK[0]), len(MARK)
+MARK_W, MARK_H = (len(MARK[0]), len(MARK)) if MARK else (0, 0)
 TEXT_W, TEXT_H = len(TEXT[0]), len(TEXT)
 GAP = 3
-CANVAS_W, CANVAS_H = MARK_W + GAP + TEXT_W, MARK_H
+CANVAS_W = TEXT_W
+CANVAS_H = max(MARK_H, TEXT_H)
 
 
 def _compose() -> list[list[str]]:
@@ -85,12 +65,12 @@ def _compose() -> list[list[str]]:
     for y, row in enumerate(MARK):
         for x, key in enumerate(row):
             cells[y][x] = key
-    # 起点取偶数：半块字符一行覆盖两个像素，奇数起点会让字标整体错半行。
+    # 起点取偶数：半块字符一行两像素，奇数起点会让字标错半行。
     top = ((CANVAS_H - TEXT_H) // 2) & ~1
     for y, row in enumerate(TEXT):
         for x, key in enumerate(row):
             if key != " ":
-                cells[top + y][MARK_W + GAP + x] = key
+                cells[top + y][(MARK_W + GAP if MARK_W else 0) + x] = key
     return cells
 
 
@@ -105,6 +85,8 @@ def _ink(key: str, phase: float) -> str | None:
     """按帧号做颜色呼吸：只改颜色，不改字形，动画帧之间字符完全一致。"""
     if key == "r" and math.sin(phase * 3) < 0:
         return "#5E4699"
+    if key == "W":
+        return _blend("#E8E2F5", "#FFFFFF", 0.5 + 0.5 * math.sin(phase * 2 + 0.6))
     if key == "l":                      # 月牙与花瓣边缘
         return _blend("#B78CFF", "#EDE4FF", 0.5 + 0.5 * math.sin(phase * 2))
     if key == "c":                      # 花心高光
@@ -146,65 +128,41 @@ def _half_rows(cells: list[list[str]], *, colored: bool, phase: float = 0.0) -> 
     return rows
 
 
-def _half_rows_MARK(*, colored: bool, phase: float = 0.0) -> list[list[tuple[str, str]]]:
-    """只渲染徽记：20×20 像素压成 20 列 × 10 行。"""
-    cells = [[" "] * MARK_W for _ in range(MARK_H)]
-    for y, row in enumerate(MARK):
-        for x, key in enumerate(row):
-            cells[y][x] = key
-    return _half_rows(cells, colored=colored, phase=phase)
-
-
-def _text_cells(colored: bool) -> list[list[tuple[str, str]]]:
-    """字标按一像素一格输出，与参考图逐格对齐。"""
-    rows: list[list[tuple[str, str]]] = []
-    style = f"fg:{TEXT_INK}" if colored else ""
-    for line in TEXT:
-        line = line.rstrip()
-        row: list[tuple[str, str]] = []
-        for char in line:
-            row.append((style, "█") if char != " " else ("", " "))
-        rows.append(_merge(row))
-    return rows
-
-
 def render(width: int = 80, *, colored: bool = False, phase: float = 0.0) -> list[list[tuple[str, str]]]:
     """按可用宽度选档：徽记 + 字标 → 只留徽记 → 纯文字。
 
-    徽记走半块字符（一格两像素）；字标走整格字符（一格一像素），
-    这样 33×9 的采样结果能一格不差地还原成参考图的样子。
+    徽记与字标共用一张像素画布，统一走半块字符：一格两像素，
+    这样字符格的 2:1 宽高比正好被抵消，图案不会被纵向拉长。
     """
     from . import __version__ as version
 
     width = max(5, width)
-    mark_rows = _half_rows_MARK(colored=colored, phase=phase)
-    text_rows = _text_cells(colored)
+    lines = _half_rows(_compose(), colored=colored, phase=phase)
     version_line = f"v{version}"
     version_row = [(f"fg:{VERSION_INK}", version_line)] if colored else [("", version_line)]
 
-    height = max(len(mark_rows), len(text_rows))
-    body_w = MARK_W + GAP + TEXT_W
-    if width >= body_w + 2:
-        pad = " " * max(0, (width - body_w) // 2)
-        top = max(0, (height - len(text_rows)) // 2)
-        rows: list[list[tuple[str, str]]] = []
-        for index in range(height):
-            row: list[tuple[str, str]] = [("", pad)]
-            row.extend(mark_rows[index] if index < len(mark_rows) else [("", " " * MARK_W)])
-            text_index = index - top
-            if 0 <= text_index < len(text_rows):
-                row.append(("", " " * GAP))
-                row.extend(text_rows[text_index])
-            rows.append(_trim(row))
-        # 版本号贴在字标正下方，独占一行。
+    if width >= CANVAS_W + 2:
+        pad = " " * max(0, (width - CANVAS_W) // 2)
+        rows = [_trim([("", pad)] + list(line)) for line in lines]
+        # 版本号独占一行，排在字标正下方。
         rows.append([("", pad + " " * (MARK_W + GAP))] + version_row)
         return rows
 
-    # 窄屏只保留徽记。
-    if width >= MARK_W + 8:
+    if MARK_W and width >= MARK_W + 8:
         pad = " " * max(0, (width - MARK_W) // 2)
         inner = " " * max(0, (MARK_W - len(version_line)) // 2)
-        return [[("", pad)] + list(line) for line in mark_rows] + [[("", pad + inner)] + version_row]
+        narrow: list[list[tuple[str, str]]] = []
+        for line in lines:
+            kept: list[tuple[str, str]] = []
+            used = 0
+            for style, chunk in line:
+                if used >= MARK_W:
+                    break
+                room = MARK_W - used
+                kept.append((style, chunk[:room]))
+                used += min(len(chunk), room)
+            narrow.append(_merge([("", pad)] + kept))
+        return narrow + [[("", pad + inner)] + version_row]
 
     label = "TRINA"
     pad = " " * max(0, (width - len(label)) // 2)
