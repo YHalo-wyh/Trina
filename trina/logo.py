@@ -28,44 +28,45 @@ VERSION_INK = "#8A8A93"
 #: 参考图按原生分辨率重采样得到的徽记网格（26×30 像素）。
 #: 参考图重采样得到的徽记网格（16×20 像素）。
 #: 参考图重采样得到的徽记网格（18×22 像素）。
+#: 徽记：圆角方框 + 白色 T，边框按行渐变（16 色阶用 l/m/p 三档）。
 MARK = (
-    "      mllllm      ",
-    "    lll         l ",
-    "   ll          rlr",
-    "  ll      W     l ",
-    " ll      Wcc l    ",
-    " l     mWccWmm    ",
-    " l   plmccccmmpp  ",
-    " l pppmmWcccmlppp ",
-    "l   pprlmccmmrppp ",
-    "l                 ",
-    "m   WWWWWWWWWWWW  ",
-    "    WW  WWWW  WW  ",
-    "        WWWW      ",
-    " r      WWWW      ",
-    "        WWWW      ",
-    "   l    WWWW      ",
-    "   mm   WWWW      ",
-    "        WWWW      ",
-    "        WWWW      ",
-    "        WWWW      ",
-    "                  ",
-    "                  ",
+    "    llllllllllll    ",
+    "  llllllllllllllll  ",
+    "ll                ll",
+    "ll                ll",
+    "ll                ll",
+    "ll   WWWWWWWWWW   ll",
+    "ll   WWWWWWWWWW   ll",
+    "mm       WWW      mm",
+    "mm       WWW      mm",
+    "mm       WWW      mm",
+    "mm       WWW      mm",
+    "mm       WWW      mm",
+    "mm       WWW      mm",
+    "pp       WWW      pp",
+    "pp       WWW      pp",
+    "pp                pp",
+    "pp                pp",
+    "pp                pp",
+    "  pppppppppppppppp  ",
+    "    pppppppppppp    ",
 )
 
-#: 参考图重采样得到的字标网格（34×12 像素）。
-#: 参考图重采样得到的字标网格（30×9 像素）。
-#: 参考图重采样得到的字标网格（34×9 像素）。
+#: 字标：手工 6×7 点阵，笔画两像素，字间留一列。
+#: 字标：参考图重采样，字母 a 手工改为可读字形。
+#: 字标：参考图重采样，字母 a 手工改为可读字形。
+#: 字标：34×10 像素，字母 a 手工改为可读字形。
 TEXT = (
     "WWWWWWW         WW                ",
     "WWWWWWW         WW                ",
     "   W                              ",
-    "   W    WWWWW  WWW  WWWWW   WWWWW ",
-    "   W    WWW WW  WW  WW   WW     WW",
+    "   W    WWWWW  WWW  WWWWW    WWWW ",
+    "   W    WWW WW  WW  WW   WW     W ",
     "   W    WW      WW  WW   WW  WWWWW",
-    "   W    WW      WW  WW   WW WWWWWW",
-    "   W    WW     WWWW WW   WW WWWWWW",
+    "   W    WW      WW  WW   WW WW  WW",
     "   W    WW     WWWW WW   WW  WWWWW",
+    "   W    WW     WWWW WW   WW       ",
+    "                                  ",
 )
 
 MARK_W, MARK_H = len(MARK[0]), len(MARK)
