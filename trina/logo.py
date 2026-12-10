@@ -47,24 +47,25 @@ MARK = (
     "   l    WWWW      ",
     "   mm   WWWW      ",
     "        WWWW      ",
-    "        WWWWp     ",
-    "    p   pmmpp  p  ",
-    "     pppppppppp   ",
-    "        r pp      ",
+    "        WWWW      ",
+    "        WWWW      ",
+    "                  ",
+    "                  ",
 )
 
 #: 参考图重采样得到的字标网格（34×12 像素）。
 #: 参考图重采样得到的字标网格（30×9 像素）。
+#: 参考图重采样得到的字标网格（34×9 像素）。
 TEXT = (
-    "WWWWWW        WW              ",
-    "WWWWWW        WW              ",
-    "  WW                          ",
-    "  WW   WWWWW WWW  WWWW   WWWW ",
-    "  WW   WW  W  WW  WW  W     WW",
-    "  WW   WW     WW  W   W  WWWWW",
-    "  WW   WW     WW  W   WWWWWWWW",
-    "  WW   WW    WWWW W   WWWWWWWW",
-    "  WW   WW    WWWW W   WW WWWWW",
+    "WWWWWWW         WW                ",
+    "WWWWWWW         WW                ",
+    "   W                              ",
+    "   W    WWWWW  WWW  WWWWW   WWWWW ",
+    "   W    WWW WW  WW  WW   WW     WW",
+    "   W    WW      WW  WW   WW  WWWWW",
+    "   W    WW      WW  WW   WW WWWWWW",
+    "   W    WW     WWWW WW   WW WWWWWW",
+    "   W    WW     WWWW WW   WW  WWWWW",
 )
 
 MARK_W, MARK_H = len(MARK[0]), len(MARK)

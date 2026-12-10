@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.19`
+当前版本 `v0.6.20`
 
 ```text
        ·                  ✦                  ·
@@ -15,7 +15,7 @@
 
 Trina 是面向 CTF 与授权攻防环境的本地自动化 Agent 运行时。它把模型推理、任务调度、工具执行、范围控制、事件流、证据链和报告交付连接成一条可恢复闭环，支持单任务、交互对话和多 Worker Swarm。底层继续使用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
 
-README 采用“定位、快速开始、运行架构、能力与文档”的阅读顺序，组织方式参考 [Saturn](https://github.com/Saturn-Universe/Saturn) 的公开 README，图中节点对应 Trina 当前模块契约。
+README 采用“项目定位、文档导航、运行架构、使用说明与能力”的阅读顺序，组织方式参考 [Saturn](https://github.com/Saturn-Universe/Saturn) 的公开 README，图中节点对应 Trina 当前模块契约。
 
 输入 `trina` 打开交互控制台，输入 `trina update` 安装更新。 [模型操作说明](docs/MODELS.md) · [界面说明](docs/CLI_UI.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md)
 
@@ -183,9 +183,9 @@ flowchart TB
     W2 --> FACTS
     W3 --> FACTS
     FACTS --> CMD
-    FACTS -.按需读取.-> W1
-    FACTS -.按需读取.-> W2
-    FACTS -.按需读取.-> W3
+    FACTS -.-> W1
+    FACTS -.-> W2
+    FACTS -.-> W3
     W1 --> OUTPUT
     W2 --> OUTPUT
     W3 --> OUTPUT
