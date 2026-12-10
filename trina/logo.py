@@ -57,17 +57,17 @@ MARK = (
 #: 字标：参考图重采样，字母 a 手工改为可读字形。
 #: 字标：34×10 像素，字母 a 手工改为可读字形。
 #: 字标：手工 6×10 点阵，笔画统一，字母同基线同左沿。
+#: 字标：按参考图 33×9 原生分辨率重采样。
 TEXT = (
-    "                WW                ",
-    "                WW                ",
-    "WWWWWW                            ",
-    "WWWWWW                            ",
-    "  WW    WWWWW   WW    WWWWW  WWWW ",
-    "  WW    WW  W   WW    WW  W  W  W ",
-    "  WW    WW      WW    WW  W  W  W ",
-    "  WW    WW      WW    WW  W  W  W ",
-    "  WW    WW      WW    WW  W  WWWWW",
-    "                                  ",
+    "WWWWWW          W                ",
+    "WWWWWW          W                ",
+    "   W     WWW   WW    WWWW   WWWW ",
+    "   W    WWWWW  WWW   WWWWW  WWWWW",
+    "   W    WW  W   WW   W   W    WWW",
+    "   W    W       WW   W   W  WWWWW",
+    "   W    W       WW   W   W WWWWWW",
+    "   W    W      WWWW  W   W WWWWWW",
+    "               WWWW         WWWWW",
 )
 
 MARK_W, MARK_H = len(MARK[0]), len(MARK)
