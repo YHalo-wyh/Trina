@@ -78,6 +78,15 @@ class BannerTests(unittest.TestCase):
         self.assertEqual(clean_text(first), clean_text(later))
         self.assertIn(f"v{__version__}", clean_text(later))
 
+    def test_lockup_embeds_version_beside_lotus_base(self):
+        wide_lines = render_home(width=88).splitlines()
+        self.assertEqual(len(wide_lines), 8)
+        self.assertIn("▄", wide_lines[-1])
+        self.assertTrue(wide_lines[-1].endswith(f"v{__version__}"))
+        narrow_lines = render_home(width=40).splitlines()
+        self.assertEqual(len(narrow_lines), 9)
+        self.assertEqual(narrow_lines[-1].strip(), f"v{__version__}")
+
 
 if __name__ == "__main__":
     unittest.main()
