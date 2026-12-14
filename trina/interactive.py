@@ -716,8 +716,6 @@ class Console:
             range_names = available_range_names(self.config)
         except OSError:
             pass
-        if command in ("play",) and completed_args[-1:] in (["--range"], ["-r"]):
-            return [ChoiceSpec(name, "已登记靶场") for name in range_names]
         if command == "ranges" and completed_args == ["status"]:
             return [ChoiceSpec(name, "已登记靶场") for name in range_names]
 
@@ -807,8 +805,6 @@ class Console:
         handler = {
             "help": lambda: self._show_help(args),
             "?": lambda: self._show_help(args),
-            "play": lambda: self._cmd_play(args),
-            "run": lambda: self._cmd_run(args),
             "status": self._show_status,
             "approve": lambda: self._cmd_approve(args),
             "hint": lambda: self._emit("当前没有运行中的任务"),
@@ -1149,7 +1145,7 @@ class Console:
             if path is not None:
                 state = load_run_state(path)
                 if state is not None:
-                    self.output(f"（已载入最近一次运行 {getattr(state, 'run_id', '') or path.parent.name}；用 /play 开始新一轮）")
+                    self.output(f"（已载入最近一次运行 {getattr(state, 'run_id', '') or path.parent.name}；直接输入目标即可开始新一轮）")
                     return state
         except Exception:  # noqa: BLE001 - 载入失败不影响后续命令
             return None
@@ -1163,7 +1159,7 @@ class Console:
             return
         state = self._current_state()
         if state is None:
-            self._display(render_panel("工作台", sections=[("尚无运行记录", "直接输入问题开始对话，或使用 /play 启动任务。")], color=self.color))
+            self._display(render_panel("工作台", sections=[("尚无运行记录", "直接输入目标或问题即可开始。")], color=self.color))
             return
         hypotheses = self.chat.ledger.to_dict() if self.chat is not None and state is self.chat.state else None
         self._display(render_board(state, hypotheses=hypotheses, color=self.color))
@@ -1201,7 +1197,7 @@ class Console:
         """证据关系图（mermaid）：结论 → 证据 → 检查项/假设 可反向追溯。"""
         state = self._current_state()
         if state is None:
-            self._emit("还没有可绘制的证据：先 /play 跑一轮，或说句话让我开工")
+            self._emit("还没有可绘制的证据：直接输入目标或说句话让我开工")
             return
         from .evidence_graph import build as build_graph
 
@@ -1355,7 +1351,7 @@ class Console:
 
     def _cmd_history(self, args: list[str]) -> None:
         if self.chat is None or not self.chat.history:
-            self._emit("还没有对话历史（先说句话，或 /play 跑一轮任务）")
+            self._emit("还没有对话历史（直接输入目标或问题即可开始）")
             return
         limit = 8
         if args:
@@ -1389,9 +1385,9 @@ class Console:
         self._emit("已开启新对话会话；上一次对话已保存，可用 /resume 切换。")
 
     def _cmd_setup(self, args: list[str]) -> None:
-        """统一设置入口，个人显示偏好保存到本机。"""
+        """OMP 风格统一设置入口：单页原地切换，个人偏好即时保存到本机。"""
         from .config import _user_data_root
-        from .console_ui import SETUP_SECTIONS, select_option
+        from .console_ui import SETUP_SECTIONS, select_option, select_settings
         from .ui_preferences import PREFERENCES, save_preference
 
         interactive = self._input is None and not self._custom_output and enhanced_input_available()
@@ -1401,6 +1397,16 @@ class Console:
             section = getattr(self.config, preference.section)
             value = preference.encode(getattr(section, preference.field))
             return dict(preference.choices).get(value, f"{value} 次")
+
+        def apply_pref(section: str, value: str) -> str:
+            preference = PREFERENCES[section]
+            settings = getattr(self.config, preference.section)
+            setting = preference.decode(value)
+            save_preference(_user_data_root(), section, value)
+            setattr(settings, preference.field, setting)
+            if section == "theme":
+                self._refresh_output_palette()
+            return current(section)
 
         def edit(section: str, value: str | None = None) -> None:
             if section == "model" and value is None:
@@ -1424,16 +1430,12 @@ class Console:
             if value is None:
                 active = preference.encode(getattr(settings, preference.field))
                 value = select_option(preference.label,
-                                      [ChoiceSpec(key, ("● " if key == active else "") + label)
+                                      [ChoiceSpec(key, ("◆ " if key == active else "○ ") + label)
                                        for key, label in preference.choices], plain=self._plain or not self.color)
             if value is None:
                 return
-            setting = preference.decode(value)
-            save_preference(_user_data_root(), section, value)
-            setattr(settings, preference.field, setting)
-            if section == "theme":
-                self._refresh_output_palette()
-            self._emit(f"{preference.label} · {current(section)} · 已保存", prefix="设置")
+            updated = apply_pref(section, value)
+            self._emit(f"{preference.label} · {updated} · 已保存", prefix="设置")
 
         if args:
             if len(args) > 2:
@@ -1445,9 +1447,39 @@ class Console:
                                        color=self.color))
             return
         while True:
-            options = [ChoiceSpec(item.value, item.description if item.value == "model"
-                                  else f"{item.description}  ·  {current(item.value)}") for item in SETUP_SECTIONS]
-            selected = select_option("设置", options, plain=self._plain or not self.color)
+            rows = []
+            for item in SETUP_SECTIONS:
+                if item.value == "model":
+                    llm = self.config.llm
+                    rows.append((
+                        "model",
+                        item.description,
+                        lambda llm=llm: f"{llm.profile or llm.backend} / {llm.model or '未选择'}",
+                        None,
+                    ))
+                else:
+                    pref_key = item.value
+
+                    def make_cycler(k: str):
+                        pref = PREFERENCES[k]
+                        keys = [choice[0] for choice in pref.choices]
+
+                        def _cycle(delta: int) -> str:
+                            sec = getattr(self.config, pref.section)
+                            cur = pref.encode(getattr(sec, pref.field))
+                            idx = keys.index(cur) if cur in keys else 0
+                            nxt = keys[(idx + delta) % len(keys)]
+                            return apply_pref(k, nxt)
+
+                        return _cycle
+
+                    rows.append((pref_key, item.description, lambda k=pref_key: current(k), make_cycler(pref_key)))
+            selected = select_settings(
+                "◆ 设置",
+                rows,
+                subtitle="偏好修改即时生效并自动保存至本机",
+                plain=self._plain or not self.color,
+            )
             if selected is None:
                 return
             edit(selected)
@@ -2481,20 +2513,6 @@ class Console:
             )
             self._controller_config = owner_config
         return self._controller
-
-    def _cmd_play(self, args: list[str]) -> None:
-        parsed = _parse_play_args(args)
-        self._start_task(target=parsed.get("target"), range_name=parsed.get("range"), goal=parsed.get("goal", self._goal_text),
-                         max_steps=parsed.get("max_steps"), approval=parsed.get("approve"))
-
-    def _cmd_run(self, args: list[str]) -> None:
-        if not args or args[0].startswith("-"):
-            self._emit("用法: run <target> [--goal G] [--max-steps N] [--approve MODE]")
-            return
-        target = args[0]
-        parsed = _parse_play_args(args[1:])
-        self._start_task(target=target, range_name=None, goal=parsed.get("goal", self._goal_text),
-                         max_steps=parsed.get("max_steps"), approval=parsed.get("approve"))
 
     def _delegate(self, argv: list[str]) -> None:
         """把无状态命令交给 CLI 同一实现（保证行为一致）。"""

@@ -326,7 +326,7 @@ class ModelManager:
         self._commit(item, previous_id=item.id if item.id in self.store.profiles else "")
 
     def provider_choices(self) -> list[ChoiceSpec]:
-        return [ChoiceSpec(p.id, f"{'●' if p.id == self.config.llm.profile else '○'} {p.id} · {p.model}") for p in self.store.profiles.values()]
+        return [ChoiceSpec(p.id, f"{'◆' if p.id == self.config.llm.profile else '○'} {p.id} · {p.model}") for p in self.store.profiles.values()]
 
     def pick_provider(self) -> None:
         selected = self.choose("切换供应商", [ChoiceSpec("use:" + p.value, p.description) for p in self.provider_choices()])
@@ -357,7 +357,14 @@ class ModelManager:
             def validate_name(draft):
                 if draft.id in self.store.profiles and (is_new or draft.id != item.id):
                     raise ValueError("供应商名称已存在")
-            return ProviderEditor(item, is_new=is_new, test_connection=self.test_connection, test_model=self.test_model, validate=validate_name).run()
+            return ProviderEditor(
+                item,
+                is_new=is_new,
+                test_connection=self.test_connection,
+                test_model=self.test_model,
+                check_model=self.check_model,
+                validate=validate_name,
+            ).run()
         # 管道 / 注入输入沿用普通问答，提交仍以供应商整条配置为单位。
         draft = copy.deepcopy(item)
         while True:

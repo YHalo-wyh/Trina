@@ -1,5 +1,11 @@
 # Trina 更新日志
 
+## 0.6.31 · 2026-12-14 · OMP 风格 `/setup` & `/model` 交互重构、移除 `/play` `/run` 与统一等宽图标
+
+- **OMP 风格 `/setup` 与模型表单**：新增单页双列原地切换设置面板 `select_settings()`（`←/→/Space` 原地循环切换并即时保存，无需多层弹窗跳转）；重构 `ProviderEditor` 为双列对齐草稿表单并内置 `F5 全维度体检（SSE + Tools + TTFT）`。
+- **移除交互控制台 `/play` 与 `/run`**：从斜杠命令目录、补全、分发表与引导提示中下线冗余的 `/play` 和 `/run`，统一回归直接输入目标/任务描述，并正式注册 `/skill` 与 `/engagement` 斜杠补全。
+- **统一跨平台等宽图标**：`COMMAND_ICONS`、`COMMAND_SYMBOLS` 与模型列表全面切换为 OMP 风格极简等宽几何符号（`◆ ◇ ✦ ❖ › • ○ ↺ ≡ ⑂ + ×`），消除 Windows 终端错位与生僻符发虚问题。
+
 ## 0.6.30 · 2026-12-14 · 纯 Python `pi-agent-core` 内核底座与 Saturn 风格六维模型能力体检
 
 - **纯 Python `pi-agent-core` 内核（ADR-0050）**：新增 `trina/pi_core.py`（`PiEventStream` 标准生命周期事件流、`SteeringQueue` 批内实时转向跳过冗余工具、`FollowUpQueue` 尾随自动续跑）并集成进 `AgentRuntime`，零 Node/IPC 开销，保持 `< 0.7s` 冷启动。

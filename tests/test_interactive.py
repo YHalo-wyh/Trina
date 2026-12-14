@@ -583,7 +583,9 @@ class TestConsole(unittest.TestCase):
         blob = "\n".join(output)
         self.assertIn("会话与模型", blob)
         self.assertIn("/model", blob)
-        self.assertIn("/play", blob)
+        self.assertIn("/setup", blob)
+        self.assertNotIn("/play", blob)
+        self.assertNotIn("/run", blob)
         self.assertIn("审批模式已切换为 verify", blob)
         self.assertEqual(console.session.approval_mode, "verify")
 
@@ -734,9 +736,10 @@ class TestConsole(unittest.TestCase):
         self.assertEqual(restored.budget.stop_on_no_new_evidence, console.config.policy.stop_on_no_new_evidence)
 
     def test_run_without_target_explains_usage(self):
-        console, output = self._console(["run", "quit"])
+        # /run 与 /play 已从交互控制台下线，按未知命令提示
+        console, output = self._console(["/run", "/play", "quit"])
         console.run()
-        self.assertTrue(any("用法: run <target>" in line for line in output))
+        self.assertTrue(any("未知命令" in line for line in output))
 
     def test_cancel_console_wait_stops_model_backoff_without_another_request(self):
         from http.client import RemoteDisconnected

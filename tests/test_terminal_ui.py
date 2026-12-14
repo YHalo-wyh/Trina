@@ -51,11 +51,15 @@ class TestTerminalUI(unittest.TestCase):
             return [item.text for item in completer.get_completions(Document(text), None)]
 
         root = values("/")
-        self.assertIn("play", root)
+        self.assertNotIn("play", root)
+        self.assertNotIn("run", root)
         self.assertIn("model", root)
+        self.assertIn("skill", root)
+        self.assertIn("engagement", root)
         self.assertNotIn("pause", root, "空闲时不应把仅运行态命令放在首屏")
         self.assertEqual(values("/sta"), ["status"])
-        self.assertIn("--goal", values("/play --"))
+        self.assertIn("--goal", values("/schedule add --"))
+        self.assertIn("check", values("/model c"))
         self.assertIn("verify", values("/approve v"))
         self.assertIn("--json", values("/tools --all --"))
         self.assertEqual(values("/plan spl"), ["split"])
@@ -226,9 +230,12 @@ class TestTerminalUI(unittest.TestCase):
         self.assertNotIn("\x1b[5m", text)
 
     def test_command_catalog_drives_help_and_toolbar_hint(self):
-        self.assertIn("play", command_names())
+        self.assertNotIn("play", command_names())
+        self.assertNotIn("run", command_names())
+        self.assertIn("skill", command_names())
+        self.assertIn("engagement", command_names())
         self.assertIn("clear", command_names())
-        self.assertIn("--max-steps", command_hint("/play"))
+        self.assertIn("--max-steps", command_hint("/schedule"))
         # 普通输入不占底栏；输入斜杠后才给出筛选提示。
         self.assertEqual(command_hint("hello"), "")
         self.assertIn("筛选", command_hint("/"))
@@ -379,7 +386,7 @@ class TestTerminalUI(unittest.TestCase):
     def test_slash_parse_failure_never_starts_chat_and_typo_has_hint(self):
         console, output = self.console()
         with patch.object(console, "_start_chat_turn") as start:
-            console.handle('/run "unfinished')
+            console.handle('/plan "unfinished')
             console.handle('/staus')
             start.assert_not_called()
         text = "\n".join(output)
@@ -388,15 +395,15 @@ class TestTerminalUI(unittest.TestCase):
 
     def test_help_can_show_one_command_with_all_options(self):
         console, output = self.console()
-        console.handle("/help play")
+        console.handle("/help schedule")
         text = "\n".join(output)
-        self.assertIn("命令 /play", text)
+        self.assertIn("命令 /schedule", text)
         self.assertIn("--target", text)
         self.assertIn("--approve", text)
-        self.assertIn("检查测试服务是否正常响应", text)
+        self.assertIn("/schedule add --at +10m", text)
         output.clear()
-        console.handle("/help run")
-        self.assertIn("检查首页响应状态", "\n".join(output))
+        console.handle("/help model")
+        self.assertIn("全维度模型能力体检", "\n".join(output))
 
     def test_dynamic_completion_reads_real_tools_and_ranges(self):
         console, _ = self.console()

@@ -77,25 +77,25 @@ class ChoiceSpec:
 SETUP_SECTIONS = (ChoiceSpec("model", "模型与供应商"),
                   *(ChoiceSpec(name, spec.label) for name, spec in PREFERENCES.items()))
 COMMAND_ICONS = {
-    "设置": ("⊞", "gold"),
+    "设置": ("◆", "gold"),
     "任务": ("◇", "cyan"),
-    "工具": ("⌘", "blue"),
-    "研究": ("◎", "cyan"),
-    "会话与模型": ("✧", "lilac"),
-    "并行任务": ("▦", "pink"),
-    "工作区": ("□", "blue"),
-    "运行控制": ("↔", "gold"),
+    "工具": ("›", "blue"),
+    "研究": ("◦", "cyan"),
+    "会话与模型": ("✦", "lilac"),
+    "并行任务": ("❖", "pink"),
+    "工作区": ("⑂", "blue"),
+    "运行控制": ("▸", "gold"),
     "交付": ("≡", "mint"),
     "系统": ("·", "neutral"),
 }
 COMMAND_SYMBOLS = {
-    # 统一用圆环/圆点一族，避免方块和尖角混排。
-    "model": "◉", "status": "◎", "help": "◌", "resume": "↺", "new": "⊕",
-    "tools": "⊙", "tool": "◦", "setup": "◍",
-    "play": "▶", "run": "➤", "plan": "◐", "tasks": "◒", "schedule": "◔", "jobs": "◕",
-    "board": "⊚", "queue": "⊛", "pause": "Ⅱ", "stop": "■",
-    "branch": "⎇", "repo": "⧉", "worktree": "⊖",
-    "history": "⊗", "save": "⇣", "quit": "⇥",
+    # 统一采用跨平台等宽锐利的 OMP 风格极简几何符号，杜绝宽字符错位。
+    "model": "◆", "status": "•", "help": "?", "resume": "↺", "new": "+",
+    "tools": "›", "tool": "›", "setup": "◇", "skill": "✦", "engagement": "❖",
+    "goal": "◇", "plan": "≡", "tasks": "≡", "schedule": "▸", "jobs": "❖",
+    "board": "▸", "queue": "▸", "pause": "‖", "stop": "■",
+    "branch": "⑂", "repo": "⑂", "worktree": "⑂",
+    "history": "≡", "save": "↓", "quit": "×",
 }
 COMMAND_ICON_PALETTE = {
     "gold": ("#dbc19a", "#342b23"),
@@ -156,29 +156,6 @@ APPROVAL_CHOICES = tuple(
 
 
 COMMANDS: tuple[CommandSpec, ...] = (
-    CommandSpec(
-        "play", "任务", "自动准备靶场并完成一次完整任务", "play [选项]",
-        options=(
-            OptionSpec(("--target", "-t"), "指定 URL 或 host:port", "<目标>"),
-            OptionSpec(("--range", "-r"), "使用已登记的靶场", "<名称>"),
-            OptionSpec(("--goal", "-g"), "描述本轮验收目标", "<目标>"),
-            OptionSpec(("--max-steps",), "限制决策步数", "<整数>"),
-            OptionSpec(("--approve",), "设置审批闸门", "<模式>", APPROVAL_CHOICES),
-        ),
-        examples=(
-            '/play --goal "检查测试服务是否正常响应" --max-steps 8',
-            "/play --range lab --approve exploit",
-        ),
-    ),
-    CommandSpec(
-        "run", "任务", "对指定目标运行完整 Agent", "run <目标> [选项]",
-        options=(
-            OptionSpec(("--goal", "-g"), "描述本轮验收目标", "<目标>"),
-            OptionSpec(("--max-steps",), "限制决策步数", "<整数>"),
-            OptionSpec(("--approve",), "设置审批闸门", "<模式>", APPROVAL_CHOICES),
-        ),
-        examples=('/run http://127.0.0.1:9099 --goal "检查首页响应状态"',),
-    ),
     CommandSpec("goal", "任务", "保存或修改当前项目的任务目标", "goal [set <目标>|show|clear]",
                 positional_choices=(ChoiceSpec("show", "查看目标"), ChoiceSpec("set", "设置目标"), ChoiceSpec("clear", "清除目标")),
                 examples=('/goal 检查登录流程并记录证据',), availability="always"),
@@ -254,11 +231,37 @@ COMMANDS: tuple[CommandSpec, ...] = (
         ),
     ),
     CommandSpec(
-        "model", "会话与模型", "搜索和切换模型（Alt+P）", "model [settings|add|edit|remove|test|use <供应商>|context auto|500K|1M|list|模型规格]",
-        positional_choices=(ChoiceSpec("settings", "管理供应商与模型选项"), ChoiceSpec("add", "添加供应商配置"), ChoiceSpec("edit", "编辑供应商整条配置"),
-                            ChoiceSpec("remove", "删除供应商配置"), ChoiceSpec("test", "测试供应商地址连通性"),
-                            ChoiceSpec("use", "切换供应商"), ChoiceSpec("context", "上下文窗口：auto / 500K / 1M / Token 整数"), ChoiceSpec("list", "列出模型与供应商")),
-        examples=("/model", "/model add", "/model edit", "/model context 500K", "/model test"),
+        "skill", "工具", "浏览或展开内置与外部 SKILL.md 领域技能", "skill [list [关键词]|<名称> [子文档]]",
+        positional_choices=(ChoiceSpec("list", "列出可用技能"),),
+        examples=("/skill", "/skill ctf-web", "/skill ctf-pwn"),
+        aliases=("skills",),
+    ),
+    CommandSpec(
+        "engagement", "任务", "查看、检索或续跑持久化双图 Engagement", "engagement [list|show [id]|resume <id>|clear <id>]",
+        positional_choices=(
+            ChoiceSpec("list", "列出历史持久化记录"),
+            ChoiceSpec("show", "查看双图摘要"),
+            ChoiceSpec("resume", "挂载并恢复历史双图断点续跑"),
+            ChoiceSpec("clear", "删除指定记录"),
+        ),
+        examples=("/engagement list", "/engagement show", "/engagement resume eng-xxx"),
+        aliases=("eng",),
+        availability="always",
+    ),
+    CommandSpec(
+        "model", "会话与模型", "搜索、切换与体检模型（Alt+P）", "model [settings|add|edit|remove|check|test|use <供应商>|context auto|500K|1M|list|模型规格]",
+        positional_choices=(
+            ChoiceSpec("settings", "管理供应商与模型选项"),
+            ChoiceSpec("add", "添加供应商配置"),
+            ChoiceSpec("edit", "编辑供应商整条配置"),
+            ChoiceSpec("check", "全维度模型能力体检（SSE / TTFT / Tools / 思考链）"),
+            ChoiceSpec("test", "测试供应商地址连通性"),
+            ChoiceSpec("remove", "删除供应商配置"),
+            ChoiceSpec("use", "切换供应商"),
+            ChoiceSpec("context", "上下文窗口：auto / 500K / 1M / Token 整数"),
+            ChoiceSpec("list", "列出模型与供应商"),
+        ),
+        examples=("/model", "/model add", "/model check", "/model edit", "/model context 500K"),
         aliases=("models",),
     ),
     CommandSpec(
@@ -1873,6 +1876,131 @@ def select_option(title: str, choices: list[ChoiceSpec], *, subtitle: str = "", 
         *heading,
         Window(control, height=1),
         Window(FormattedTextControl(rows), dont_extend_height=True),
+    ])
+    return run_panel(_panel_app(body, title, bindings, control, plain=plain))
+
+
+def select_settings(
+    title: str,
+    items: list[tuple[str, str, Callable[[], str], Callable[[int], str] | None]],
+    *,
+    subtitle: str = "",
+    plain: bool = False,
+) -> str | None:
+    """OMP 风格单页双列设置面板：←/→/Space 原地循环切换，Enter 进入子项，Esc 关闭。
+
+    每项为 ``(key, label, get_value, cycle_fn)``；``cycle_fn is None`` 表示动作项（如打开模型面板）。
+    """
+    from prompt_toolkit.application.current import get_app
+    from prompt_toolkit.buffer import Buffer
+    from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.layout import HSplit, Window
+    from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
+    from prompt_toolkit.layout.processors import BeforeInput
+    from .terminal import clean_text
+
+    search = Buffer(multiline=False)
+    selection = [0]
+    notice = [""]
+
+    def matches():
+        query = search.text.casefold().split()
+        return [
+            row for row in items
+            if all(q in (row[0] + " " + row[1] + " " + row[2]()).casefold() for q in query)
+        ]
+
+    def cycle(delta: int) -> None:
+        rows = matches()
+        if not rows:
+            return
+        key, label, _, cycler = rows[selection[0]]
+        if cycler is None:
+            return
+        notice[0] = f"✓ {label} → {cycler(delta)}"
+
+    def render_rows():
+        rows = matches()
+        selection[0] = min(selection[0], max(0, len(rows) - 1))
+        page = max(1, min(14, get_app().output.get_size().rows - 8))
+        start = max(0, selection[0] - page + 1)
+        result = []
+        for i, (key, label, get_val, cycler) in enumerate(rows[start:start + page], start):
+            focused = i == selection[0]
+            style = ("reverse" if plain else "class:chosen") if focused else ""
+            icon = "◆" if cycler is None else ("•" if focused else "○")
+            pointer = "›" if focused else " "
+            val = clean_text(get_val())
+            badge = f"[{val}]" if cycler is not None else f"{val} ›"
+            left = f" {pointer} {icon} {clean_text(label)}"
+            pad = max(2, 34 - len(left))
+            result.extend([
+                (style, left + (" " * pad)),
+                (style if focused else "class:dim", badge),
+                ("", "\n"),
+            ])
+        if not rows:
+            result.append(("class:dim", "  没有匹配设置项\n"))
+        if notice[0]:
+            result.extend([("", "\n"), ("class:dim", f"  {clean_text(notice[0])}\n")])
+        result.append(("class:dim", "  ↑↓ 选择 · ←/→/Space 原地切换 · Enter 进入 · Esc 关闭"))
+        return result
+
+    search.on_text_changed += lambda _: selection.__setitem__(0, 0)
+    bindings = KeyBindings()
+
+    @bindings.add("up")
+    def up(event):
+        selection[0] = max(0, selection[0] - 1)
+        event.app.invalidate()
+
+    @bindings.add("down")
+    def down(event):
+        selection[0] = min(max(0, len(matches()) - 1), selection[0] + 1)
+        event.app.invalidate()
+
+    @bindings.add("left")
+    def left(event):
+        cycle(-1)
+        event.app.invalidate()
+
+    @bindings.add("right")
+    def right(event):
+        cycle(1)
+        event.app.invalidate()
+
+    @bindings.add(" ")
+    def space(event):
+        if search.text:
+            search.insert_text(" ")
+        else:
+            cycle(1)
+            event.app.invalidate()
+
+    @bindings.add("enter")
+    def enter(event):
+        rows = matches()
+        if not rows:
+            return
+        key, _, _, cycler = rows[selection[0]]
+        if cycler is None:
+            event.app.exit(result=key)
+        else:
+            cycle(1)
+            event.app.invalidate()
+
+    @bindings.add("escape")
+    @bindings.add("c-c")
+    @bindings.add("c-d")
+    def back(event):
+        event.app.exit(result=None)
+
+    control = BufferControl(buffer=search, input_processors=[BeforeInput(" ◇ 过滤 › ")])
+    heading = [Window(FormattedTextControl([("class:dim", clean_text(subtitle))]), dont_extend_height=True, wrap_lines=True)] if subtitle else []
+    body = HSplit([
+        *heading,
+        Window(control, height=1),
+        Window(FormattedTextControl(render_rows), dont_extend_height=True),
     ])
     return run_panel(_panel_app(body, title, bindings, control, plain=plain))
 
