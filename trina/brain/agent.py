@@ -37,6 +37,7 @@ from .failure import (
     alternatives_for,
     classify_failure,
     classify_llm_response,
+    compute_retry_delay,
     decide_after_failure,
 )
 from .goal import GoalRequirements
@@ -50,7 +51,8 @@ from .prompts import (
     parse_action,
 )
 
-MAX_LLM_RETRIES = 4
+#: LLM 瞬态断连/限流最多自动重试几次（指数退避 + 抖动 + Retry-After）
+MAX_LLM_RETRIES = 5
 #: 目标未达成时最多拒绝几次「提前结束」，超过则尊重模型判断（避免死循环）
 MAX_FINAL_REJECTS = 2
 #: 连续多少次 LLM 失败后放弃本次任务（后端抖动不应立刻毁掉一个场景）
@@ -1504,9 +1506,26 @@ class PentestAgent:
             attempt += 1
             if attempt > MAX_LLM_RETRIES:
                 return response
-            delay = min(2.0 * attempt, 10.0)
+            delay = compute_retry_delay(
+                attempt,
+                retry_after=getattr(response, "retry_after", None),
+            )
+            deadline = getattr(ctx, "deadline", None) if ctx is not None else None
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.5:
+                    return response
+                delay = min(delay, max(0.2, remaining - 0.5))
             if ctx is not None:
-                ctx.emit("model.retry", request_id=stream.request_id, attempt=attempt, delay=delay, failure_kind=kind)
+                ctx.emit(
+                    "model.retry",
+                    request_id=stream.request_id,
+                    attempt=attempt,
+                    max_attempts=MAX_LLM_RETRIES,
+                    delay=delay,
+                    failure_kind=kind,
+                    reason=str(getattr(response, "error", "") or "")[:160],
+                )
             if self.stop_event is not None:
                 if self.stop_event.wait(delay):
                     return response

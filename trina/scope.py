@@ -161,12 +161,61 @@ class ModelStreamTransport:
         manager.pool_classes_by_scheme = {"http": TimedHTTPPool, "https": TimedHTTPSPool}
         return manager
 
+    @staticmethod
+    def _is_transient_disconnect(exc: BaseException) -> bool:
+        import ssl
+        from http.client import IncompleteRead, RemoteDisconnected
+        from urllib.error import URLError
+        from urllib3.exceptions import (
+            MaxRetryError,
+            NewConnectionError,
+            ProtocolError,
+            ProxyError,
+            TimeoutError as Urllib3TimeoutError,
+        )
+
+        # 证书校验错误属于配置/安全问题，不应盲目重连
+        if isinstance(exc, ssl.SSLCertVerificationError):
+            return False
+        queue: list[BaseException] = [exc]
+        seen: set[int] = set()
+        while queue:
+            cur = queue.pop(0)
+            if id(cur) in seen:
+                continue
+            seen.add(id(cur))
+            if isinstance(cur, ssl.SSLCertVerificationError):
+                return False
+            if isinstance(cur, (
+                RemoteDisconnected,
+                IncompleteRead,
+                ConnectionResetError,
+                ConnectionAbortedError,
+                BrokenPipeError,
+                TimeoutError,
+                ssl.SSLEOFError,
+                ProtocolError,
+                Urllib3TimeoutError,
+                ProxyError,
+                NewConnectionError,
+            )):
+                return True
+            if isinstance(cur, URLError) and isinstance(cur.reason, BaseException):
+                queue.append(cur.reason)
+            if isinstance(cur, MaxRetryError) and isinstance(cur.reason, BaseException):
+                queue.append(cur.reason)
+            if isinstance(cur, ProtocolError) and cur.args and isinstance(cur.args[-1], BaseException):
+                queue.append(cur.args[-1])
+            if cur.__cause__ is not None:
+                queue.append(cur.__cause__)
+        return False
+
     @contextmanager
     def open(self, request, timeout: float, timing: dict, *,
              on_retry: Callable[[int, float, int], None] | None = None):
         from http.client import RemoteDisconnected
         from urllib.error import URLError
-        from urllib3.exceptions import ProtocolError
+        from urllib3.exceptions import HTTPError as Urllib3HTTPError, ProtocolError
 
         interactive = _INTERACTIVE_RECONNECT.get()
         limit = interactive[0] if interactive is not None else 2
@@ -177,21 +226,29 @@ class ModelStreamTransport:
             with ExitStack() as response_scope:
                 try:
                     response = response_scope.enter_context(self._open_once(request, timeout, timing))
-                except (OSError, ProtocolError) as exc:
-                    cause = exc.reason if isinstance(exc, URLError) else exc
-                    if isinstance(cause, ProtocolError) and cause.args:
-                        cause = cause.args[-1]
-                    if not isinstance(cause, RemoteDisconnected):
+                except (OSError, Urllib3HTTPError) as exc:
+                    if not self._is_transient_disconnect(exc):
                         raise
+                    # 丢弃可能已半开的底层复用连接，下一次重连强制建新连接
+                    if self._pool is not None:
+                        try:
+                            self._pool.clear()
+                        except Exception:
+                            pass
                     if attempt == limit:
                         if not attempt:
                             raise
-                        raise RemoteDisconnected(f"{cause}（自动重连 {attempt} 次后仍未收到响应）") from exc
+                        cause = exc.reason if isinstance(exc, URLError) else exc
+                        if isinstance(cause, ProtocolError) and cause.args:
+                            cause = cause.args[-1]
+                        if isinstance(cause, RemoteDisconnected):
+                            raise RemoteDisconnected(f"{cause}（自动重连 {attempt} 次后仍未收到响应）") from exc
+                        raise type(exc)(f"{cause}（自动重连 {attempt} 次后仍失败）") from exc
                     if stop is not None:
                         ceiling = .5 * 2 ** min(attempt, 4)
                         delay = round(random.uniform(.75 * ceiling, ceiling), 3)
                     else:
-                        delay = (.25, .75)[attempt]
+                        delay = (.25, .75)[min(attempt, 1)]
                     if on_retry is not None:
                         on_retry(attempt + 1, delay, limit)
                     if stop is None:
@@ -199,7 +256,7 @@ class ModelStreamTransport:
                     elif stop.wait(delay):
                         raise ModelRetryCancelled("已取消模型重连") from exc
                     continue
-                # 响应头已到达。流读取在重连处理范围之外。
+                # 响应头已到达。流读取在重连处理范围之外（流中断连由上层会话重试闭环接管）。
                 yield response
                 return
 

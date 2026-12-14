@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.28`
+当前版本 `v0.6.29`
 
 ```text
     ▄     ▀     ▄
@@ -10,7 +10,7 @@
    ▀█████████████▀      █   █     █  █  █ ▄▀▀▀█
       ▀▀▀▀▀▀▀▀▀         █   █    ▄█▄ █  █ ▀▄▄▄█
    ▀▀▀▀▄▄▄▄▄▄▄▀▀▀▀
-        ▄▄▄▄▄         v0.6.28
+        ▄▄▄▄▄         v0.6.29
 ```
 
 Trina 是面向 CTF 与授权攻防环境的本地自动化 Agent 运行时。它把模型推理、任务调度、工具执行、范围控制、事件流、证据链和报告交付连接成一条可恢复闭环，支持单任务、交互对话和多 Worker Swarm。底层继续使用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
@@ -40,100 +40,27 @@ README 采用“项目定位、文档导航、运行架构、使用说明与能�
 
 ## 运行架构
 
-Trina 将一次任务拆分为 **入口与控制 → 统一运行时 → 执行控制 → 能力适配 → 状态与双图持久化** 五层。`AgentRuntime` 负责单任务与对话循环，`SwarmRuntime` 负责事件驱动调度与多 Worker 并行；所有动作经 `ToolRegistry` / `AuthorizationController` / `ScopeGuard` 校验并写入 `AuditLog`，结果实时增量落盘到 `RunState`、`EventBus` 与 ARTEX 风格双图库 `engagement.sqlite3`，报告与断点续跑均从同一事实源生成。
+Trina 将一次任务拆分为 **入口与控制 → 统一运行时与断连恢复 → 确定性执行控制 → 能力与技能适配 → SQLite WAL 双图持久化与交付** 五层。`AgentRuntime` / `ChatAgent` 负责流式推理、断连自动重连（`Retry-After` + 指数退避 + Jitter）与批量并发动作；`SwarmRuntime` 负责事件驱动调度与标准/战术 Worker 编排；所有动作经 `ToolRegistry` / `AuthorizationController` / `ScopeGuard` 确定性拦截并写入 SHA-256 `AuditLog`，结果实时增量落盘至 `RunState`、`events.sqlite3` 与 ARTEX 风格双图库 `engagement.sqlite3`。
 
-### 总体分层拓扑
+### 总体分层与执行闭环
 
-```text
-┌────────────────────────────────────────────────────────────────────────────┐
-│ 1. 入口与控制层                                                            │
-│    trina CLI / Console · trina play / eval / bench · trina swarm · 人工介入 │
-└─────────────────────────────────────┬──────────────────────────────────────┘
-                                      ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│ 2. 统一运行时层                                                            │
-│    AgentRuntime（模型推理 → 批量并发动作 → 回执）                          │
-│      ├── SwarmRuntime（事件驱动 Planner + Intent 队列 + 战术/标准 Worker） │
-│      └── CoordinationRuntime（租约、共享事实索引、跨分支依赖）             │
-└─────────────────────────────────────┬──────────────────────────────────────┘
-                                      ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│ 3. 确定性执行控制层（模型无权绕过）                                        │
-│    AuthorizationController（注册/预算/撤权）                               │
-│      → ToolRegistry（Schema 冻结、只读并发预取、动作等级、超时）           │
-│      → ScopeGuard（目标/命令/载荷/限速） ──► AuditLog（SHA-256 哈希链）     │
-└─────────────────────────────────────┬──────────────────────────────────────┘
-                                      ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│ 4. 能力与适配层                                                            │
-│    CapabilityFabric · 内置 Skills（list_skills / read_skill）              │
-│    Tools（HTTP + TaskHttpProxy / Browser / Binary / Workspace / API）      │
-│    Adapters（local / docker / http-range / tsecbench）                     │
-└─────────────────────────────────────┬──────────────────────────────────────┘
-                                      ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│ 5. 状态、双图持久化与交付层                                                │
-│    RunState（facts / evidence / hypotheses）                               │
-│    EngagementStore（engagement.sqlite3 · SQLite WAL 资产图 + 探索图）      │
-│    EventBus（events.sqlite3）· TrafficStore（traffic.sqlite3）             │
-│      ──► Markdown / 自包含 HTML 报告 · Review 复核 · /engagement 断点续跑   │
-└────────────────────────────────────────────────────────────────────────────┘
-```
-
-### 单次运行闭环
-
-```text
-用户 / CLI ──► AgentRuntime：提交 target、goal、配置，并加载历史 Engagement 摘要（若有）
-                    │
-                    ▼
-          ┌──► 发送精简稳定 system 前缀 + 冻结 Schema + 状态增量 ──► LLM
-          │         │
-          │         ▼
-          │    解析 tool_calls（只读调用流式预取并并发）或 finish
-          │         │
-          │         ▼
-          │    AuthorizationController → ToolRegistry → ScopeGuard
-          │         ├── 放行：执行工具 / 外部命令（明文 HTTP 经 TaskHttpProxy 留痕）
-          │         ├── 审批：挂起等待人工批准或拒绝
-          │         └── 拒绝：记录 boundary_events 并回灌拒绝原因
-          │         │
-          │         ▼
-          │    吸收 facts / evidence → 增量事务写入 engagement.sqlite3 & events.sqlite3
-          └─────────┘（循环直至目标达成、确认无解或达到预算）
-                    │
-                    ▼
-               生成 Markdown / HTML 报告、审计链摘要与可复测工件
-```
+<p align="center">
+  <img src="docs/assets/trina-architecture.svg" alt="Trina 总体分层与执行闭环架构图" width="100%" />
+</p>
 
 ### Swarm 多 Worker 协作与双图持久化
 
-```text
-目标与题目集合
-   │
-   ▼
-Commander（拆分目标 · 人工介入 · 汇总交付）
-   │
-   ▼
-事件驱动 Planner ──► Intent 队列（去重 / 依赖 / 租约 / 恢复）
-                         ├──► Worker A（独立 AgentRuntime + RunState）
-                         ├──► Worker B（独立 AgentRuntime + RunState）
-                         └──► Tactical Worker（短平快探针，结果回填父状态）
-                                    │
-                                    ▼
-   ┌────────────────────────────────┴────────────────────────────────┐
-   │ events.sqlite3（追加事件流）   engagement.sqlite3（双图持久化）  │
-   │ 共享事实索引（只传来源/索引）  assets / exploration / findings   │
-   └────────────────────────────────┬────────────────────────────────┘
-                                    ▼
-                按题报告 + Swarm 总览 + 跨会话 /engagement resume 续跑
-```
+<p align="center">
+  <img src="docs/assets/trina-swarm-persistence.svg" alt="Trina Swarm 多 Worker 协作与双图持久化架构图" width="100%" />
+</p>
 
 | 闭环阶段 | 核心载体 | 关键保障 |
 |---|---|---|
-| 观察与采集 | `HttpClient` / `TaskHttpProxy` / `Browser` / `Binary` | 所有出网与执行经 `ScopeGuard`，流量自动编号留痕 |
-| 事实与假设 | `RunState` + `HypothesisLedger` | 区分已观测事实、推断与待验证，避免无证据跳跃 |
-| 持久化双图 | `EngagementStore`（`engagement.sqlite3` WAL） | 资产图 + 探索图 + 发现版本哈希增量落盘，崩溃不丢进度 |
-| 复核与交付 | `AuditLog` + `Review` + `Report` | SHA-256 审计链、独立证据复核、Markdown/HTML 自包含报告 |
+| 流式推理与恢复 | `AgentRuntime` / `ChatAgent` / `ModelStreamTransport` | 极简四段式 System、KV Cache 冻结、流中断连清草稿自动重连、坏池重置与 Esc 瞬时取消 |
+| 观察与采集 | `HttpClient` / `TaskHttpProxy` / `Browser` / `Binary` | 所有出网与执行经 `ScopeGuard`，子进程明文 HTTP 透明留痕，兼容宿主外网代理 |
+| 事实与假设 | `RunState` + `HypothesisLedger` + `Skills` | 区分已观测事实、推断与待验证；按需调用 `list_skills` / `read_skill` 加载领域方法论 |
+| 持久化双图 | `EngagementStore`（`engagement.sqlite3` WAL） | 资产图 + 探索图 + 发现版本哈希增量落盘，崩溃不丢进度，支持 `/engagement resume` 续跑 |
+| 复核与交付 | `AuditLog` + `Review` + `Report` | SHA-256 审计链、独立证据复核、Markdown / 自包含 HTML 报告 |
 
 架构契约、模块边界与恢复规则见 [架构与模块契约](docs/ARCHITECTURE.md)。Swarm 的事件、租约、双图与 Worker 隔离见 [Swarm 使用说明](docs/SWARM.md)，计划背景与评测入口见 [项目计划](docs/PLAN.md)。
 

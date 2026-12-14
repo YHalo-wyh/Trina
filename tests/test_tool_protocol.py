@@ -294,7 +294,7 @@ class ModelFailureVisibilityTest(ProtocolTestBase):
         def backoff(_delay):
             visible = "\n".join(output)
             self.assertIn("HTTP 503", visible)
-            self.assertIn("第 1 次重试", visible)
+            self.assertIn("重试 1/5", visible)
         with patch("trina.brain.agent.time.sleep", side_effect=backoff) as wait:
             response = agent._ask([{"role": "user", "content": "继续"}])
         self.assertTrue(response.ok)

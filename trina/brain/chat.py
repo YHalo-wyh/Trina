@@ -551,48 +551,100 @@ class ChatAgent:
         fitted_max_tokens = self.context.fit_max_tokens(self._messages, tool_payload)
         with phase(self.ctx.emit, "context_diagnostic", step=step):
             diagnostic = self.context.before_request(self._messages, tool_payload)
-        prev_prefetcher = self.ctx.extra.pop("_speculative_prefetcher", None)
-        if prev_prefetcher is not None:
-            prev_prefetcher.discard()
-        prefetcher = None
-        if (tool_payload is not None and self.approval is None
-                and self.config.llm.tool_parallelism > 1):
-            from ..tools.registry import SpeculativePrefetcher
-            prefetcher = SpeculativePrefetcher(
-                self.registry, self.ctx, max_in_flight=self.config.llm.tool_parallelism,
+        from .failure import classify_llm_response, compute_retry_delay, decide_after_failure
+
+        max_retries = int(getattr(self, "max_llm_retries", 5))
+        backend_name = str(getattr(self.backend, "name", "") or "")
+        allow_retry = backend_name != "replay" or bool(getattr(self, "retry_on_replay", False))
+        attempt = 0
+        response = None
+        while True:
+            prev_prefetcher = self.ctx.extra.pop("_speculative_prefetcher", None)
+            if prev_prefetcher is not None:
+                prev_prefetcher.discard()
+            prefetcher = None
+            if (tool_payload is not None and self.approval is None
+                    and self.config.llm.tool_parallelism > 1):
+                from ..tools.registry import SpeculativePrefetcher
+                prefetcher = SpeculativePrefetcher(
+                    self.registry, self.ctx, max_in_flight=self.config.llm.tool_parallelism,
+                )
+                self.ctx.extra["_speculative_prefetcher"] = prefetcher
+            if attempt > 0:
+                # 清理前一次流中断连残留的半截草稿，再开启全新流视图
+                self._cancel_stream()
+                self._message_id = uuid.uuid4().hex
+                self._visible_prefix = ""
+                self._pending_stream = _VisibleStream(self._visible_update)
+            stream = ModelEventStream(self.ctx.emit, self._pending_stream.on_event)
+            self.state.counters["llm_calls"] = self.state.counters.get("llm_calls", 0) + 1
+            method = getattr(self.backend, "complete_messages", None)
+            if method is None:  # 仅供旧测试替身
+                response = stream.invoke(self.backend.complete, self._messages[0]["content"], self._messages[-1]["content"])
+            else:
+                def _on_stream(event):
+                    if prefetcher is not None:
+                        prefetcher.on_stream_event(event)
+                    stream.on_event(event)
+
+                kwargs: dict[str, Any] = {"on_event": _on_stream if prefetcher is not None else stream.on_event}
+                import inspect
+
+                try:
+                    parameters = list(inspect.signature(method).parameters.values())
+                except (TypeError, ValueError):
+                    parameters = None
+                has_var_kw = parameters is None or any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters)
+                if tool_payload is not None:
+                    accepts_tools = has_var_kw or any(item.name == "tools" for item in (parameters or ()))
+                    if accepts_tools:
+                        kwargs["tools"] = tool_payload
+                if (fitted_max_tokens is not None and fitted_max_tokens != self.config.llm.max_tokens
+                        and (has_var_kw or any(item.name == "max_tokens" for item in (parameters or ())))):
+                    kwargs["max_tokens"] = fitted_max_tokens
+                response = stream.invoke(method, self._messages, **kwargs)
+            stream.finish(response)
+            if prefetcher is not None and (not response.ok or not response.tool_calls):
+                self.ctx.extra.pop("_speculative_prefetcher", None)
+                prefetcher.discard()
+            if response.ok:
+                break
+            if not allow_retry:
+                break
+            kind = classify_llm_response(response)
+            action = decide_after_failure(kind, attempt=attempt)
+            if action in ("stop", "downgrade"):
+                break
+            attempt += 1
+            if attempt > max_retries:
+                break
+            delay = compute_retry_delay(
+                attempt,
+                retry_after=getattr(response, "retry_after", None),
             )
-            self.ctx.extra["_speculative_prefetcher"] = prefetcher
-        stream = ModelEventStream(self.ctx.emit, self._pending_stream.on_event)
-        self.state.counters["llm_calls"] = self.state.counters.get("llm_calls", 0) + 1
-        method = getattr(self.backend, "complete_messages", None)
-        if method is None:  # 仅供旧测试替身
-            response = stream.invoke(self.backend.complete, self._messages[0]["content"], self._messages[-1]["content"])
-        else:
-            def _on_stream(event):
-                if prefetcher is not None:
-                    prefetcher.on_stream_event(event)
-                stream.on_event(event)
-
-            kwargs: dict[str, Any] = {"on_event": _on_stream if prefetcher is not None else stream.on_event}
-            import inspect
-
-            try:
-                parameters = list(inspect.signature(method).parameters.values())
-            except (TypeError, ValueError):
-                parameters = None
-            has_var_kw = parameters is None or any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters)
-            if tool_payload is not None:
-                accepts_tools = has_var_kw or any(item.name == "tools" for item in (parameters or ()))
-                if accepts_tools:
-                    kwargs["tools"] = tool_payload
-            if (fitted_max_tokens is not None and fitted_max_tokens != self.config.llm.max_tokens
-                    and (has_var_kw or any(item.name == "max_tokens" for item in (parameters or ())))):
-                kwargs["max_tokens"] = fitted_max_tokens
-            response = stream.invoke(method, self._messages, **kwargs)
-        stream.finish(response)
-        if prefetcher is not None and (not response.ok or not response.tool_calls):
-            self.ctx.extra.pop("_speculative_prefetcher", None)
-            prefetcher.discard()
+            self.ctx.emit(
+                "model.retry",
+                request_id=stream.request_id,
+                attempt=attempt,
+                max_attempts=max_retries,
+                delay=delay,
+                failure_kind=kind,
+                reason=str(getattr(response, "error", "") or "")[:160],
+            )
+            self.audit.append(
+                "chat.model_retry",
+                decision="retry",
+                attempt=attempt,
+                max_attempts=max_retries,
+                delay=delay,
+                failure_kind=kind,
+                error=str(getattr(response, "error", "") or "")[:200],
+            )
+            if self.stop_event is not None:
+                if self.stop_event.wait(delay):
+                    break
+            else:
+                time.sleep(delay)
         self.context.after_response(diagnostic, response)
         self._record_usage(response.usage)
         return response

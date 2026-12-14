@@ -1,5 +1,11 @@
 # Trina 更新日志
 
+## 0.6.29 · 2026-12-14 · 商用级断连重试与 Saturn 风格矢量 SVG 架构图
+
+- **统一断连重试闭环**：`ChatAgent` 与 `PentestAgent` 统一接入最多 5 次自动重连（`Retry-After` 秒数/日期解析 + 截断指数退避 + Jitter 抖动），支持 SSE 流中断连自动清理半截草稿、不重复追加消息保护 KV Cache，退避期间按 `Esc`/`Ctrl+C` 瞬时取消并通过 `model.retry` 实时反馈状态栏进度。
+- **传输层坏池自愈**：`ModelStreamTransport` 扩展覆盖 `ConnectionResetError`、`ConnectionAbortedError`、`BrokenPipeError`、`IncompleteRead`、`SSLEOFError`、`TimeoutError`、`ProxyError` 等瞬态断连（排除证书校验错误），并在每次重连前自动清理半开连接池。
+- **README 高级矢量架构图**：新增深色星尘紫罗兰主题动态矢量 SVG（`docs/assets/trina-architecture.svg` 与 `docs/assets/trina-swarm-persistence.svg`），在 Gitee 与 GitHub 双平台均可高清原生渲染。
+
 ## 0.6.28 · 2026-12-14 · 极简系统提示词、ARTEX 风格双图持久化与代理自环隔离
 
 - **系统提示词瘦身（ADR-0049）**：参考 `sapper-v2`、`oh-my-pi`、`Saturn` 与 `dsh`，将 `TRINA_SYSTEM_PROMPT` 精简为 4 节高信噪比正面原则（字符数缩减 ~60%），工具细则下沉回 JSON Schema、领域方法论按需加载 `skills/`，保留防 Prompt Injection 与独立证据复核契约。

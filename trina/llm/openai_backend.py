@@ -490,8 +490,11 @@ class OpenAICompatBackend(LLMBackend):
             return self._tally(LLMResponse(ok=False, error=str(exc), finish_reason="retry_cancelled",
                                            duration=round(time.perf_counter() - started, 2)))
         except urllib.error.HTTPError as exc:
+            from ..brain.failure import parse_retry_after
+            retry_after = parse_retry_after(exc.headers.get("Retry-After") if exc.headers else None)
             return self._finish_error(self._http_error(exc), on_event=on_event,
-                                      duration=round(time.perf_counter() - started, 2), transport=timing)
+                                      duration=round(time.perf_counter() - started, 2),
+                                      transport=timing, retry_after=retry_after)
         except Exception as exc:  # noqa: BLE001 - 网络/流解析失败统一返回
             return self._finish_error(
                 f"请求失败: {self._redact_error(exc)}", on_event=on_event,
@@ -536,10 +539,11 @@ class OpenAICompatBackend(LLMBackend):
         raw: dict[str, Any] | None = None,
         on_event: StreamCallback | None = None,
         transport: dict[str, float | bool] | None = None,
+        retry_after: float | None = None,
     ) -> LLMResponse:
         result = self._tally(LLMResponse(
             ok=False, error=self._redact_error(error), usage=usage or LLMUsage(model=self.config.model),
-            duration=duration, raw=raw or {}, transport=transport or {},
+            duration=duration, raw=raw or {}, transport=transport or {}, retry_after=retry_after,
         ))
         if on_event is not None:
             on_event(LLMStreamEvent("error", delta=result.error, response=result))

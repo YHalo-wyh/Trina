@@ -15,9 +15,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 import re
+import time
 from collections import Counter
 from dataclasses import dataclass, field
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 FAILURE_KINDS = ("ok", "tool_error", "environment_error", "hypothesis_error", "budget_exhausted", "boundary_denied")
@@ -58,10 +61,22 @@ RETRY_BUDGET = {
     "protocol_error": 2,
     "permission_denied": 0,
     "quota_exhausted": 0,
-    "run_failure": 4,
+    "run_failure": 5,
     "blocked": 0,
     "completed": 0,
 }
+
+_NON_RETRYABLE_CLIENT_RE = re.compile(
+    r"(HTTP\s+(?:400|404|422)\b|invalid_request_error|model[_\s-]*not[_\s-]*found|"
+    r"context_length_exceeded|maximum\s+context\s+length)",
+    re.I,
+)
+_STREAM_DISCONNECT_RE = re.compile(
+    r"(流式响应结束时工具调用参数不完整|IncompleteRead|ChunkedEncoding|RemoteDisconnected|"
+    r"ConnectionReset|ConnectionAborted|BrokenPipe|SSLEOF|EOF\s+occurred|timed?\s*out|"
+    r"HTTP\s+(?:408|409|429|5\d\d)\b|overloaded|rate[_\s-]*limit|bad\s+gateway|service\s+unavailable)",
+    re.I,
+)
 
 _PROTOCOL_UNSUPPORTED_RE = re.compile(
     r"(PROTOCOL_UNSUPPORTED|未启用原生工具调用|does\s+not\s+support\s+tools|tools?\s+(?:is|are)\s+not\s+supported|"
@@ -95,6 +110,8 @@ def classify_llm_response(response: Any) -> str:
         if getattr(response, "tool_calls", None) or str(getattr(response, "text", "") or "").strip():
             return "ok"
         return "protocol_error"
+    if str(getattr(response, "finish_reason", "") or "") == "retry_cancelled":
+        return "blocked"
     error = str(getattr(response, "error", "") or "")
     if _QUOTA_RE.search(error):
         return "quota_exhausted"
@@ -102,9 +119,53 @@ def classify_llm_response(response: Any) -> str:
         return "permission_denied"
     if _PROTOCOL_UNSUPPORTED_RE.search(error):
         return "protocol_unsupported"
+    if _STREAM_DISCONNECT_RE.search(error):
+        return "run_failure"
     if _PROTOCOL_ERROR_RE.search(error):
         return "protocol_error"
+    if _NON_RETRYABLE_CLIENT_RE.search(error):
+        return "blocked"
     return "run_failure"
+
+
+def parse_retry_after(value: str | float | int | None, *, now: float | None = None) -> float | None:
+    """解析 HTTP Retry-After 头（支持秒数与 RFC 7231 日期），钳位至 [0.5, 60.0]。"""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        seconds = float(value)
+        return round(max(0.5, min(seconds, 60.0)), 3) if seconds > 0 else None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        seconds = float(text)
+    except ValueError:
+        try:
+            dt = parsedate_to_datetime(text)
+        except (TypeError, ValueError):
+            return None
+        ref = time.time() if now is None else float(now)
+        seconds = dt.timestamp() - ref
+    if seconds <= 0:
+        return None
+    return round(max(0.5, min(seconds, 60.0)), 3)
+
+
+def compute_retry_delay(
+    attempt: int,
+    *,
+    retry_after: float | None = None,
+    base: float = 1.0,
+    cap: float = 30.0,
+) -> float:
+    """计算断连重试等待秒数：优先遵循 Retry-After，否则截断指数退避 + [0.75, 1.0] 抖动。"""
+    parsed = parse_retry_after(retry_after)
+    if parsed is not None:
+        return parsed
+    step = max(1, int(attempt))
+    ceiling = min(float(cap), float(base) * (2 ** min(step - 1, 6)))
+    return round(random.uniform(0.75 * ceiling, ceiling), 3)
 
 
 def decide_after_failure(kind: str, *, attempt: int = 0) -> str:
@@ -303,5 +364,7 @@ __all__ = [
     "alternatives_for",
     "classify_failure",
     "classify_llm_response",
+    "compute_retry_delay",
     "decide_after_failure",
+    "parse_retry_after",
 ]
