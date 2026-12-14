@@ -48,7 +48,7 @@ class ConsoleSessionTests(unittest.TestCase):
             editor.buffer.cursor_position = 1
             root = "".join(fragment[1] for fragment in editor._menu())
             self.assertIn("◈ /model", root)
-            self.assertIn("• /status", root)
+            self.assertIn("◎ /status", root)
             self.assertNotIn("/lab", root)
             self.assertNotIn("/play", root)
             self.assertNotIn("/run", root)
@@ -103,9 +103,16 @@ class ConsoleSessionTests(unittest.TestCase):
             editor.buffer.cursor_position = 1
             editor._move(1)
             self.assertEqual(editor.buffer.text, "/")
-            self.assertTrue(editor._complete_before_submit())
-            self.assertEqual(editor.buffer.text, "/status")
+            # 无必填参数的命令（/status）按 Enter 补全并直接提交进入，不再停留多敲一次回车
             self.assertFalse(editor._complete_before_submit())
+            self.assertEqual(editor.buffer.text, "/status")
+
+            # 带必填参数的命令（/btw <问题>）按 Enter 补全并追加空格停留在输入框等待参数
+            editor.dismissed = False
+            editor.buffer.text = "/bt"
+            editor.buffer.cursor_position = 3
+            self.assertTrue(editor._complete_before_submit())
+            self.assertEqual(editor.buffer.text, "/btw ")
 
             editor.buffer.text = "/model use '公司 Dee"
             editor.buffer.cursor_position = len(editor.buffer.text)

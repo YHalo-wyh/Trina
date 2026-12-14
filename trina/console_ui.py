@@ -79,24 +79,24 @@ SETUP_SECTIONS = (ChoiceSpec("model", "模型与供应商"),
 COMMAND_ICONS = {
     "设置": ("◇", "neutral"),
     "任务": ("◎", "neutral"),
-    "工具": ("›", "neutral"),
+    "工具": ("▸", "neutral"),
     "会话与模型": ("◈", "neutral"),
-    "并行任务": ("⑂", "neutral"),
+    "并行任务": ("❖", "neutral"),
     "工作区": ("⑂", "neutral"),
     "运行控制": ("▸", "neutral"),
-    "系统": ("·", "neutral"),
+    "系统": ("◇", "neutral"),
 }
 COMMAND_SYMBOLS = {
-    # 对齐 Gemini Antigravity 极简等宽单色线框符号（全部严格 1 列宽）。
-    "btw": "»", "goal": "◎", "compact": "⇕", "schedule": "◷",
-    "plan": "▤", "grill-me": "?", "teamwork": "⑂", "boost": "✦",
-    "model": "◈", "setup": "◇", "status": "•", "help": "?",
-    "resume": "↺", "new": "+", "tools": "›", "tool": "›",
-    "skill": "✦", "engagement": "❖", "tasks": "▤", "jobs": "❖",
-    "subworker": "⑂", "worker": "◈", "context": "⇕", "usage": "≡",
-    "approve": "◇", "queue": "▸", "hint": "»", "pause": "‖",
+    # 同一光学字高与等宽中轴的现代几何符号（全部严格 1 列宽，纵向笔直对齐）。
+    "btw": "◇", "goal": "◎", "compact": "≡", "schedule": "↺",
+    "plan": "≡", "grill-me": "◎", "teamwork": "❖", "boost": "✦",
+    "model": "◈", "setup": "◇", "status": "◎", "help": "◇",
+    "resume": "↺", "new": "+", "tools": "▸", "tool": "▸",
+    "skill": "✦", "engagement": "❖", "tasks": "≡", "jobs": "❖",
+    "subworker": "❖", "worker": "◈", "context": "≡", "usage": "≡",
+    "approve": "◇", "queue": "▸", "hint": "▸", "pause": "‖",
     "unpause": "▸", "stop": "■", "branch": "⑂", "repo": "⑂",
-    "worktree": "⑂", "notify": "•", "footer": "≡",
+    "worktree": "⑂", "notify": "◎", "footer": "≡",
     "history": "≡", "save": "↓", "quit": "×",
 }
 COMMAND_ICON_PALETTE = {
@@ -715,10 +715,12 @@ class EnhancedConsoleInput:
 
         @bindings.add("up")
         @bindings.add("s-tab")
+        @bindings.add("c-p")
         def previous(event):
             self._move(-1)
 
         @bindings.add("down")
+        @bindings.add("c-n")
         def next_item(event):
             self._move(1)
 
@@ -875,9 +877,11 @@ class EnhancedConsoleInput:
         styles = ui_style(output_palette, plain=plain)
         if not plain and not ascii_mode(output_palette):
             styles.update({f"command.icon.{tone}": ink for tone, (ink, _) in COMMAND_ICON_PALETTE.items()})
+            styles["selected"] = "bg:#252033 #f4f1fa"
+            styles["command.accent"] = "bold #c4b5fd bg:#252033"
             styles.update({f"command.badge.{tone}": "#9aa4b2"
                            for tone in COMMAND_ICON_PALETTE})
-            styles["command.badge.active"] = "bold #f1f5f9"
+            styles["command.badge.active"] = "bold #c4b5fd bg:#252033"
         style = Style.from_dict(styles)
         control = BufferControl(buffer=self.buffer, input_processors=[
             BeforeInput(self._input_label),
@@ -1085,9 +1089,11 @@ class EnhancedConsoleInput:
         styles = ui_style(value, plain=self._plain)
         if not self._plain and not ascii_mode(value):
             styles.update({f"command.icon.{tone}": ink for tone, (ink, _) in COMMAND_ICON_PALETTE.items()})
+            styles["selected"] = "bg:#252033 #f4f1fa"
+            styles["command.accent"] = "bold #c4b5fd bg:#252033"
             styles.update({f"command.badge.{tone}": "#9aa4b2"
                            for tone in COMMAND_ICON_PALETTE})
-            styles["command.badge.active"] = "bold #f1f5f9"
+            styles["command.badge.active"] = "bold #c4b5fd bg:#252033"
         self.app.style = Style.from_dict(styles)
         self.app.invalidate()
 
@@ -1754,6 +1760,7 @@ class EnhancedConsoleInput:
         self.dismissed = not add_space
 
     def _complete_before_submit(self) -> bool:
+        """选定斜杠命令按 Enter 时：无必填参数直接执行，仅必填参数命令补空格停留输入。"""
         items = self._items()
         if not items:
             return False
@@ -1766,6 +1773,11 @@ class EnhancedConsoleInput:
         item = items[self._menu_selected]
         if text[len(text) + item.start_position:] == item.text:
             return False
+        if not has_args:
+            spec = find_command(item.text)
+            needs_required_arg = bool(spec and "<" in spec.usage.split(" ", 1)[-1] and not spec.usage.split(" ", 1)[-1].startswith("["))
+            self._accept_menu(add_space=needs_required_arg)
+            return needs_required_arg
         self._accept_menu()
         return True
 
@@ -1788,7 +1800,13 @@ class EnhancedConsoleInput:
             hint = _fit_cells("没有匹配命令 · F1 查看帮助", width - 1)
             return [("class:hint", " " + hint)] if self._unmatched_command() else []
         selected, limit = self._menu_selected, self._menu_limit()
-        self._menu_start = max(0, selected - limit + 1, min(self._menu_start, selected))
+        # 提前 1 行平滑视口跟随（scrolloff=1），上下切换时始终预留上下文预览。
+        scrolloff = 1 if limit >= 4 else 0
+        if selected < self._menu_start + scrolloff:
+            self._menu_start = max(0, selected - scrolloff)
+        elif selected >= self._menu_start + limit - scrolloff:
+            self._menu_start = min(max(0, len(items) - limit), selected - limit + 1 + scrolloff)
+        self._menu_start = max(0, min(self._menu_start, max(0, len(items) - limit)))
         typed = self.buffer.document.text_before_cursor
         arguments = any(ch.isspace() for ch in typed)
         icons = not arguments and width >= 20 and self._command_icons()
@@ -1833,11 +1851,12 @@ class EnhancedConsoleInput:
             style = ("reverse" if self._plain else "class:selected") if focus else ""
             detail_width = name_room - name_width
             description = _fit_cells(item.display_meta_text, detail_width - 2) if detail_width >= 6 else ""
-            marker = "▸ " if focus else "  "
+            marker = "┃ " if focus else "  "
+            marker_style = ("reverse" if self._plain else "class:command.accent") if focus else ""
             name = padded(item.display_text, name_width)
             meta = "  " + padded(description, detail_width - 2) if description else " " * detail_width
             handle = mouse(pos)
-            result.extend([("", "\n"), ("class:command.rule", "│ ", handle), (style, marker, handle)])
+            result.extend([("", "\n"), ("class:command.rule", "│ ", handle), (marker_style, marker, handle)])
             if icons:
                 command = find_command(item.display_text)
                 glyph, tone = COMMAND_ICONS.get(command.category, ("·", "neutral")) if command else ("·", "neutral")
@@ -1855,7 +1874,7 @@ class EnhancedConsoleInput:
             result.extend([(style if focus else "class:command.description", meta + " ", handle),
                            ("class:command.rule", "│", handle)])
         if self._menu_has_footer():
-            hints = key_hints([("Tab", "补全"), ("Esc", "收起"), ("↑↓", "浏览"), ("F1", "帮助")],
+            hints = key_hints([("Enter", "执行"), ("Tab", "补全"), ("↑↓", "浏览"), ("Esc", "收起")],
                               width - 6, key_style="class:command.key", label_style="class:hint")
             result.append(("class:command.rule", "\n╰" + ("─ " if hints else "")))
             result.extend(hints)

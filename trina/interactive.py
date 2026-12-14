@@ -1197,52 +1197,6 @@ class Console:
         hypotheses = self.chat.ledger.to_dict() if self.chat is not None and state is self.chat.state else None
         self._display(render_board(state, hypotheses=hypotheses, color=self.color))
 
-    def _cmd_hypotheses(self) -> None:
-        if self.chat is not None:
-            ledger = self.chat.ledger
-            items = ledger.to_dict()
-            summary = ledger.summary()
-        else:
-            state = self._current_state()
-            items = (getattr(state, "hypotheses", None) or []) if state is not None else []
-            summary = {
-                "total": len(items),
-                "open": len([h for h in items if h.get("status") in ("open", "verifying")]),
-                "confirmed": len([h for h in items if h.get("status") == "confirmed"]),
-                "refuted": len([h for h in items if h.get("status") == "refuted"]),
-                "blocked": len([h for h in items if h.get("status") == "blocked"]),
-            }
-        if not items:
-            self._emit("假设台账为空（模型可以在动作里带 hypothesis 字段提出假设，我会按优先级排序）")
-            return
-        self._emit(
-            f"假设台账：共 {summary['total']} 条（待验证 {summary['open']}、已确认 {summary['confirmed']}、"
-            f"已否定 {summary['refuted']}、被阻断 {summary['blocked']}）"
-        )
-        ordered = sorted(items, key=lambda h: h.get("priority", 0), reverse=True)
-        for item in ordered[:15]:
-            self.output(
-                f"    {item.get('id')} [{item.get('status_cn', item.get('status'))}] "
-                f"优先级={item.get('priority')} P={item.get('confidence')} — {str(item.get('statement', ''))[:70]}"
-            )
-
-    def _cmd_graph(self) -> None:
-        """证据关系图（mermaid）：结论 → 证据 → 检查项/假设 可反向追溯。"""
-        state = self._current_state()
-        if state is None:
-            self._emit("还没有可绘制的证据：直接输入目标或说句话让我开工")
-            return
-        from .evidence_graph import build as build_graph
-
-        registry = self._controller.registry if self._controller is not None else None
-        try:
-            graph = build_graph(state, registry=registry, hypotheses=getattr(state, "hypotheses", None))
-        except Exception as exc:  # noqa: BLE001
-            self._emit(f"绘图失败：{type(exc).__name__}: {exc}")
-            return
-        self._emit(graph.summary())
-        self.output(graph.to_mermaid())
-
     # ------------------------------------------------------------------ 会话/模型
     def _backend(self) -> Any:
         """按当前（会话级）配置取后端；切换模型/后端后会被重建。"""
@@ -2782,39 +2736,6 @@ class Console:
                 shutdown.call("会话", self.chat.close)
             if self._plan is not None and self._plan.started_fixtures:
                 shutdown.call("靶机", self._plan.teardown)
-
-
-def _parse_play_args(args: list[str]) -> dict[str, Any]:
-    """极简参数解析（play/run 通用）：--target/--range/--goal/--max-steps/--approve。
-
-    `--goal` 会把后续非 `--` 开头的词全部吃进去：控制台里用户习惯不加引号（`play --goal 拿到 flag`）。
-    """
-    parsed: dict[str, Any] = {}
-    index = 0
-    value_flags = {"--target": "target", "--range": "range", "--approve": "approve"}
-    while index < len(args):
-        token = args[index]
-        if token == "--goal":
-            words: list[str] = []
-            index += 1
-            while index < len(args) and not args[index].startswith("--"):
-                words.append(args[index])
-                index += 1
-            parsed["goal"] = " ".join(words)
-            continue
-        if token in value_flags:
-            parsed[value_flags[token]] = args[index + 1] if index + 1 < len(args) else ""
-            index += 2
-            continue
-        if token == "--max-steps":
-            try:
-                parsed["max_steps"] = int(args[index + 1])
-            except (IndexError, ValueError):
-                pass
-            index += 2
-            continue
-        index += 1
-    return parsed
 
 
 def main(argv: list[str] | None = None) -> int:
