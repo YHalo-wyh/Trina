@@ -254,17 +254,34 @@ def fragments_to_ansi(fragments: list[tuple[str, str]]) -> str:
     return "".join(result)
 
 
+_HANGING_RE = re.compile(r"^(\s*(?:• |\d+\. |│ ))")
+
+
 def wrap_fragments(fragments: list[tuple[str, str]], width: int) -> list[tuple[str, str]]:
-    """非全屏输出按显示单元折行；样式片段不进入可见宽度计算。"""
+    """非全屏输出按显示单元折行；列表与引用行自动悬挂缩进，样式片段不进入可见宽度计算。"""
     from rich.cells import cell_len, get_character_cell_size
     result: list[tuple[str, str]] = []
     used = 0
+    hang = 0
+    line_start = True
+    line_prefix_buf = ""
     width = max(1, width)
     for style, text in fragments:
         for index, line in enumerate(text.split("\n")):
             if index:
                 _merge(result, "", "\n")
                 used = 0
+                hang = 0
+                line_start = True
+                line_prefix_buf = ""
+            if line_start and line:
+                line_prefix_buf += line
+                m = _HANGING_RE.match(line_prefix_buf)
+                if m:
+                    hang = min(max(0, width - 8), cell_len(m.group(1)))
+                    line_start = False
+                elif len(line_prefix_buf) >= 12 or not line_prefix_buf.startswith((" ", "•", "│", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9")):
+                    line_start = False
             cells = len(line) if line.isascii() else cell_len(line)
             if cells + used <= width:
                 _merge(result, style, line)
@@ -275,8 +292,8 @@ def wrap_fragments(fragments: list[tuple[str, str]], width: int) -> list[tuple[s
                 size = get_character_cell_size(char)
                 if used + size > width:
                     _merge(result, style, "".join(part))
-                    _merge(result, "", "\n")
-                    part, used = [], 0
+                    _merge(result, "", "\n" + (" " * hang if hang else ""))
+                    part, used = [], hang
                 part.append(char)
                 used += size
             _merge(result, style, "".join(part))

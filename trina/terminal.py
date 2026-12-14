@@ -251,18 +251,20 @@ def streaming_answer(message: str, *, color: bool = False, palette: Palette = "t
     return ResponsiveText(message, render, layout)
 
 
-def render_thinking(message: str, *, final: bool = False, width: int | None = None, color: bool = False,
+def render_thinking(message: str, *, final: bool = False, elapsed: float | None = None,
+                    width: int | None = None, color: bool = False,
                     palette: Palette = "trina") -> str:
-    """供应商返回的思考单独显示，轻量排版，不走 Markdown/代码高亮。"""
+    """供应商返回的思考单独显示，轻量排版；秒数直接显示在思考标题旁边，不带闹钟图标。"""
     requested_width = width
     width = max(20, width if width is not None else terminal_width())
-    heading = "◇ 思考" if final else "◌ 思考中"
+    suffix = f" · {max(0, round(elapsed))}s" if elapsed is not None else ""
+    heading = ("◇ 思考" if final else "◌ 思考中") + suffix
     value = heading + "\n" + "\n".join("  " + line for line in _wrap(clean_text(message), max(1, width - 2)).splitlines())
     if color:
         from .markdown_view import fragments_to_ansi
         value = fragments_to_ansi([(output_style("thinking", palette), value)])
     return _responsive(value, lambda new_width: str(render_thinking(
-        message, final=final, width=new_width, color=color, palette=palette)), requested_width)
+        message, final=final, elapsed=elapsed, width=new_width, color=color, palette=palette)), requested_width)
 
 
 def render_tool_call(tool: str, params: dict[str, Any], *, status: str = "running", output: str = "",

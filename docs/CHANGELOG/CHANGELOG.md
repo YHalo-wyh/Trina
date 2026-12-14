@@ -1,5 +1,12 @@
 # Trina 更新日志
 
+## 0.6.36 · 2026-12-14 · 像素级纵向对齐、思考旁显秒数、列表悬挂缩进与 OMP 基础工具补齐
+
+- **彻底根治斜杠菜单纵向对齐**：消除 Windows Terminal 跨字库回退造成的 2~3 像素偏移，全部命令改用主等宽字体 100% 原生内置的 2 字符唯一语义前缀（零重复、零回退、像素级笔直对齐）。
+- **思考旁显秒数、去闹钟与文件夹 emoji**：移除底栏 `⏱` 与 `📁` 彩色 emoji，思考流直接显示 `思考中 · 3s` / `思考 · 3s`。
+- **OMP 风格正文排版优化**：`markdown_view.py` 列表与引用自动折行支持悬挂缩进（Hanging Indent），续行自动对齐首行文字起点。
+- **补齐 OMP 高频通用基础工具**：新增 `workspace_find`（对标 OMP `find`/`glob`，自动忽略 `.git`/`.venv`/`node_modules`）与 `web_fetch`（对标 OMP `fetch`，经 `ctx.http` 过护栏抓取网页并转为纯净文本），均为 `read_only=True` 支持并发预取。
+
 ## 0.6.35 · 2026-12-14 · 全套无重复象形图标、/resume 对齐修复与消除选中行反白断层
 
 - **38 个互不重复的精简象形图标**：为每条斜杠命令分配唯一表意且严格 1 列等宽的精简象形符号（如 `/model ◈`、`/status ◉`、`/setup ⊞`、`/help ?`、`/resume ↶`、`/new +`、`/btw »`、`/goal ◎`、`/plan ≡`、`/grill-me ⌖`、`/teamwork ❖`、`/boost ✦`、`/compact ⇕`、`/schedule ◷`、`/tasks ▤`、`/tools ⌘`、`/engagement ⬡`），修复 `/resume` 原 `↺` 偏右未对齐问题并在单测中强制校验零重复。

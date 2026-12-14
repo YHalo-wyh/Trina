@@ -38,7 +38,7 @@ class ConsoleSessionTests(unittest.TestCase):
         from trina.console_ui import COMMAND_ICONS, COMMAND_SYMBOLS, EnhancedConsoleInput
 
         for glyph in [*(icon for icon, _ in COMMAND_ICONS.values()), *COMMAND_SYMBOLS.values()]:
-            self.assertEqual(get_cwidth(glyph), 1, glyph)
+            self.assertEqual(get_cwidth(glyph), 2, glyph)
         enabled = True
         output = Vt100_Output(io.StringIO(), lambda: Size(rows=18, columns=34), enable_cpr=False)
         with create_pipe_input() as pipe, create_app_session(input=pipe, output=output):
@@ -47,20 +47,20 @@ class ConsoleSessionTests(unittest.TestCase):
             editor.buffer.text = "/"
             editor.buffer.cursor_position = 1
             root = "".join(fragment[1] for fragment in editor._menu())
-            self.assertIn("◈ /model", root)
-            self.assertIn("◉ /status", root)
+            self.assertIn("md /model", root)
+            self.assertIn("st /status", root)
             self.assertNotIn("/lab", root)
             self.assertNotIn("/play", root)
             self.assertNotIn("/run", root)
             editor.buffer.text = "/setu"
             editor.buffer.cursor_position = 5
             preview = "".join(fragment[1] for fragment in editor._menu())
-            self.assertIn("⊞ /setup", preview)
+            self.assertIn("cf /setup", preview)
             self.assertTrue(all(get_cwidth(line) == 34 for line in preview.splitlines()))
             self.assertEqual(len(preview.splitlines()), editor._menu_height())
             self.assertTrue(preview.splitlines()[-1].endswith("╯"))
             enabled = False
-            self.assertNotIn("⊞", "".join(fragment[1] for fragment in editor._menu()))
+            self.assertNotIn("cf /setup", "".join(fragment[1] for fragment in editor._menu()))
             editor._accept_menu(add_space=True)
             self.assertEqual(editor.buffer.text, "/setup ")
 
@@ -74,8 +74,8 @@ class ConsoleSessionTests(unittest.TestCase):
 
         with create_pipe_input() as pipe:
             for columns, active, inactive in (
-                (72, ("class:command.badge.active", " ◈ "), ("class:command.badge.neutral", " ⊞ ")),
-                (26, ("class:selected class:command.icon.neutral", "◈ "), (" class:command.icon.neutral", "⊞ ")),
+                (72, ("class:command.badge.active", " md "), ("class:command.badge.neutral", " cf ")),
+                (26, ("class:selected class:command.icon.neutral", "md "), (" class:command.icon.neutral", "cf ")),
             ):
                 with self.subTest(columns=columns):
                     output = Vt100_Output(io.StringIO(), lambda: Size(rows=18, columns=columns), enable_cpr=False)
@@ -723,7 +723,7 @@ class ConsoleSessionTests(unittest.TestCase):
                     editor.app.after_render += rendered
                     editor.run(lambda _: True)
                 visible = "\n".join(frames)
-                for expected in (("DeepSeek", "GPT-5.2 High") if columns >= 40 else ("DeepSe", "GPT-5")) + ("📁", "网安实训中级",
+                for expected in (("DeepSeek", "GPT-5.2 High") if columns >= 40 else ("DeepSe", "GPT-5")) + ("›", "网安实训中级",
                                  "修复会话日志" if columns >= 40 else "修复…",
                                  "检查事件流" if columns >= 40 else "检查…"):
                     self.assertIn(expected, visible)
@@ -742,7 +742,8 @@ class ConsoleSessionTests(unittest.TestCase):
 
         context = ConsoleContext("运行中", "model", "/workspace", "任务", duration_seconds=125)
         text = "".join(value for _, value in context.rail(88))
-        self.assertIn("⏱ 2m05s", text)
+        self.assertIn(" 2m05s ", text)
+        self.assertNotIn("⏱", text)
         plain = ConsoleContext("运行中", "model", "/workspace", "任务")
         self.assertNotIn("⏱", "".join(value for _, value in plain.rail(88)))
 

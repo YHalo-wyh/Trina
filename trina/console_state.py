@@ -165,13 +165,13 @@ class ConsoleContext:
     def rail(self, width: int) -> list[tuple[str, str]]:
         """分支与 Worker 贴左，工作目录锚定到最右，中间用横线填满。"""
         width = max(1, width)
-        path_prefix = " > " if self.ascii_mode else " 📁 " if width >= 16 else " "
+        path_prefix = " > " if self.ascii_mode else " › " if width >= 16 else " "
         path_limit = width if width < 28 else max(12, min(width // 2, 54))
         path_text = path_prefix + _fit_cells(self.directory, path_limit - _cells(path_prefix), tail=True)
         duration_text = ""
         if self.duration_seconds is not None and width >= 64:
             from .board import _seconds
-            duration_text = f" ⏱ {_seconds(self.duration_seconds)} "
+            duration_text = f" {_seconds(self.duration_seconds)} "
         branch = ""
         if self._custom("git") and self.branch and width >= 80:
             branch = (" GIT " if self.ascii_mode else " ⎇ ") + _fit_cells(self.branch, min(20, width // 6)) + " "

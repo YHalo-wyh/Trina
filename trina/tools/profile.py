@@ -22,8 +22,8 @@ CTF_PRUNED_TOOLS = frozenset({
 })
 
 CTF_CORE_TOOLS = frozenset({
-    "http_fingerprint", "web_search", "terminal_exec",
-    "workspace_read", "workspace_write", "workspace_edit", "workspace_search", "workspace_git",
+    "http_fingerprint", "web_search", "web_fetch", "terminal_exec",
+    "workspace_read", "workspace_write", "workspace_edit", "workspace_find", "workspace_search", "workspace_git",
     "record_fact", "report_finding", "prove_goal", "list_goals",
     "poc_scan", "sqli_test", "lfi_test", "cmd_inject_test", "file_upload_test",
     "http_form_login", "weak_password_brute",
@@ -56,8 +56,8 @@ CTF_BINARY_WEB_TOOLS = frozenset({
 CTF_BINARY_COORDINATION_TOOLS = frozenset({"list_goals", "workspace_git", "worker_tasks"})
 
 CODE_CORE_TOOLS = frozenset({
-    "terminal_exec", "workspace_read", "workspace_read_many", "workspace_search",
-    "workspace_write", "workspace_edit", "workspace_edit_many", "workspace_git", "todo", "list_skills", "read_skill",
+    "terminal_exec", "workspace_read", "workspace_read_many", "workspace_find", "workspace_search",
+    "workspace_write", "workspace_edit", "workspace_edit_many", "workspace_git", "web_fetch", "todo", "list_skills", "read_skill",
 })
 
 

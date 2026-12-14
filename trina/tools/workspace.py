@@ -561,8 +561,109 @@ class WorkspaceEditMany(Tool):
         )
 
 
+_FIND_IGNORED_DIRS = frozenset({
+    ".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__",
+    ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build",
+})
+
+
+class WorkspaceFind(Tool):
+    """OMP 风格极速文件树/通配符发现工具（只读、零 shell 开销、自动忽略常见噪声目录）。"""
+
+    spec = ToolSpec(
+        name="workspace_find",
+        summary="按通配符或目录快速列出工作区文件（自动忽略 .git/.venv/node_modules，按修改时间排序）",
+        category="workspace",
+        action_level="detect",
+        read_only=True,
+        params={
+            "path": ParamSpec("str", "起始目录（默认当前项目根目录）", required=False, default="."),
+            "pattern": ParamSpec("str", "文件名或相对路径 glob 模式（如 *.py、*test*）", required=False, default="*"),
+            "max_depth": ParamSpec("int", "最大遍历深度（默认 6，上限 12）", required=False, default=6),
+            "limit": ParamSpec("int", "最多返回文件数（默认 100，上限 500）", required=False, default=100),
+            "include_hidden": ParamSpec("bool", "是否包含隐藏文件/目录（默认 false）", required=False, default=False),
+        },
+    )
+
+    def run(
+        self,
+        ctx: ToolContext,
+        path: str = ".",
+        pattern: str = "*",
+        max_depth: int = 6,
+        limit: int = 100,
+        include_hidden: bool = False,
+    ) -> ToolResult:
+        import fnmatch
+        from ..scope import ScopeViolation
+        from .registry import denied_result
+
+        try:
+            root = ctx.guard.check_workspace_path(path or ".", ctx.workspace, ctx.config.workspace_dir)
+        except ScopeViolation as exc:
+            return denied_result(exc.decision)
+        if not root.exists():
+            return ToolResult(ok=False, error=f"目录不存在: {path}")
+        if not root.is_dir():
+            return ToolResult(ok=False, error=f"不是目录: {path}")
+
+        depth_limit = max(1, min(int(max_depth), 12))
+        max_items = max(1, min(int(limit), 500))
+        pat = str(pattern or "*").strip() or "*"
+        matches: list[tuple[float, str, int]] = []
+        truncated = False
+        root_str = str(root)
+
+        for cur_dir, dirs, files in os.walk(root_str):
+            rel_dir = os.path.relpath(cur_dir, root_str)
+            depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
+            dirs[:] = sorted(
+                d for d in dirs
+                if d not in _FIND_IGNORED_DIRS and (include_hidden or not d.startswith("."))
+            )
+            if depth >= depth_limit:
+                dirs[:] = []
+            for fname in sorted(files):
+                if not include_hidden and fname.startswith("."):
+                    continue
+                rel_path = fname if rel_dir == "." else f"{rel_dir}/{fname}".replace("\\", "/")
+                if not (fnmatch.fnmatch(fname, pat) or fnmatch.fnmatch(rel_path, pat)):
+                    continue
+                full = Path(cur_dir) / fname
+                try:
+                    st = full.stat()
+                    matches.append((st.st_mtime, rel_path, int(st.st_size)))
+                except OSError:
+                    matches.append((0.0, rel_path, 0))
+                if len(matches) >= max_items * 3:
+                    truncated = True
+                    break
+            if truncated:
+                break
+
+        matches.sort(key=lambda item: (-item[0], item[1]))
+        if len(matches) > max_items:
+            truncated = True
+            matches = matches[:max_items]
+        rows = [{"path": rel, "bytes": size} for _, rel, size in matches]
+        return ToolResult(
+            summary=f"找到 {len(rows)} 个文件（模式 {pat}）" + ("，结果已截断" if truncated else ""),
+            data={"root": str(root), "pattern": pat, "files": rows, "truncated": truncated},
+        )
+
+
 from .git import WorkspaceGit
 from .search import WorkspaceSearch
 
 
-TOOLS = [TerminalExec(), WorkspaceRead(), WorkspaceReadMany(), WorkspaceWrite(), WorkspaceEdit(), WorkspaceEditMany(), WorkspaceSearch(), WorkspaceGit()]
+TOOLS = [
+    TerminalExec(),
+    WorkspaceRead(),
+    WorkspaceReadMany(),
+    WorkspaceWrite(),
+    WorkspaceEdit(),
+    WorkspaceEditMany(),
+    WorkspaceFind(),
+    WorkspaceSearch(),
+    WorkspaceGit(),
+]

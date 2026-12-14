@@ -77,27 +77,27 @@ class ChoiceSpec:
 SETUP_SECTIONS = (ChoiceSpec("model", "模型与供应商"),
                   *(ChoiceSpec(name, spec.label) for name, spec in PREFERENCES.items()))
 COMMAND_ICONS = {
-    "设置": ("◇", "neutral"),
-    "任务": ("◎", "neutral"),
-    "工具": ("▸", "neutral"),
-    "会话与模型": ("◈", "neutral"),
-    "并行任务": ("❖", "neutral"),
-    "工作区": ("⑂", "neutral"),
-    "运行控制": ("▸", "neutral"),
-    "系统": ("◇", "neutral"),
+    "设置": ("cf", "neutral"),
+    "任务": ("tk", "neutral"),
+    "工具": ("tl", "neutral"),
+    "会话与模型": ("md", "neutral"),
+    "并行任务": ("sw", "neutral"),
+    "工作区": ("gt", "neutral"),
+    "运行控制": ("ct", "neutral"),
+    "系统": ("sy", "neutral"),
 }
 COMMAND_SYMBOLS = {
-    # 38 个互不重复、表意精准、严格 1 列等宽且居中对齐的精简象形符号。
-    "model": "◈", "status": "◉", "setup": "⊞", "help": "?",
-    "resume": "↶", "new": "+", "btw": "»", "goal": "◎",
-    "plan": "≡", "grill-me": "⌖", "teamwork": "❖", "boost": "✦",
-    "compact": "⇕", "schedule": "◷", "tasks": "▤", "jobs": "◫",
-    "tools": "⌘", "tool": "▸", "skill": "✧", "engagement": "⬡",
-    "context": "⌸", "usage": "∑", "history": "◴", "save": "↓",
-    "branch": "⑂", "repo": "⌂", "worktree": "⌥", "worker": "◇",
-    "subworker": "⧇", "approve": "✓", "notify": "⚑", "footer": "▁",
-    "queue": "⇶", "hint": "›", "pause": "‖", "unpause": "▶",
-    "stop": "■", "quit": "×",
+    # 全部采用主等宽字体原生内置的 2 字符语义短标（零跨字库回退、零重复、像素级笔直对齐）。
+    "model": "md", "status": "st", "setup": "cf", "help": "hp",
+    "resume": "rs", "new": "nw", "btw": "bw", "goal": "gl",
+    "plan": "pl", "grill-me": "gr", "teamwork": "tm", "boost": "bs",
+    "compact": "cp", "schedule": "sc", "tasks": "tk", "jobs": "jb",
+    "tools": "tl", "tool": "ex", "skill": "sk", "engagement": "eg",
+    "context": "cx", "usage": "us", "history": "hs", "save": "sv",
+    "branch": "br", "repo": "rp", "worktree": "wt", "worker": "wk",
+    "subworker": "sw", "approve": "ap", "notify": "nt", "footer": "ft",
+    "queue": "qu", "hint": "hn", "pause": "ps", "unpause": "up",
+    "stop": "sp", "quit": "qt",
 }
 COMMAND_ICON_PALETTE = {
     "gold": ("#dbc19a", "#342b23"),
@@ -667,6 +667,7 @@ class EnhancedConsoleInput:
         self._stream_format_lock = asyncio.Lock()
         self._tool_indices: dict[str, int] = {}
         self._thinking_indices: dict[str, int] = {}
+        self._thinking_started: dict[str, float] = {}
         self._plain = plain
         self._output_palette = output_palette
         self._command_icons = command_icons or (lambda: True)
@@ -1534,11 +1535,15 @@ class EnhancedConsoleInput:
         return self._tools_expanded_all
 
     def update_thinking(self, request_id: str, text: str, *, final: bool = False) -> None:
-        """思考和正文使用独立块，只在显示帧排版当前变化部分。"""
+        """思考和正文使用独立块，只在显示帧排版当前变化部分；秒数紧贴思考标题显示。"""
         from .terminal import ResponsiveText, render_thinking
-        chunk = ResponsiveText(text, lambda width: str(render_thinking(
-            text, final=final, width=width, color=not self._plain, palette=self._output_palette)) + "\n\n")
         with self._content_lock:
+            started = self._thinking_started.setdefault(request_id, time.monotonic())
+            elapsed = max(0.0, time.monotonic() - started)
+            if final:
+                self._thinking_started.pop(request_id, None)
+            chunk = ResponsiveText(text, lambda width, e=elapsed: str(render_thinking(
+                text, final=final, elapsed=e, width=width, color=not self._plain, palette=self._output_palette)) + "\n\n")
             index = self._thinking_indices.get(request_id)
             if index is None:
                 if not text:
@@ -1811,7 +1816,7 @@ class EnhancedConsoleInput:
         arguments = any(ch.isspace() for ch in typed)
         icons = not arguments and width >= 20 and self._command_icons()
         badges = icons and not self._plain and width >= 32
-        icon_width = 4 if badges else 2 if icons else 0
+        icon_width = 5 if badges else 3 if icons else 0
         name_room = max(0, width - 6 - icon_width)
         name_width = min(max(_cells(item.display_text) for item in items),
                          min(name_room, width * 2 // 5) if width >= 42 else name_room)
@@ -1859,9 +1864,10 @@ class EnhancedConsoleInput:
             result.extend([("", "\n"), ("class:command.rule", "│ ", handle), (marker_style, marker, handle)])
             if icons:
                 command = find_command(item.display_text)
-                glyph, tone = COMMAND_ICONS.get(command.category, ("·", "neutral")) if command else ("·", "neutral")
+                glyph, tone = COMMAND_ICONS.get(command.category, ("--", "neutral")) if command else ("--", "neutral")
                 if command:
                     glyph = COMMAND_SYMBOLS.get(command.name, glyph)
+                glyph = f"{glyph:<2}"[:2]
                 if badges:
                     badge_style = "class:command.badge.active" if focus else f"class:command.badge.{tone}"
                     result.extend([(badge_style, f" {glyph} ", handle), (style, " ", handle)])

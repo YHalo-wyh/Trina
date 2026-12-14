@@ -31,11 +31,11 @@ class _EchoBackend(LLMBackend):
 class TestAgentCommands(unittest.TestCase):
     def test_antigravity_icons_are_strictly_single_width_and_pentest_commands_removed(self) -> None:
         for name, sym in COMMAND_SYMBOLS.items():
-            self.assertEqual(get_cwidth(sym), 1, f"符号 {name}={sym!r} 宽度必须严格为 1 列")
-        # 所有斜杠命令图标互不重复
+            self.assertTrue(sym.isascii() and get_cwidth(sym) == 2, f"前缀 {name}={sym!r} 必须为 2 字符等宽 ASCII 避免字库回退错位")
+        # 所有斜杠命令前缀互不重复
         self.assertEqual(len(COMMAND_SYMBOLS), len(set(COMMAND_SYMBOLS.values())), "斜杠命令图标不能重复")
         for cat, (sym, _) in COMMAND_ICONS.items():
-            self.assertEqual(get_cwidth(sym), 1, f"分类图标 {cat}={sym!r} 宽度必须严格为 1 列")
+            self.assertTrue(sym.isascii() and get_cwidth(sym) == 2, f"分类前缀 {cat}={sym!r} 必须为 2 字符等宽 ASCII")
 
         names = command_names()
         for removed in ("lab", "ranges", "hypotheses", "graph", "guard", "board", "report", "review", "audit", "play", "run"):
