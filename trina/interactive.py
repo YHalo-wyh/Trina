@@ -436,6 +436,7 @@ class Console:
                 command_icons=lambda: self.config.ui.command_icons,
                 tasks=self._todo_view,
                 pending_draft=self._pending_draft_number,
+                pop_draft=self._pop_latest_draft,
             )
             original_output = self.output
             self.output = self._enhanced_input.write
@@ -834,8 +835,6 @@ class Console:
             "repo": lambda: self._cmd_repo(args),
             "worktree": lambda: self._cmd_worktree(args),
             "wt": lambda: self._cmd_worktree(args),
-            "theme": lambda: self._cmd_theme(args),
-            "colors": lambda: self._cmd_theme(args),
             "notify": lambda: self._cmd_notify(args),
             "footer": lambda: self._cmd_footer(args),
             "history": lambda: self._cmd_history(args),
@@ -956,6 +955,31 @@ class Console:
         hint = "再按一次 Enter 立即发送" if on_enter else f"/queue send {self._draft_number} 发送"
         self._emit(f"草稿 #{self._draft_number} 已排队 · {hint}", prefix="队列")
 
+    def _enqueue_followup(self, text: str) -> None:
+        cleaned = str(text or "").strip()
+        if not cleaned:
+            return
+        followups = getattr(self, "_followups", None)
+        if followups is None:
+            followups = []
+            self._followups = followups
+        followups.append(cleaned)
+        self._emit(f"尾随排队 #{len(followups)} · 本轮完成后自动执行（Alt+Up 可弹回编辑）", prefix="队列")
+
+    def _pop_latest_draft(self) -> str | None:
+        """Alt+Up 弹出最近一条排队消息（优先 Follow-up，其次待发草稿）回填输入框。"""
+        followups = getattr(self, "_followups", None)
+        if followups:
+            return followups.pop()
+        if self._drafts:
+            latest_id = max(self._drafts)
+            text, _, _ = self._drafts.pop(latest_id)
+            self._queue_events.pop(latest_id, None)
+            if self._enter_draft and self._enter_draft[0] == latest_id:
+                self._enter_draft = None
+            return text
+        return None
+
     def _send_live_note(self, text: str) -> bool:
         if self._planning:
             self._emit("正在生成澄清问题，请在结果出现后选择或补充。")
@@ -973,6 +997,15 @@ class Console:
                     for number, (status, text, task) in self._queue_events.items()]
             self._display(render_panel("消息队列", rows=rows or [("队列", "暂无消息")],
                                        footer="/queue add <文本> · /queue send [编号] · /queue drop <编号>", color=self.color))
+            return
+        if action == "followup":
+            payload = " ".join(args[1:]).strip()
+            if not payload:
+                raise ValueError("/queue followup <文本>")
+            if self.session.running:
+                self._enqueue_followup(payload)
+            else:
+                self._handle_chat_input(payload)
             return
         if action not in {"send", "drop"} or len(args) > 2 or (action == "drop" and len(args) != 2):
             raise ValueError("/queue list | add <文本> | send [编号] | drop <编号>")
@@ -2503,14 +2536,23 @@ class Console:
             from .scope import interactive_model_retries
 
             try:
-                with interactive_model_retries(self.config.llm.connection_retries, self.session.stop_event):
-                    reply = chat.ask(text)
-                self._task_title = chat.title or self._task_title
-                if not chat.last_reply_streamed:
-                    self._display(render_answer(reply or "(空回复)", color=self.color, palette=self._output_palette))
-                self._last_state = chat.state
-                if not self.session.stop_event.is_set():
+                current_text = text
+                while True:
+                    with interactive_model_retries(self.config.llm.connection_retries, self.session.stop_event):
+                        reply = chat.ask(current_text)
+                    self._task_title = chat.title or self._task_title
+                    if not chat.last_reply_streamed:
+                        self._display(render_answer(reply or "(空回复)", color=self.color, palette=self._output_palette))
+                    self._last_state = chat.state
+                    if self.session.stop_event.is_set():
+                        break
+                    followups = getattr(self, "_followups", None)
+                    if followups:
+                        current_text = followups.pop(0)
+                        self.view.set_activity("processing", "执行尾随排队")
+                        continue
                     self._notify_agent("本轮回复已完成")
+                    break
             except Exception as exc:  # noqa: BLE001 - 对话异常不能杀掉控制台
                 chat._cancel_stream()
                 self._emit(f"对话出错: {type(exc).__name__}: {exc}", prefix="[错误]")

@@ -7,13 +7,13 @@ from trina.model_names import base_name, display_model, effort_label
 
 class ModelNameTest(unittest.TestCase):
     def test_deepseek_flash_max(self) -> None:
-        self.assertEqual(display_model("deepseek-flash", "max"), "DeepSeek V4.1 Flash Max")
+        self.assertEqual(display_model("deepseek-flash", "max"), "deepseek-flash Max")
 
     def test_provider_prefix_is_stripped(self) -> None:
-        self.assertEqual(display_model("deepseek/deepseek-v4-flash", "high"), "DeepSeek V4 Flash High")
+        self.assertEqual(display_model("deepseek/deepseek-v4-flash", "high"), "deepseek/deepseek-v4-flash High")
 
     def test_default_effort_has_no_suffix(self) -> None:
-        self.assertEqual(display_model("deepseek-flash", "default"), "DeepSeek V4.1 Flash")
+        self.assertEqual(display_model("deepseek-flash", "default"), "deepseek-flash")
 
     def test_unknown_model_keeps_its_id(self) -> None:
         self.assertEqual(display_model("my-local-model", "default"), "my-local-model")

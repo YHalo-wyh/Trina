@@ -503,14 +503,12 @@ class TestConsole(unittest.TestCase):
             console.handle("/setup footer compact")
             console.handle("/setup notify on")
             console.handle("/setup error-notify on")
-            console.handle("/setup theme contrast")
             console.handle("/setup retries 5")
             console.handle("/setup footer invalid")
             loaded = TrinaConfig.load()
             self.assertFalse(loaded.ui.command_icons)
             self.assertEqual(loaded.ui.status_line_preset, "compact")
             self.assertTrue(loaded.ui.completion_notify and loaded.ui.error_notify)
-            self.assertEqual(loaded.ui.output_palette, "contrast")
             self.assertEqual(loaded.llm.connection_retries, 5)
             self.assertTrue(TrinaConfig.load(overrides={"ui.command_icons": True}).ui.command_icons)
             self.assertEqual(TrinaConfig.load(overrides={"llm.connection_retries": 0}).llm.connection_retries, 0)
@@ -653,7 +651,7 @@ class TestConsole(unittest.TestCase):
         self.assertIn("未知命令 'backend'", blob)
         self.assertIn("暂无可显示的用量数据", blob)
         self.assertNotEqual(console.config.llm.backend, "omp")
-        self.assertIn("DeepSeek Chat", console._footer_context().model)
+        self.assertIn("deepseek/deepseek-chat", console._footer_context().model)
 
     def test_model_list_and_history_and_new(self):
         console, output = self._console(

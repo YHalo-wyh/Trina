@@ -96,7 +96,7 @@ COMMAND_SYMBOLS = {
     "subworker": "⑂", "worker": "◈", "context": "⇕", "usage": "≡",
     "approve": "◇", "queue": "▸", "hint": "»", "pause": "‖",
     "unpause": "▸", "stop": "■", "branch": "⑂", "repo": "⑂",
-    "worktree": "⑂", "theme": "◇", "notify": "•", "footer": "≡",
+    "worktree": "⑂", "notify": "•", "footer": "≡",
     "history": "≡", "save": "↓", "quit": "×",
 }
 COMMAND_ICON_PALETTE = {
@@ -281,9 +281,6 @@ COMMANDS: tuple[CommandSpec, ...] = (
                                                         ChoiceSpec("remove", "移除干净工作树")),
                 options=(OptionSpec(("--base",), "新工作树的提交起点", "<引用>"), OptionSpec(("--repo",), "源仓库", "<目录>"),
                          OptionSpec(("--existing",), "使用已有分支"))),
-    CommandSpec("theme", "会话与模型", "切换工作台主题与语义配色", "theme [dark|light|high_contrast|saturn|ascii]", aliases=("colors",),
-                positional_choices=(ChoiceSpec("dark", "深色粉紫"), ChoiceSpec("light", "浅色高可读"),
-                                    ChoiceSpec("high_contrast", "高对比"), ChoiceSpec("ascii", "ASCII 无色兼容"))),
     CommandSpec("notify", "会话与模型", "切换或测试 Agent 完成提醒", "notify [on|off|test]",
                 positional_choices=(ChoiceSpec("on", "启用完成提醒"), ChoiceSpec("off", "关闭完成提醒"),
                                     ChoiceSpec("test", "立即显示测试提醒"))),
@@ -588,13 +585,52 @@ def enhanced_input_available() -> bool:
     return True
 
 
+_PASTE_TOKEN_RE = re.compile(r"\[Pasted #(\d+) · [^\]]+\]")
+
+
+class PasteStore:
+    """OMP 风格大段粘贴折叠胶囊：超长粘贴在输入框缩成内联标记，提交时无损展开。"""
+
+    def __init__(self, *, line_threshold: int = 8, char_threshold: int = 400) -> None:
+        self._line_threshold = max(2, int(line_threshold))
+        self._char_threshold = max(64, int(char_threshold))
+        self._next_id = 0
+        self._items: dict[int, str] = {}
+
+    def capture(self, text: str) -> str:
+        normalized = str(text).replace("\r\n", "\n").replace("\r", "\n")
+        line_count = normalized.count("\n") + 1
+        if line_count <= self._line_threshold and len(normalized) <= self._char_threshold:
+            return normalized
+        self._next_id += 1
+        pid = self._next_id
+        self._items[pid] = normalized
+        if line_count > 1:
+            return f"[Pasted #{pid} · {line_count} lines]"
+        return f"[Pasted #{pid} · {len(normalized)} chars]"
+
+    def expand(self, text: str) -> str:
+        if not self._items or "[Pasted #" not in text:
+            return text
+
+        def _replace(match: re.Match[str]) -> str:
+            pid = int(match.group(1))
+            return self._items.get(pid, match.group(0))
+
+        return _PASTE_TOKEN_RE.sub(_replace, text)
+
+    def clear(self) -> None:
+        self._items.clear()
+
+
 class EnhancedConsoleInput:
     """可滚动内容区与固定底部的活动、输入、索引和会话用量。"""
 
     def __init__(self, *, status, running, dynamic_values, plain: bool = False, usage=None, activity=None, context=None,
                  motion: str = "full", output_palette="trina", activity_detail=None, cancel_wait=None,
                  command_icons: Callable[[], bool] | None = None, tasks=None,
-                 pending_draft: Callable[[], int | None] | None = None) -> None:
+                 pending_draft: Callable[[], int | None] | None = None,
+                 pop_draft: Callable[[], str | None] | None = None) -> None:
         from prompt_toolkit import Application
         from prompt_toolkit.buffer import Buffer
         from prompt_toolkit.history import InMemoryHistory
@@ -619,6 +655,9 @@ class EnhancedConsoleInput:
         self.activity_detail = activity_detail or (lambda: "")
         self.tasks = tasks or (lambda: {})
         self._pending_draft = pending_draft or (lambda: None)
+        self._pop_draft = pop_draft
+        self._paste_store = PasteStore()
+        self._tools_expanded_all = False
         self._handler = None
         self._dispatching = False
         self._queue = None
@@ -697,8 +736,10 @@ class EnhancedConsoleInput:
             if self._complete_before_submit():
                 return
             self._home_animation = False
-            value = self.buffer.text
-            self.completer.remember(value)
+            raw_text = self.buffer.text
+            value = self._paste_store.expand(raw_text)
+            self._paste_store.clear()
+            self.completer.remember(raw_text)
             if self._handler is None:
                 event.app.exit(result=value)
             else:
@@ -707,6 +748,29 @@ class EnhancedConsoleInput:
                 self._scroll_to_latest()
                 self._queue.put_nowait(value)
 
+        @bindings.add("c-q")
+        def queue_followup(event):
+            """Ctrl+Q：将当前输入加入 Follow-up 尾随队列（当前轮完成后自动续跑）。"""
+            raw_text = self.buffer.text
+            value = self._paste_store.expand(raw_text).strip()
+            if not value or self._handler is None:
+                return
+            self._paste_store.clear()
+            self.buffer.append_to_history()
+            self.buffer.reset()
+            self._queue.put_nowait(f"/queue followup {value}")
+
+        @bindings.add("escape", "up")
+        def pop_queued_draft(event):
+            """Alt+Up：弹出最近一条排队草稿/Follow-up 回到输入框继续编辑。"""
+            if self.buffer.text.strip() or self._pop_draft is None:
+                return
+            draft = self._pop_draft()
+            if draft:
+                self.buffer.text = self._paste_store.capture(draft)
+                self.buffer.cursor_position = len(self.buffer.text)
+                event.app.invalidate()
+
         @bindings.add("escape", "enter")
         def insert_newline(event):
             """Alt+Enter 插入换行；普通 Enter 始终提交整段输入。"""
@@ -714,9 +778,8 @@ class EnhancedConsoleInput:
 
         @bindings.add(Keys.BracketedPaste)
         def bracketed_paste(event):
-            """把整段粘贴作为一次输入插入，避免逐字符触发 Enter/补全。"""
-            data = str(event.data).replace("\r\n", "\n").replace("\r", "\n")
-            event.current_buffer.insert_text(data)
+            """OMP 风格大段粘贴：超长内容折叠为 [Pasted #N · X lines]，提交时无损展开。"""
+            event.current_buffer.insert_text(self._paste_store.capture(str(event.data)))
 
         @bindings.add("c-c")
         @bindings.add(Keys.SIGINT)
@@ -744,6 +807,10 @@ class EnhancedConsoleInput:
         @bindings.add("f3")
         def toggle_tool_output(event):
             self._tool_action(copy=False)
+
+        @bindings.add("c-o")
+        def toggle_all_tool_outputs(event):
+            self.toggle_all_tools()
 
         @bindings.add("f4")
         def copy_tool_output(event):
@@ -1383,6 +1450,8 @@ class EnhancedConsoleInput:
         with self._content_lock:
             index = self._tool_indices.get(call_id)
             if index is None:
+                if hasattr(card, "expanded"):
+                    card.expanded = self._tools_expanded_all
                 self.write(card)
                 self._tool_indices[call_id] = len(self._chunks) - 1
                 if isinstance(self._chunks[-1], ResponsiveText):
@@ -1390,7 +1459,7 @@ class EnhancedConsoleInput:
                 return
             previous = getattr(self._chunks[index], "tool_card", None)
             if hasattr(card, "expanded"):
-                card.expanded = getattr(previous, "expanded", False)
+                card.expanded = getattr(previous, "expanded", self._tools_expanded_all)
             chunk = ResponsiveText(str(card).rstrip("\n") + "\n\n",
                                    lambda width: card.at_width(width).rstrip("\n") + "\n\n",
                                    lambda width: (fragments + [("", "\n\n")]
@@ -1437,6 +1506,26 @@ class EnhancedConsoleInput:
             control.invalidate_from(index)
         self.app.invalidate()
         return True
+
+    def toggle_all_tools(self) -> bool:
+        """OMP 风格 Ctrl+O：一键全局展开或折叠全部工具调用输出卡片。"""
+        with self._content_lock:
+            self._tools_expanded_all = not self._tools_expanded_all
+            first_changed: int | None = None
+            for index in sorted(self._tool_indices.values()):
+                if index >= len(self._chunks):
+                    continue
+                card = getattr(self._chunks[index], "tool_card", None)
+                if card is None or not hasattr(card, "expanded"):
+                    continue
+                card.expanded = self._tools_expanded_all
+                if first_changed is None:
+                    first_changed = index
+            if first_changed is not None:
+                self.transcript_control.clear_selection()
+                self.transcript_control.invalidate_from(first_changed)
+        self.app.invalidate()
+        return self._tools_expanded_all
 
     def update_thinking(self, request_id: str, text: str, *, final: bool = False) -> None:
         """思考和正文使用独立块，只在显示帧排版当前变化部分。"""
