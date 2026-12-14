@@ -1325,6 +1325,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv in (["--version"], ["-V"]):
+        print(f"trina {__version__}")
+        return 0
     if not argv:
         # 裸命令 → 交互式控制台（人工可介入）
         return cmd_console(

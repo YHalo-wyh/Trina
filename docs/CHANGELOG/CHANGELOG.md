@@ -1,5 +1,11 @@
 # Trina 更新日志
 
+## 0.6.37 · 2026-12-14 · 对标 OMP 的性能优化：消除多余自检轮次与 CLI 3.3× 极速冷启动
+
+- **消除代码任务过度自检轮次（Bench 3 提速 2.42×）**：精简 `trina/brain/prompts.py` 中 `code` 路由与交付准则——只读分析读完源码定位明确证据即直接交付，代码修复在约定测试退出码 0 全部通过后立即停止，不再编写多余的手工边界探测脚本。WSL 同机同模型实测：Bench 3 总耗时从 `24.65s`（10 轮）降至 `10.17s`（纯推理 `8.50s` 追平 OMP `8.49s`）；Bench 2 从 `12.10s` 降至 `8.97s`（纯推理 `6.88s` 领先 OMP `8.12s`）。
+- **切断 `terminal.py` 对 `prompt_toolkit` 的 590ms 顶层重导入**：`trina/terminal.py` 的 `get_cwidth` 改用轻量 `wcwidth`（带 ASCII 快路径与 `unicodedata` 兜底），使 `import trina.cli` 从 `903.9ms` 降至 `274.0ms`（提速 3.3×）。
+- **CLI `--version` / `-V` 零重依赖快路径**：`trina/__main__.py` 与 `trina/cli.py` 前置处理版本号查询，WSL 中 `python -m trina --version` 冷启动降至 `88.1ms`（`trina --version` 从 `170.7ms` 降至 `117.1ms`）。
+
 ## 0.6.36 · 2026-12-14 · 像素级纵向对齐、思考旁显秒数、列表悬挂缩进与 OMP 基础工具补齐
 
 - **彻底根治斜杠菜单纵向对齐**：消除 Windows Terminal 跨字库回退造成的 2~3 像素偏移，全部命令改用主等宽字体 100% 原生内置的 2 字符唯一语义前缀（零重复、零回退、像素级笔直对齐）。

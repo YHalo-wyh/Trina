@@ -10,7 +10,31 @@ import sys
 import unicodedata
 from typing import Any, Callable
 
-from prompt_toolkit.utils import get_cwidth
+try:
+    from wcwidth import wcwidth as _wcwidth, wcswidth as _wcswidth
+except Exception:  # noqa: BLE001 - 无 wcwidth 时退化为 unicodedata
+    _wcwidth = None
+    _wcswidth = None
+
+
+def _char_width(ch: str) -> int:
+    if _wcwidth is not None:
+        width = _wcwidth(ch)
+        return 0 if width < 0 else width
+    return 0 if unicodedata.combining(ch) else (2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1)
+
+
+def get_cwidth(text: str) -> int:
+    """轻量字符显示宽度计算，避免在非交互 CLI 启动时拉起整个 prompt_toolkit。"""
+    if not text:
+        return 0
+    if text.isascii() and text.isprintable():
+        return len(text)
+    if _wcswidth is not None:
+        width = _wcswidth(text)
+        if width >= 0:
+            return width
+    return sum(_char_width(ch) for ch in text)
 
 PHASES = {"recon": "侦察", "enum": "枚举", "vuln": "验证", "exploit": "利用", "post": "后续", "report": "报告"}
 STATUSES = {"running": "运行中", "chat": "对话", "success": "完成", "partial": "部分完成", "failed": "Error", "blocked": "已阻止", "stopped": "已停止"}
