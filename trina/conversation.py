@@ -81,6 +81,11 @@ def _changes(before: Any, after: Any, path: str = "") -> tuple[dict[str, Any], l
     return ({path: after}, []) if before != after else ({}, [])
 
 
+MIN_FITTED_OUTPUT_TOKENS = 1024
+MESSAGE_FRAMING_TOKENS = 16
+OUTPUT_FIT_HEADWAY_TOKENS = 64
+
+
 class ContextBudgetError(ValueError):
     """保护用户约束及完整事实时，无法在本地预算内继续请求。"""
 
@@ -96,7 +101,45 @@ class ConversationContext:
         self.last_signature = ""
         self.events: list[dict[str, Any]] = []
         self.compacted = False
+        self._anchor_count = 0
+        self._anchor_tokens = 0
+        self._anchor_prefix = b""
+        self._sent_count = 0
+        self._sent_prefix = b""
         self.stats: dict[str, Any] = {"compactions": 0, "estimator": "utf8_bytes/2 + framing"}
+
+    @staticmethod
+    def _serialize_prefix(messages: list) -> bytes:
+        return b"".join(
+            encoded({key: value for key, value in item.items() if key != "cache_scope"}) + b"\n"
+            for item in messages
+        )
+
+    def estimate_input_tokens(self, messages: list, tools=None) -> tuple[int, bool]:
+        """优先以最近一轮供应商真实 input_tokens 为锚点累加增量，无锚点时回退本地估算。"""
+        if self._anchor_tokens > 0 and len(messages) >= self._anchor_count:
+            prefix = self._serialize_prefix(messages[:self._anchor_count])
+            if prefix == self._anchor_prefix:
+                appended = messages[self._anchor_count:]
+                delta = sum((len(encoded(row)) + 1) // 2 + MESSAGE_FRAMING_TOKENS for row in appended)
+                return self._anchor_tokens + delta, True
+        return estimate_tokens(messages) + estimate_tokens(tools or []), False
+
+    def fit_max_tokens(self, messages: list, tools=None, requested: int | None = None) -> int | None:
+        """动态钳制单次请求输出上限，防止 prompt + max_tokens 超过上下文窗口引发 HTTP 400。"""
+        cap = self.config.max_tokens if requested is None else requested
+        effective_cap = cap if cap else self.config.output_reserve
+        if not effective_cap or self.config.effective_context_window <= 0:
+            return cap or None
+        prompt_tokens, anchored = self.estimate_input_tokens(messages, tools)
+        room = self.config.effective_context_window - prompt_tokens - OUTPUT_FIT_HEADWAY_TOKENS
+        self.stats["prompt_tokens_anchored"] = anchored
+        if effective_cap <= room:
+            self.stats.pop("fitted_max_tokens", None)
+            return cap if cap else None
+        fitted = max(MIN_FITTED_OUTPUT_TOKENS, room)
+        self.stats["fitted_max_tokens"] = fitted
+        return fitted
 
     def remember_user(self, text: str) -> None:
         if text and (not self.instructions or self.instructions[-1] != text):
@@ -144,10 +187,17 @@ class ConversationContext:
 
     def prepare(self, messages: list, tools=None, *, force: bool = False) -> None:
         started = time.monotonic()
-        limit = self.config.effective_context_window - self.config.output_reserve - 1024 - estimate_tokens(tools or [])
+        tool_tokens = estimate_tokens(tools or [])
+        limit = self.config.effective_context_window - self.config.output_reserve - 1024 - tool_tokens
         size = estimate_tokens(messages)
-        self.stats.update(estimated_input_tokens=size, input_budget=limit)
-        if not force and size < int(limit * self.config.compaction_threshold):
+        anchored_total, anchored = self.estimate_input_tokens(messages, tools)
+        effective_used = max(size, anchored_total - tool_tokens) if anchored else size
+        low_headway = (
+            len(messages) > 3
+            and (self.config.effective_context_window - anchored_total - OUTPUT_FIT_HEADWAY_TOKENS) < MIN_FITTED_OUTPUT_TOKENS
+        )
+        self.stats.update(estimated_input_tokens=effective_used, input_budget=limit)
+        if not force and not low_headway and effective_used < int(limit * self.config.compaction_threshold):
             self._record_prepare(started, compacted=False)
             return
         # 首条 system 与初始合同不变；切割点不得落在原生 tool_calls/result 中间。
@@ -205,6 +255,9 @@ class ConversationContext:
         messages[:] = candidate
         self.epoch += 1
         self.compacted = True
+        self._anchor_count = 0
+        self._anchor_tokens = 0
+        self._anchor_prefix = b""
         self.stats.update(compactions=self.epoch, estimated_input_tokens=new_size, last_archive=str(path))
         self.stats["tokens_reclaimed"] = self.stats.get("tokens_reclaimed", 0) + max(0, size - new_size)
         self._record_prepare(started, compacted=True)
@@ -220,8 +273,9 @@ class ConversationContext:
             profiler.record_phase("context_prepare", duration, compacted=compacted)
 
     def before_request(self, messages: list, tools=None) -> dict[str, Any]:
-        current = b"".join(encoded({key: value for key, value in item.items() if key != "cache_scope"}) + b"\n"
-                           for item in messages)
+        current = self._serialize_prefix(messages)
+        self._sent_count = len(messages)
+        self._sent_prefix = current
         llm = self.config
         backend = self.ctx.extra.get("llm_backend")
         signature = hashlib.sha256(encoded([getattr(backend, "base_url", llm.base_url), llm.model, llm.api, llm.reasoning_effort,
@@ -240,6 +294,10 @@ class ConversationContext:
 
     def after_response(self, diagnostic: dict, response) -> None:
         usage = response.usage
+        if response.ok and usage.input_reported and usage.input_tokens > 0 and self._sent_count > 0:
+            self._anchor_count = self._sent_count
+            self._anchor_tokens = usage.input_tokens
+            self._anchor_prefix = self._sent_prefix
         diagnostic.update(input_tokens=usage.input_tokens if usage.input_reported else None,
                           cache_read_tokens=usage.cache_read_tokens if usage.cache_read_reported else None,
                           cache_write_tokens=usage.cache_write_tokens if usage.cache_write_reported else None,

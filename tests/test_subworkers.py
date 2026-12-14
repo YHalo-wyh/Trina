@@ -228,3 +228,85 @@ class SubworkerTests(unittest.TestCase):
         for width in (1, 20, 40, 88, 144):
             text = "".join(t for _, t in render_workers(manager.rows(), width, 0))
             self.assertTrue(all(_cells(line) <= width for line in text.splitlines()))
+
+    def test_tactical_worker_injects_fgs_seed_caps_steps_and_absorbs_verified_facts(self):
+        from trina.audit import AuditLog
+        from trina.scope import ScopeGuard
+        from trina.state import RunState
+        from trina.tools import build_registry
+        from trina.tools.registry import ToolContext
+
+        registry = build_registry(["coordination"])
+        parent_state = RunState(run_id="parent-fgs", target="http://127.0.0.1:9099")
+        parent_state.absorb({
+            "ports": [{"host": "127.0.0.1", "port": 9099, "service": "http"}],
+            "paths": [{"host": "127.0.0.1", "url": "http://127.0.0.1:9099/api/export"}],
+            "credentials": [{"target": "127.0.0.1", "service": "web", "username": "guest", "verified": True}],
+        })
+        audit = AuditLog.open(self.root / "logs", run_id="parent-fgs")
+        manager = Subworkers(lambda _: None)
+        self.addCleanup(manager.close)
+        captured_tasks = []
+
+        def fake_executor(worker, task, run_id, hints, goal):
+            captured_tasks.append(task)
+            child = RunState(run_id=run_id, target=task.target, goal=goal, status="success")
+            child.add_evidence({"id": "ev-ssrf-1", "kind": "http", "successful": True})
+            child.absorb({
+                "paths": [{"host": "127.0.0.1", "url": "http://127.0.0.1:9099/internal/metadata"}],
+                "credentials": [{"target": "127.0.0.1", "service": "admin_api", "username": "svc_admin", "verified": True}],
+                "flags": [{"value": "flag{fgs_tactical_stepping_stone}", "source": "authority_verifier"}],
+                "findings": [{
+                    "title": "Export SSRF",
+                    "vuln_class": "ssrf",
+                    "target": "http://127.0.0.1:9099/api/export",
+                    "url": "http://127.0.0.1:9099/api/export",
+                    "status": "verified",
+                    "evidence": [{"id": "ev-ssrf-1", "kind": "http"}],
+                }],
+            })
+            return child
+
+        orig_start = manager.start
+        manager.start = lambda cfg, tasks=None, **kw: orig_start(  # type: ignore[method-assign]
+            cfg, tasks, executor=fake_executor, backend_factory=lambda _: object(),
+        )
+        ctx = ToolContext(
+            config=self.config, guard=ScopeGuard(self.config.scope), audit=audit,
+            state=parent_state, http=None, workspace=self.root, tools=registry,
+        )
+        ctx.extra["subworkers"] = manager
+        self.addCleanup(ctx.extra["background_jobs"].close)
+
+        spawn_res = registry.execute("worker_tasks", {
+            "action": "spawn",
+            "task_id": "probe-ssrf",
+            "target": "http://127.0.0.1:9099",
+            "goal": "验证 /api/export 是否存在内网 SSRF",
+            "mode": "tactical",
+        }, ctx)
+        self.assertTrue(spawn_res.ok, spawn_res.error)
+        self.assertEqual(spawn_res.data["max_steps"], 8)
+        self.assertEqual(spawn_res.data["mode"], "tactical")
+
+        wait_res = registry.execute("worker_tasks", {
+            "action": "wait", "task_id": "probe-ssrf", "wait_seconds": 5,
+        }, ctx)
+        self.assertTrue(wait_res.ok, wait_res.error)
+        self.assertEqual(len(captured_tasks), 1)
+        self.assertEqual(captured_tasks[0].max_steps, 8)
+        self.assertIn("FGS 上游已确认事实", captured_tasks[0].goal)
+        self.assertIn("9099/http", captured_tasks[0].goal)
+        self.assertIn("guest@web", captured_tasks[0].goal)
+
+        # 父 RunState 已自动吸收子任务验证出的新路径、新凭据、Flag 与已验证漏洞
+        self.assertTrue(wait_res.data["facts_absorbed"])
+        self.assertIn("http://127.0.0.1:9099/internal/metadata", parent_state.host("127.0.0.1").web_paths)
+        self.assertTrue(any(c.username == "svc_admin" for c in parent_state.credentials))
+        self.assertTrue(any(f["value"] == "flag{fgs_tactical_stepping_stone}" for f in parent_state.flags))
+        self.assertTrue(any(f.vuln_class == "ssrf" and f.status == "verified" for f in parent_state.findings))
+
+        # 重复读取同一完成任务不会二次重复吸收
+        again = registry.execute("worker_tasks", {"action": "result", "task_id": "probe-ssrf"}, ctx)
+        self.assertFalse(again.data["facts_absorbed"])
+        self.assertEqual(len([f for f in parent_state.findings if f.vuln_class == "ssrf"]), 1)

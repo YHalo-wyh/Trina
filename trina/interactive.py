@@ -821,6 +821,8 @@ class Console:
             "n": lambda: self._emit("当前没有待审批的动作"),
             "tools": lambda: self._cmd_tools(args),
             "tool": lambda: self._cmd_tool(args),
+            "skill": lambda: self._cmd_skill(args),
+            "skills": lambda: self._cmd_skill(args),
             "guard": lambda: self._delegate(["guard", *args]),
             "ranges": lambda: self._delegate(["ranges", *args]),
             "report": lambda: self._delegate(["report", *args]),
@@ -1867,6 +1869,39 @@ class Console:
         selected = select_tool(self._tool_catalog(), plain=self._plain or not self.color)
         if selected is not None:
             self._show_tool_detail(selected)
+
+    def _cmd_skill(self, args: list[str]) -> None:
+        """查看内置与外部发现的 SKILL.md 领域技能目录或展开指定文档。"""
+        from .skills import discover_skills, load_skill_doc
+
+        if not args or args[0] == "list":
+            query = " ".join(args[1:]).strip().casefold() if args and args[0] == "list" else ""
+            entries = [
+                item for item in discover_skills()
+                if not query or query in item.name.casefold() or query in item.description.casefold()
+            ]
+            if not entries:
+                self._emit("未找到匹配的技能。可将 <name>/SKILL.md 放入 .trina/skills 或 ~/.trina/skills。")
+                return
+            lines = [f"可用技能（共 {len(entries)} 项；用 /skill <名称> [子文档] 查看全文）："]
+            for item in entries:
+                brief = item.description.splitlines()[0][:100]
+                docs_note = f" · {len(item.docs)} 篇参考" if item.docs else ""
+                lines.append(f"  {item.name} [{item.source}{docs_note}]  {brief}")
+            self._emit("\n".join(lines))
+            return
+        name = args[0]
+        doc = args[1] if len(args) > 1 else ""
+        try:
+            entry, content, truncated = load_skill_doc(name, doc, max_chars=16_000)
+        except ValueError as exc:
+            self._emit(str(exc))
+            return
+        header = f"Skill: {entry.name} / {doc or 'SKILL.md'} [{entry.source}]"
+        footer = ("\n\n（正文已截断）" if truncated else "") + (
+            f"\n可选参考子文档：{', '.join(entry.docs[:12])}" if entry.docs and not doc else ""
+        )
+        self._emit(f"{header}\n\n{content}{footer}")
 
     def _cmd_tool(self, args: list[str]) -> None:
         """持久二进制/浏览器手工调用与当前聊天共用生命周期。"""

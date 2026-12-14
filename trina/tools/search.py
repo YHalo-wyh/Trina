@@ -108,6 +108,7 @@ class WorkspaceSearch(Tool):
         summary="用 ripgrep 在当前项目内检索文本，返回文件、行号和列号；rg 缺失时自动有界降级",
         category="workspace",
         action_level="detect",
+        read_only=True,
         params={
             "query": ParamSpec("str", "检索文本或正则表达式"),
             "path": ParamSpec("str", "项目内检索目录", required=False, default="."),

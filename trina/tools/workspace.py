@@ -243,13 +243,25 @@ class TerminalExec(Tool):
                 key_findings.append("检测到验证器入口，但没有独立 OK 回执")
         if script_metadata:
             key_findings.append("利用/求解进程输出包含 flag 候选，已写入任务事实")
+        traffic_ids: list[str] = []
+        traffic_store = ctx.extra.get("traffic")
+        active_call_id = str(ctx.extra.get("_tool_call_id") or "")
+        if traffic_store is not None and active_call_id:
+            traffic_ids = [row["id"] for row in reversed(traffic_store.search(call_id=active_call_id, limit=50))]
+        result_data: dict[str, Any] = {
+            "exit_code": call.code, "stdout": output, "stderr": stderr,
+            "cwd": str(directory), "evidence_id": evidence_id,
+        }
+        if traffic_ids:
+            result_data["traffic_ids"] = traffic_ids
+            summary += f"；捕获 {len(traffic_ids)} 条 HTTP 流量"
         return ToolResult(
             ok=call.ok,
             category="timed_out" if call.timed_out else "",
             summary=summary,
             error=error,
             command=call.command,
-            data={"exit_code": call.code, "stdout": output, "stderr": stderr, "cwd": str(directory), "evidence_id": evidence_id},
+            data=result_data,
             evidence=[{"id": evidence_id, "kind": "command", "path": str(artifact), "sha256": _digest(transcript),
                        "exit_code": call.code, "target": target, "successful": call.ok}],
             facts=verifier_facts,
@@ -265,6 +277,7 @@ class WorkspaceRead(Tool):
         summary="按 UTF-8 读取项目或本次运行目录中的文本文件，可限定行号",
         category="workspace",
         action_level="detect",
+        read_only=True,
         params={
             "path": ParamSpec("str", "相对路径或允许范围内的绝对路径"),
             "start_line": ParamSpec("int", "起始行（1-based）", required=False, default=1),
@@ -309,6 +322,7 @@ class WorkspaceReadMany(Tool):
         summary="批量读取多个已确认路径的文本文件；缺失文件单独报错，已读取内容仍返回",
         category="workspace",
         action_level="detect",
+        read_only=True,
         params={
             "paths": ParamSpec("list", "明确的文件路径列表，最多 12 个", required=False, default=[]),
             "path": ParamSpec("str", "兼容单文件读取的相对路径；批量场景优先使用 paths", required=False, default=""),

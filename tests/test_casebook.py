@@ -366,6 +366,84 @@ class CasebookTests(unittest.TestCase):
             self.assertTrue(result.denied)
             self.assertEqual(Fixture.calls, [])
 
+    def test_subprocess_http_proxy_captures_traffic_id_and_enforces_restricted_guard(self):
+        self.addCleanup(self.ctx.extra["background_jobs"].close)
+        code = (
+            "import requests, sys; "
+            "r = requests.get(sys.argv[1], timeout=5); "
+            "print(r.status_code, r.headers.get('X-Trina-Traffic-Id', ''), r.text[:80])"
+        )
+        res = self.execute("terminal_exec", argv=[sys.executable, "-c", code, self.url + "/api/poc"])
+        self.assertTrue(res.ok, res.error)
+        tids = res.data.get("traffic_ids", [])
+        self.assertEqual(len(tids), 1)
+        tid = tids[0]
+        self.assertIn(tid, res.data["stdout"])
+        stored = self.execute("traffic_get", traffic_id=tid)
+        self.assertTrue(stored.ok, stored.error)
+        self.assertEqual(stored.data["status"], 200)
+        # 子进程捕获的 traffic_id 可直接用于漏洞成果登记
+        finding = self.execute(
+            "report_finding",
+            title="PoC Subprocess Endpoint",
+            vuln_class="info_leak",
+            target=self.url + "/api/poc",
+            evidence_refs=[tid],
+        )
+        self.assertTrue(finding.ok, finding.error)
+
+        # restricted 模式下，允许执行 terminal_exec 但禁止访问未授权公网时，子进程请求被代理护栏拦截为 403
+        self.config.scope.trust_mode = "restricted"
+        self.config.scope.exploit_level = "exploit"
+        self.config.scope.allow_public = False
+        blocked_code = (
+            "import requests; "
+            "r = requests.get('http://8.8.8.8/unauth', timeout=5); "
+            "print('STATUS', r.status_code)"
+        )
+        blocked = self.execute("terminal_exec", argv=[sys.executable, "-c", blocked_code])
+        self.assertTrue(blocked.ok, blocked.error)
+        self.assertIn("STATUS 403", blocked.data["stdout"])
+
+    def test_asset_principal_tracking_surfaces_auth_diff_candidates_when_new_creds_arrive(self):
+        ev = self.execute("fixture_fetch", url=self.url + "/api/users?id=1")
+        tid = ev.data["traffic_id"]
+        ins = self.execute("insert_assets", assets=[
+            {"target": self.url + "/api/profile", "method": "GET", "evidence_refs": [tid]},
+            {"target": self.url + "/api/admin", "method": "POST", "evidence_refs": [tid]},
+        ])
+        self.assertTrue(ins.ok, ins.error)
+        assets = {a["target"]: a["id"] for a in ins.data["assets"]}
+        profile_id = assets[self.url + "/api/profile"]
+
+        # 先以默认 anonymous 身份标记 /api/profile 已测
+        marked_anon = self.execute("mark_asset_tested", asset_id=profile_id, evidence_refs=[tid], checks="匿名访问校验")
+        self.assertTrue(marked_anon.ok)
+        self.assertEqual(marked_anon.data["tested_principals"], ["anonymous"])
+        self.assertEqual(self.execute("list_untested_assets").data["total"], 1)
+
+        # 获得新用户凭据 alice 后，自动提示越权差分候选
+        self.ctx.state.absorb({
+            "credentials": [{"target": "127.0.0.1", "service": "web", "username": "alice", "verified": True}],
+        })
+        listed = self.execute("list_assets")
+        self.assertEqual(len(listed.data.get("auth_diff_candidates", [])), 2)
+        self.assertTrue(any("越权" in h for h in listed.next_hints))
+
+        # 按 alice 身份查询未测资产：虽然 /api/profile 匿名测过，但对 alice 仍属未测
+        alice_untested = self.execute("list_untested_assets", principal="alice")
+        self.assertEqual(alice_untested.data["total"], 2)
+
+        # 用 alice 复测 /api/profile 后，alice 未测资产收敛为 1 条
+        ev2 = self.execute("fixture_fetch", url=self.url + "/api/users?id=2")
+        marked_alice = self.execute(
+            "mark_asset_tested", asset_id=profile_id,
+            evidence_refs=[ev2.data["traffic_id"]], checks="alice 普通用户水平越权对比", principal="alice",
+        )
+        self.assertTrue(marked_alice.ok)
+        self.assertEqual(marked_alice.data["tested_principals"], ["anonymous", "alice"])
+        self.assertEqual(self.execute("list_untested_assets", principal="alice").data["total"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

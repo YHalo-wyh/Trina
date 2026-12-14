@@ -23,7 +23,7 @@ from ..state import RunState
 from ..tools import ToolRegistry, build_registry
 from ..tools.http import HttpClient
 from ..tools.registry import ToolContext
-from ..tools.schema import FINISH_TOOL_NAME, tool_schemas
+from ..tools.schema import FINISH_TOOL_NAME, FrozenToolSchemas, tool_schemas
 from .failure import LoopGuard, advice_for, classify_failure
 
 
@@ -335,16 +335,19 @@ class ChatAgent:
 
             return finish
 
+        def _discard_prefetcher():
+            old = self.ctx.extra.pop("_speculative_prefetcher", None)
+            if old is not None:
+                old.discard()
+
         def can_parallel(action):
-            if self.approval is not None or self.ctx.extra.get("tool_route") != "code":
+            if self.approval is not None:
                 return False
             if "error" in action or "final" in action:
                 return False
             tool_name = self.registry.resolve_name(str(action.get("action", "")))
             tool = self.registry.get(tool_name)
-            from ..tools.workspace import WorkspaceRead
-            from ..tools.search import WorkspaceSearch
-            return type(tool) in {WorkspaceRead, WorkspaceSearch}
+            return bool(tool is not None and tool.spec.read_only)
 
         def observe(item, outcome, tool_message):
             if not outcome.stop or item.call_id:
@@ -353,8 +356,10 @@ class ChatAgent:
 
         def interrupted():
             if self.stop_event is not None and self.stop_event.is_set():
+                _discard_prefetcher()
                 return "未执行：用户已停止"
             if self._accept_steer():
+                _discard_prefetcher()
                 return "未执行：收到补充，本批剩余动作失效，重新决策"
             return ""
 
@@ -366,7 +371,10 @@ class ChatAgent:
                                resume=lambda **kwargs: False if completion_reply else self.completions.deliver(
                                    self._messages, history=self.history, stop_event=self.stop_event, **kwargs),
                                emit=self.ctx.emit)
-        outcome = runtime.run()
+        try:
+            outcome = runtime.run()
+        finally:
+            _discard_prefetcher()
         self.state.counters["decision_rounds"] = self.state.counters.get("decision_rounds", 0) + runtime.rounds
         if completion_reply:
             self._messages.append({"role": "assistant", "content": completion_reply})
@@ -486,14 +494,17 @@ class ChatAgent:
         self._messages.append({"role": "user", "content": "\n\n".join(runtime_parts)})
         tool_payload = None
         if allow_tools and self._native_tools_enabled():
-            tool_payload = self.ctx.extra.get("_chat_tool_payload")
-            if tool_payload is None:
-                tool_payload = tool_schemas(
-                    self.registry,
-                    include=self.ctx.extra.get("tool_allowlist", ()),
-                    exclude=() if self.ctx.extra.get("subworkers") else ("worker_tasks",),
-                )
-                self.ctx.extra["_chat_tool_payload"] = tool_payload
+            frozen = self.ctx.extra.get("_frozen_schemas")
+            if not isinstance(frozen, FrozenToolSchemas):
+                frozen = FrozenToolSchemas()
+                self.ctx.extra["_frozen_schemas"] = frozen
+            candidate_schemas = tool_schemas(
+                self.registry,
+                include=self.ctx.extra.get("tool_allowlist", ()),
+                exclude=() if self.ctx.extra.get("subworkers") else ("worker_tasks",),
+            )
+            tool_payload = frozen.freeze(candidate_schemas)
+            self.ctx.extra["_chat_tool_payload"] = tool_payload
         from ..events import ModelEventStream
         self._message_id = uuid.uuid4().hex
         self._visible_prefix = ""
@@ -512,32 +523,51 @@ class ChatAgent:
                           error=str(exc), stage="context_prepare", dispatched=False)
             response = LLMResponse(ok=False, error=str(exc))
             return response
+        fitted_max_tokens = self.context.fit_max_tokens(self._messages, tool_payload)
         with phase(self.ctx.emit, "context_diagnostic", step=step):
             diagnostic = self.context.before_request(self._messages, tool_payload)
+        prev_prefetcher = self.ctx.extra.pop("_speculative_prefetcher", None)
+        if prev_prefetcher is not None:
+            prev_prefetcher.discard()
+        prefetcher = None
+        if (tool_payload is not None and self.approval is None
+                and self.config.llm.tool_parallelism > 1):
+            from ..tools.registry import SpeculativePrefetcher
+            prefetcher = SpeculativePrefetcher(
+                self.registry, self.ctx, max_in_flight=self.config.llm.tool_parallelism,
+            )
+            self.ctx.extra["_speculative_prefetcher"] = prefetcher
         stream = ModelEventStream(self.ctx.emit, self._pending_stream.on_event)
         self.state.counters["llm_calls"] = self.state.counters.get("llm_calls", 0) + 1
         method = getattr(self.backend, "complete_messages", None)
         if method is None:  # 仅供旧测试替身
             response = stream.invoke(self.backend.complete, self._messages[0]["content"], self._messages[-1]["content"])
         else:
-            kwargs: dict[str, Any] = {"on_event": stream.on_event}
-            if tool_payload is not None:
-                import inspect
+            def _on_stream(event):
+                if prefetcher is not None:
+                    prefetcher.on_stream_event(event)
+                stream.on_event(event)
 
-                try:
-                    parameters = inspect.signature(method).parameters.values()
-                    accepts_tools = any(
-                        item.name == "tools" or item.kind == inspect.Parameter.VAR_KEYWORD
-                        for item in parameters
-                    )
-                except (TypeError, ValueError):
-                    # 某些本地扩展/装饰器不可反射；后端已经声明支持原生工具时，
-                    # 仍按标准 API 传入 tools，由后端负责协议错误。
-                    accepts_tools = True
+            kwargs: dict[str, Any] = {"on_event": _on_stream if prefetcher is not None else stream.on_event}
+            import inspect
+
+            try:
+                parameters = list(inspect.signature(method).parameters.values())
+            except (TypeError, ValueError):
+                parameters = None
+            has_var_kw = parameters is None or any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters)
+            if tool_payload is not None:
+                accepts_tools = has_var_kw or any(item.name == "tools" for item in (parameters or ()))
                 if accepts_tools:
                     kwargs["tools"] = tool_payload
+            if (fitted_max_tokens is not None and fitted_max_tokens != self.config.llm.max_tokens
+                    and (has_var_kw or any(item.name == "max_tokens" for item in (parameters or ())))):
+                kwargs["max_tokens"] = fitted_max_tokens
             response = stream.invoke(method, self._messages, **kwargs)
         stream.finish(response)
+        if prefetcher is not None and (not response.ok or not response.tool_calls):
+            self.ctx.extra.pop("_speculative_prefetcher", None)
+            prefetcher.discard()
         self.context.after_response(diagnostic, response)
         self._record_usage(response.usage)
         return response

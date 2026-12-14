@@ -77,6 +77,7 @@ class ToolSpec:
     action_level: str = "detect"  # detect|verify|exploit
     params: dict[str, ParamSpec] = field(default_factory=dict)
     destructive: bool = False
+    read_only: bool = False  # 纯只读无副作用工具，允许跨路由批内并发与流中投机预热
     external_bin: str | None = None  # 优先使用的专业工具（缺失则内置引擎兜底）
     produces: list[str] = field(default_factory=list)  # ports/services/findings/credentials/flags/files
     examples: list[str] = field(default_factory=list)
@@ -858,21 +859,26 @@ class ToolRegistry:
         else:
             kwargs = {k: v for k, v in params.items() if k in signature.parameters}
         from ..scope import ExecutionLease, execution_window
-        lease = ExecutionLease(time.monotonic() + timeout)
-        working = copy.copy(ctx)
-        baseline = copy.deepcopy(ctx.state)
-        working.state = copy.deepcopy(baseline)
-        working.extra = dict(ctx.extra)
-        working.extra["_execution_owner"] = lease
-        working.deadline = min(ctx.deadline, lease.deadline) if ctx.deadline else lease.deadline
-        working.guard = _LeaseProxy(ctx.guard, lease)
-        working.audit = _LeaseProxy(ctx.audit, lease)
-        working.http = _LeaseProxy(ctx.http, lease)
-        def run():
-            from ..traffic import traffic_window
-            with execution_window(lease), traffic_window(ctx.extra["traffic"], str(ctx.extra.get("_tool_call_id", ""))):
-                return tool.run(working, **kwargs)
-        future = _TOOL_EXECUTOR.submit(run)
+        prefetcher = ctx.extra.get("_speculative_prefetcher")
+        prefetched = prefetcher.take(tool.spec.name, params) if isinstance(prefetcher, SpeculativePrefetcher) else None
+        if prefetched is not None:
+            future, lease, working, baseline = prefetched
+        else:
+            lease = ExecutionLease(time.monotonic() + timeout)
+            working = copy.copy(ctx)
+            baseline = copy.deepcopy(ctx.state)
+            working.state = copy.deepcopy(baseline)
+            working.extra = dict(ctx.extra)
+            working.extra["_execution_owner"] = lease
+            working.deadline = min(ctx.deadline, lease.deadline) if ctx.deadline else lease.deadline
+            working.guard = _LeaseProxy(ctx.guard, lease)
+            working.audit = _LeaseProxy(ctx.audit, lease)
+            working.http = _LeaseProxy(ctx.http, lease)
+            def run():
+                from ..traffic import traffic_window
+                with execution_window(lease), traffic_window(ctx.extra["traffic"], str(ctx.extra.get("_tool_call_id", ""))):
+                    return tool.run(working, **kwargs)
+            future = _TOOL_EXECUTOR.submit(run)
         # 普通 execute 会立刻恢复；批量读取路径会先提交同批独立调用，再按原顺序恢复。
         yield None
         try:
@@ -966,8 +972,132 @@ def _coerce_param(name: str, spec: ParamSpec, value: Any) -> tuple[Any, str]:
     return value, ""
 
 
+class _NoopAudit:
+    """投机预热期间的静默审计桩：真实审计在流结束后由 ToolRegistry 按序补记。"""
+
+    def append(self, *_args: Any, **_kwargs: Any) -> None:
+        return None
+
+
+class SpeculativePrefetcher:
+    """SSE 流中只读工具投机预热协调器（对标 OMP SpeculativeOperationCoordinator）。
+
+    仅在流式生成后续 tool_calls 期间对无副作用 ``read_only`` 工具预提交后台计算：
+    不写审计、不改状态计数、不发 UI 事件；若流失败、重试或被用户 steer 抢占则直接丢弃。
+    """
+
+    def __init__(self, registry: ToolRegistry, ctx: ToolContext, *, max_in_flight: int = 4) -> None:
+        import json
+        import threading
+        self.registry = registry
+        self.ctx = ctx
+        self.max_in_flight = max(1, int(max_in_flight))
+        self._lock = threading.RLock()
+        self._json = json
+        self._entries: dict[str, list[tuple[Any, Any, ToolContext, RunState]]] = {}
+        self._in_flight = 0
+
+    def _fingerprint(self, tool_name: str, validated: dict[str, Any]) -> str:
+        canonical = self._json.dumps(validated, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        return f"{tool_name}:{canonical}"
+
+    def on_stream_event(self, event: Any) -> None:
+        kind = getattr(event, "type", "")
+        if kind in {"retry", "error"}:
+            self.discard()
+            return
+        if kind != "tool_call_ready" or getattr(event, "tool_call", None) is None:
+            return
+        call = event.tool_call
+        from .schema import parse_arguments
+        params, err = parse_arguments(call.arguments)
+        if err or "_depends_on" in params:
+            return
+        self.submit(call.name, params, call_id=call.id)
+
+    def submit(self, raw_name: str, raw_params: dict[str, Any], *, call_id: str = "") -> bool:
+        name = self.registry.resolve_name(raw_name)
+        tool = self.registry.get(name)
+        if tool is None or not tool.spec.read_only or tool.spec.destructive:
+            return False
+        allowlist = self.ctx.extra.get("tool_allowlist")
+        if allowlist is not None and name not in {self.registry.resolve_name(item) for item in allowlist}:
+            return False
+        validated, err = self.registry._validate(tool.spec, raw_params)
+        if err:
+            return False
+        available, _ = tool.available()
+        if not available:
+            return False
+        target = str(validated.get("target") or validated.get("url") or validated.get("host") or "")
+        try:
+            required_level = tool.required_level(validated) or tool.spec.action_level
+        except Exception:  # noqa: BLE001
+            required_level = tool.spec.action_level
+        if self.ctx.guard.check_action_level(required_level, target=target, reason=f"工具 {name}").denied:
+            return False
+        if target and self.ctx.guard.check_target(target, action=f"tool:{name}").denied:
+            return False
+
+        with self._lock:
+            if self._in_flight >= self.max_in_flight:
+                return False
+            signature = inspect.signature(tool.run)
+            accepts_var_kw = any(p.kind is inspect.Parameter.VAR_KEYWORD for p in signature.parameters.values())
+            kwargs = dict(validated) if accepts_var_kw else {k: v for k, v in validated.items() if k in signature.parameters}
+            timeout = self.ctx.config.run.tool_timeout
+            if self.ctx.remaining() is not None:
+                timeout = min(timeout, max(.001, self.ctx.remaining()))
+            from ..scope import ExecutionLease, execution_window
+            lease = ExecutionLease(time.monotonic() + timeout)
+            working = copy.copy(self.ctx)
+            baseline = copy.deepcopy(self.ctx.state)
+            working.state = copy.deepcopy(baseline)
+            working.extra = {k: v for k, v in self.ctx.extra.items()
+                             if k not in {"_tool_call_id", "_event_gate", "_speculative_prefetcher"}}
+            working.extra["_execution_owner"] = lease
+            working.deadline = min(self.ctx.deadline, lease.deadline) if self.ctx.deadline else lease.deadline
+            working.guard = _LeaseProxy(self.ctx.guard, lease)
+            working.audit = _NoopAudit()  # type: ignore[assignment]
+            working.http = _LeaseProxy(self.ctx.http, lease)
+            working.emit = lambda *_a, **_kw: None  # type: ignore[assignment]
+
+            def run():
+                from ..traffic import traffic_window
+                with execution_window(lease), traffic_window(self.ctx.extra["traffic"], call_id):
+                    return tool.run(working, **kwargs)
+
+            future = _TOOL_EXECUTOR.submit(run)
+            key = self._fingerprint(tool.spec.name, validated)
+            self._entries.setdefault(key, []).append((future, lease, working, baseline))
+            self._in_flight += 1
+            return True
+
+    def take(self, tool_name: str, validated: dict[str, Any]) -> tuple[Any, Any, ToolContext, RunState] | None:
+        key = self._fingerprint(tool_name, validated)
+        with self._lock:
+            bucket = self._entries.get(key)
+            if not bucket:
+                return None
+            entry = bucket.pop(0)
+            if not bucket:
+                self._entries.pop(key, None)
+            self._in_flight = max(0, self._in_flight - 1)
+            return entry
+
+    def discard(self) -> None:
+        with self._lock:
+            entries = [item for bucket in self._entries.values() for item in bucket]
+            self._entries.clear()
+            self._in_flight = 0
+        for future, lease, _, _ in entries:
+            lease.cancelled.set()
+            future.cancel()
+
+
 __all__ = [
     "ParamSpec",
+    "SpeculativePrefetcher",
     "ToolSpec",
     "ToolResult",
     "ToolContext",

@@ -421,6 +421,7 @@ class OpenAICompatBackend(LLMBackend):
                 timing.setdefault("headers_seconds", round(time.perf_counter() - started, 4))
                 if on_event is not None:
                     on_event(LLMStreamEvent("start"))
+                ready_emitted: set[int] = set()
                 for event_name, data in _iter_sse(response):
                     if data == "[DONE]":
                         if self.config.api == "chat":
@@ -443,6 +444,28 @@ class OpenAICompatBackend(LLMBackend):
                     )
                     for chunk in tool_deltas:
                         _accumulate_tool_call(tool_parts, chunk)
+                    if on_event is not None and len(tool_parts) > 1:
+                        max_slot = max(tool_parts)
+                        for slot_idx in sorted(tool_parts):
+                            if slot_idx >= max_slot or slot_idx in ready_emitted:
+                                continue
+                            slot = tool_parts[slot_idx]
+                            if not slot.get("name"):
+                                continue
+                            try:
+                                parsed_args = json.loads(slot.get("arguments") or "{}")
+                            except json.JSONDecodeError:
+                                continue
+                            if isinstance(parsed_args, dict):
+                                ready_emitted.add(slot_idx)
+                                on_event(LLMStreamEvent(
+                                    "tool_call_ready",
+                                    tool_call=ToolCall(
+                                        id=slot.get("id") or f"call_{slot_idx}",
+                                        name=slot["name"],
+                                        arguments=slot.get("arguments") or "{}",
+                                    ),
+                                ))
                     if nested_usage:
                         usage_raw = _merge_usage(usage_raw, nested_usage)
                     terminal = terminal or ended

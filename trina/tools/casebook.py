@@ -5,7 +5,7 @@ import hashlib
 import json
 import time
 import uuid
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from ..brain.goal import GoalRequirements
 from ..state import SEVERITIES
@@ -134,24 +134,89 @@ def insert_assets(ctx: Any, assets: list) -> ToolResult:
     for item in prepared:
         key = hashlib.sha256((item["method"] + " " + item["target"]).encode()).hexdigest()[:16]
         prior = book.get(key, {})
-        book[key] = {**prior, **item, "id": key, "status": prior.get("status", "discovered")}
+        book[key] = {
+            **prior,
+            **item,
+            "id": key,
+            "status": prior.get("status", "discovered"),
+            "tested_principals": list(prior.get("tested_principals", [])),
+        }
     return ToolResult(summary=f"已合并 {len(prepared)} 条资产", data={"assets": list(book.values())[-100:]},
                       facts={"paths": [{"url": a["target"]} for a in prepared if a["target"].startswith("http")]})
 
 
-def list_assets(ctx: Any, query: str = "", limit: int = 50, untested: bool = False) -> ToolResult:
-    items = [a for a in _bucket(ctx, "assets", dict).values()
-             if query.lower() in a["target"].lower() and (not untested or a["status"] != "tested")]
-    return ToolResult(summary=f"匹配 {len(items)} 条资产", data={"assets": items[:max(1, min(limit, 100))], "total": len(items)})
+def _auth_diff_candidates(ctx: Any, assets: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """对比已获凭据与资产已测身份，识别尚未用新身份做越权差分（IDOR/BAC）验证的接口。"""
+    known_principals = list(dict.fromkeys(
+        c.username.strip()
+        for c in (getattr(ctx.state, "credentials", None) or [])
+        if getattr(c, "username", "") and c.username.strip()
+    ))
+    if not known_principals:
+        return []
+    candidates: list[dict[str, Any]] = []
+    for asset in assets:
+        tested_set = set(asset.get("tested_principals") or ())
+        missing = [p for p in known_principals if p not in tested_set]
+        if missing:
+            candidates.append({
+                "asset_id": asset["id"],
+                "method": asset["method"],
+                "target": asset["target"],
+                "tested_principals": list(asset.get("tested_principals") or ()),
+                "untested_principals": missing,
+            })
+    return candidates
 
 
-def mark_asset_tested(ctx: Any, asset_id: str, evidence_refs: list, checks: str) -> ToolResult:
+def list_assets(ctx: Any, query: str = "", limit: int = 50, untested: bool = False, principal: str = "") -> ToolResult:
+    principal_key = principal.strip()
+    all_assets = list(_bucket(ctx, "assets", dict).values())
+    items = []
+    for asset in all_assets:
+        if query.lower() not in asset["target"].lower():
+            continue
+        tested_principals = asset.get("tested_principals") or []
+        if untested:
+            if principal_key:
+                if principal_key in tested_principals:
+                    continue
+            elif asset["status"] == "tested":
+                continue
+        elif principal_key and principal_key not in tested_principals:
+            continue
+        items.append(asset)
+    auth_diff = _auth_diff_candidates(ctx, all_assets)
+    data: dict[str, Any] = {
+        "assets": items[:max(1, min(limit, 100))],
+        "total": len(items),
+    }
+    hints: list[str] = []
+    summary = f"匹配 {len(items)} 条资产"
+    if auth_diff:
+        data["auth_diff_candidates"] = auth_diff[:50]
+        summary += f"（另有 {len(auth_diff)} 条资产可结合已获凭据做越权差分测试）"
+        hints.append("已存在新身份凭据但部分资产仅匿名/单身份测过，可按 auth_diff_candidates 验证水平或垂直越权")
+    return ToolResult(summary=summary, data=data, next_hints=hints)
+
+
+def mark_asset_tested(ctx: Any, asset_id: str, evidence_refs: list, checks: str, principal: str = "anonymous") -> ToolResult:
     evidence = resolve_evidence(ctx, evidence_refs)
     item = _bucket(ctx, "assets", dict).get(asset_id)
     if item is None or not checks.strip():
         raise ValueError("需要已登记的 asset_id 和实际执行检查说明")
-    item.update(status="tested", checks=checks, test_evidence=evidence_refs)
-    return ToolResult(summary="已记录资产检查覆盖；不表示资产没有漏洞", data=item)
+    principal_key = (principal or "anonymous").strip() or "anonymous"
+    tested_principals = list(dict.fromkeys(list(item.get("tested_principals") or []) + [principal_key]))
+    checks_by_principal = dict(item.get("checks_by_principal") or {})
+    checks_by_principal[principal_key] = {"checks": checks, "evidence_refs": evidence_refs}
+    item.update(
+        status="tested",
+        checks=checks,
+        test_evidence=evidence_refs,
+        tested_principals=tested_principals,
+        checks_by_principal=checks_by_principal,
+    )
+    return ToolResult(summary=f"已记录资产检查覆盖（身份: {principal_key}）；不表示资产没有漏洞", data=item)
 
 
 def traffic_search(ctx: Any, query: str = "", method: str = "", status: int = 0, limit: int = 20, offset: int = 0) -> ToolResult:
@@ -283,9 +348,11 @@ def record_retest(ctx: Any, finding_id: str, context_token: str, result: str, ev
 
 class CaseTool(Tool):
     """小型本地台账操作共用统一注册表，参数与错误仍可审计。"""
-    def __init__(self, name: str, summary: str, fn: Callable, params: dict[str, P], level: str = "detect"):
+    def __init__(self, name: str, summary: str, fn: Callable, params: dict[str, P], level: str = "detect",
+                 *, read_only: bool = False):
         self.fn = fn
-        self.spec = ToolSpec(name=name, summary=summary, category="evidence", action_level=level, params=params)
+        self.spec = ToolSpec(name=name, summary=summary, category="evidence", action_level=level,
+                             params=params, read_only=read_only)
 
     def run(self, ctx: Any, **params: Any) -> ToolResult:
         try:
@@ -309,22 +376,28 @@ TOOLS = [
         "status": P("str", "确认状态", required=False, default="detected", enum=["detected", "verified"]),
         "verification_refs": P("list", "通过独立命令或不同路径取得的复核证据", required=False, default=[])}, "verify"),
     CaseTool("insert_assets", "合并有来源的资产、API、方法和参数", insert_assets, {"assets": P("list", "对象含 target/kind/method/parameters/evidence_refs")}),
-    CaseTool("list_assets", "查询资产台账", list_assets, {"query": P("str", "URL关键词", required=False, default=""), "limit": P("int", "最多100", required=False, default=50)}),
-    CaseTool("list_untested_assets", "查询尚无明确检查覆盖的资产", lambda ctx, **p: list_assets(ctx, untested=True, **p), {
-        "query": P("str", "URL关键词", required=False, default=""), "limit": P("int", "最多100", required=False, default=50)}),
-    CaseTool("mark_asset_tested", "记录实际检查与证据；访问过页面不等于测试过", mark_asset_tested, {
-        "asset_id": P("str", "资产编号"), "evidence_refs": REFS, "checks": P("str", "实际完成的检查")}),
+    CaseTool("list_assets", "查询资产台账（含基于已获凭据的越权差分未测候选提示）", list_assets, {
+        "query": P("str", "URL关键词", required=False, default=""),
+        "limit": P("int", "最多100", required=False, default=50),
+        "principal": P("str", "可选身份过滤（如 anonymous、userA）", required=False, default="")}, read_only=True),
+    CaseTool("list_untested_assets", "查询尚无明确检查覆盖或指定身份尚未测试的资产", lambda ctx, **p: list_assets(ctx, untested=True, **p), {
+        "query": P("str", "URL关键词", required=False, default=""),
+        "limit": P("int", "最多100", required=False, default=50),
+        "principal": P("str", "可选身份（填写后返回该身份尚未测试过的资产，用于越权差分）", required=False, default="")}, read_only=True),
+    CaseTool("mark_asset_tested", "记录实际检查、测试身份与证据；访问过页面不等于测试过", mark_asset_tested, {
+        "asset_id": P("str", "资产编号"), "evidence_refs": REFS, "checks": P("str", "实际完成的检查"),
+        "principal": P("str", "执行测试使用的身份/账号（默认 anonymous）", required=False, default="anonymous")}),
     CaseTool("traffic_search", "检索本任务原生 HTTP 流量，支持方法、状态和分页", traffic_search, {
         "query": P("str", "字面量关键词", required=False, default=""), "method": P("str", "HTTP方法", required=False, default=""),
         "status": P("int", "状态码，0不过滤", required=False, default=0), "limit": P("int", "最多100", required=False, default=20),
-        "offset": P("int", "分页偏移", required=False, default=0)}),
-    CaseTool("traffic_get", "按编号读取流量元数据与脱敏请求/响应头", traffic_get, {"traffic_id": P("str", "流量编号")}),
+        "offset": P("int", "分页偏移", required=False, default=0)}, read_only=True),
+    CaseTool("traffic_get", "按编号读取流量元数据与脱敏请求/响应头", traffic_get, {"traffic_id": P("str", "流量编号")}, read_only=True),
     CaseTool("traffic_blob", "按需分页读取归档请求或响应正文；返回捕获截断标记", traffic_blob, {
         "traffic_id": P("str", "流量编号"), "side": P("str", "方向", required=False, default="response", enum=["request", "response"]),
-        "offset": P("int", "字符偏移", required=False, default=0), "limit": P("int", "最多64000字符", required=False, default=8000)}),
+        "offset": P("int", "字符偏移", required=False, default=0), "limit": P("int", "最多64000字符", required=False, default=8000)}, read_only=True),
     CaseTool("bind_finding_traffic", "给漏洞关联真实流量编号，不改变确认状态", bind_finding_traffic, {"finding_id": FID, "traffic_ids": P("list", "本任务流量编号")}),
-    CaseTool("get_finding_traffic", "查询漏洞关联的流量", get_finding_traffic, {"finding_id": FID}),
-    CaseTool("list_goals", "查看当前任务可解析的完成条件及实际满足状态", list_goals, {}),
+    CaseTool("get_finding_traffic", "查询漏洞关联的流量", get_finding_traffic, {"finding_id": FID}, read_only=True),
+    CaseTool("list_goals", "查看当前任务可解析的完成条件及实际满足状态", list_goals, {}, read_only=True),
     CaseTool("prove_goal", "按实际状态验证一个任务条件；不能凭文字宣告成功", prove_goal, {"goal_id": P("str", "list_goals 的目标编号"), "evidence_refs": REFS}),
     CaseTool("get_finding_retest_context", "读取完整发现、证据版本与历史复测；签发一次性上下文", get_retest_context, {
         "finding_id": FID, "environment": P("str", "待比较的版本、账号角色与测试环境")}),

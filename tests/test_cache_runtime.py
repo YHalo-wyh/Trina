@@ -405,6 +405,80 @@ class CacheRuntimeTests(unittest.TestCase):
         self.assertEqual(restored.context_stats, {})
         self.assertEqual(raw["total_tokens"], 1010)
 
+    def test_frozen_tool_schemas_keep_wire_prefix_stable_on_withdrawal_and_append_new(self):
+        from trina.tools.schema import FrozenToolSchemas, tool_schemas
+
+        class Alpha(Tool):
+            spec = ToolSpec(name="alpha_tool", summary="alpha", category="recon", action_level="detect", params={})
+            def run(self, ctx):
+                return ToolResult(summary="alpha")
+
+        class Beta(Tool):
+            spec = ToolSpec(name="beta_tool", summary="beta", category="recon", action_level="detect", params={})
+            def run(self, ctx):
+                return ToolResult(summary="beta")
+
+        class Gamma(Tool):
+            spec = ToolSpec(name="gamma_tool", summary="gamma", category="recon", action_level="detect", params={})
+            def run(self, ctx):
+                return ToolResult(summary="gamma")
+
+        registry = ToolRegistry([Alpha(), Beta(), Gamma()])
+        frozen = FrozenToolSchemas()
+        initial = frozen.freeze(tool_schemas(registry, include={"alpha_tool", "beta_tool"}))
+        withdrawn = frozen.freeze(tool_schemas(registry, include={"alpha_tool"}))
+        self.assertEqual(initial, withdrawn)
+
+        messages = self.base()
+        context = ConversationContext(self.ctx)
+        first_diag = context.before_request(messages, initial)
+        messages.append({"role": "user", "content": "next turn"})
+        second_diag = context.before_request(messages, withdrawn)
+        self.assertEqual(first_diag["reason"], "cold")
+        self.assertEqual(second_diag["reason"], "append")
+
+        self.ctx.extra["tool_allowlist"] = {"alpha_tool"}
+        denied = registry.execute("beta_tool", {}, self.ctx)
+        self.assertFalse(denied.ok)
+        self.assertTrue(denied.denied)
+
+        expanded = frozen.freeze(tool_schemas(registry, include={"alpha_tool", "gamma_tool"}))
+        names = [row["function"]["name"] for row in (expanded or [])]
+        self.assertEqual(names, ["alpha_tool", "beta_tool", "gamma_tool", "finish"])
+
+    def test_anchored_max_tokens_fitting_clamps_output_and_triggers_low_headway_compaction(self):
+        self.config.llm.context_window = 16000
+        self.config.llm.max_tokens = 6000
+        context = ConversationContext(self.ctx)
+        messages = self.base()
+        for idx in range(4):
+            messages.extend([
+                {"role": "user", "content": f"turn {idx}"},
+                {"role": "assistant", "content": f"reply {idx}"},
+            ])
+        diag = context.before_request(messages)
+        # 充足余量时保持 None/原上限不覆写
+        context.after_response(diag, LLMResponse(text="ok", usage=LLMUsage(input_tokens=4000, output_tokens=50)))
+        self.assertEqual(context.fit_max_tokens(messages), 6000)
+
+        # 供应商锚点接近窗口上限（16000 - 12500 - 64 < 6000）时动态钳制
+        diag = context.before_request(messages)
+        context.after_response(diag, LLMResponse(text="ok", usage=LLMUsage(input_tokens=12500, output_tokens=50)))
+        messages.append({"role": "user", "content": "short follow up"})
+        fitted = context.fit_max_tokens(messages)
+        self.assertIsNotNone(fitted)
+        self.assertLess(fitted, 6000)
+        self.assertGreaterEqual(fitted, 1024)
+        self.assertTrue(context.stats.get("prompt_tokens_anchored"))
+
+        # 剩余空间跌破 1024 时 prepare() 自动提前触发压缩并重置旧锚点
+        diag = context.before_request(messages)
+        context.after_response(diag, LLMResponse(text="ok", usage=LLMUsage(input_tokens=15300, output_tokens=50)))
+        messages.append({"role": "user", "content": "need room"})
+        context.prepare(messages)
+        self.assertEqual(context.epoch, 1)
+        self.assertEqual(context._anchor_tokens, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -57,6 +57,7 @@ class TaskSpec:
     context_key: str = ""
     deliverable: str = ""
     aggregate: bool = False
+    tactical: bool = False
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "TaskSpec":
@@ -441,7 +442,7 @@ class SwarmRuntime:
 
     @staticmethod
     def _decompose_task(task: TaskSpec, planner: FactIntentPlanner) -> list[TaskSpec]:
-        if task.aggregate:
+        if task.aggregate or task.tactical:
             return [task]
         proposals = planner.decompose(task)
         if not proposals or (task.max_steps and task.max_steps < len(proposals)):
@@ -569,7 +570,7 @@ class SwarmRuntime:
         if not facts:
             return []
         source = next((item for item in self.tasks if item.id == source_id), None)
-        if source is None:
+        if source is None or source.tactical:
             return []
         existing_generated = sum(item.id.startswith("auto-") for item in self.tasks)
         remaining = (max(0, self.max_generated_tasks - existing_generated)

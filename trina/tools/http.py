@@ -129,6 +129,7 @@ class HttpClient:
         self.retries = retries
         self.actor = actor
         self.session = session or requests.Session()
+        self.session.trust_env = False
         self.session.headers.update(DEFAULT_HEADERS)
         if headers:
             self.session.headers.update(headers)

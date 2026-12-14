@@ -79,9 +79,19 @@ class BackgroundJobs:
         self._jobs: dict[str, dict[str, Any]] = {}
         self._lock = threading.RLock()
         self._closed = False
+        self._http_proxy: Any = None
+
+    def http_proxy(self) -> Any:
+        with self._lock:
+            if self._closed:
+                return None
+            if self._http_proxy is None:
+                from .http_proxy import TaskHttpProxy
+                self._http_proxy = TaskHttpProxy()
+            return self._http_proxy
 
     def start(self, argv: list[str], *, cwd: str, env: dict[str, str] | None, timeout: float, tool: str,
-              owner: Any = None, on_event: Any = None) -> str:
+              owner: Any = None, on_event: Any = None, on_cleanup: Any = None) -> str:
         import uuid
         from ..scope import ensure_execution_active
 
@@ -200,6 +210,11 @@ class BackgroundJobs:
                         emit("job.finished", status=job["status"], ok=job["status"] == "completed", error=job["error"],
                              duration=job["elapsed_seconds"], data={"stdout": job["stdout"], "stderr": job["stderr"], "exit_code": job["exit_code"]})
                 finally:
+                    if on_cleanup is not None:
+                        try:
+                            on_cleanup()
+                        except Exception:  # noqa: BLE001
+                            pass
                     job["done"].set()
         threading.Thread(target=monitor, name=f"trina-{job_id}", daemon=True).start()
         return job_id
@@ -271,6 +286,10 @@ class BackgroundJobs:
     def close(self) -> None:
         with self._lock:
             self._closed = True
+            proxy = self._http_proxy
+            self._http_proxy = None
+        if proxy is not None:
+            proxy.close()
         self.cancel_running()
         with self._lock:
             jobs = list(self._jobs.values())
@@ -640,8 +659,41 @@ def run_external(
             events = getattr(ctx, "events", None)
             if events is not None:
                 events.publish(kind, source="background", **event_owner, **payload)
-        job_id = jobs.start(argv, cwd=cwd or str(ctx.workspace), env=env if env is not None else _mcp_environment(),
-                            timeout=budget, tool=tool or binary, owner=ctx.extra.get("_execution_owner"), on_event=job_event)
+        bg_env = dict(env) if env is not None else _mcp_environment()
+        bg_cleanup = None
+        raw_http = getattr(ctx.http, "_value", ctx.http) if getattr(ctx, "http", None) is not None else None
+        traffic_store = ctx.extra.get("traffic")
+        if (raw_http is not None and traffic_store is not None
+                and not bg_env.get("HTTP_PROXY") and not bg_env.get("http_proxy")):
+            proxy = jobs.http_proxy()
+            if proxy is not None:
+                from ..scope import ExecutionLease
+                job_lease = ExecutionLease(time.monotonic() + budget)
+                bg_call_id = str(ctx.extra.get("_tool_call_id") or "background")
+                token, proxy_url = proxy.register(
+                    http_client=raw_http, traffic_store=traffic_store,
+                    call_id=bg_call_id, lease=job_lease,
+                    required_level=required_level, foreground=False,
+                )
+                bg_env["HTTP_PROXY"] = proxy_url
+                bg_env["http_proxy"] = proxy_url
+                if not (env and ("NO_PROXY" in env or "no_proxy" in env)):
+                    bg_env.pop("NO_PROXY", None)
+                    bg_env.pop("no_proxy", None)
+
+                def _cleanup_bg(p=proxy, t=token, jl=job_lease):
+                    jl.cancelled.set()
+                    p.unregister(t)
+
+                bg_cleanup = _cleanup_bg
+        try:
+            job_id = jobs.start(argv, cwd=cwd or str(ctx.workspace), env=bg_env,
+                                timeout=budget, tool=tool or binary, owner=ctx.extra.get("_execution_owner"),
+                                on_event=job_event, on_cleanup=bg_cleanup)
+        except Exception:
+            if bg_cleanup is not None:
+                bg_cleanup()
+            raise
         try:
             ctx.audit.append("external.background.start", tool=tool or binary, job_id=job_id, timeout=budget, target=target)
         except Exception:
@@ -655,18 +707,40 @@ def run_external(
 
     from ..scope import execution_budget
     budget = execution_budget(budget)
+    fg_env = env
+    proxy = None
+    proxy_token = ""
+    jobs = ctx.extra.get("background_jobs") if isinstance(getattr(ctx, "extra", None), dict) else None
+    traffic_store = ctx.extra.get("traffic") if isinstance(getattr(ctx, "extra", None), dict) else None
+    if (getattr(ctx, "http", None) is not None and traffic_store is not None
+            and isinstance(jobs, BackgroundJobs)
+            and not (env and (env.get("HTTP_PROXY") or env.get("http_proxy")))):
+        proxy = jobs.http_proxy()
+        if proxy is not None:
+            fg_call_id = str(ctx.extra.get("_tool_call_id") or "")
+            proxy_token, proxy_url = proxy.register(
+                http_client=ctx.http, traffic_store=traffic_store,
+                call_id=fg_call_id, lease=ctx.extra.get("_execution_owner"),
+                required_level=required_level, foreground=True,
+            )
+            fg_env = dict(env) if env is not None else dict(os.environ)
+            fg_env["HTTP_PROXY"] = proxy_url
+            fg_env["http_proxy"] = proxy_url
+            if not (env and ("NO_PROXY" in env or "no_proxy" in env)):
+                fg_env.pop("NO_PROXY", None)
+                fg_env.pop("no_proxy", None)
     started = time.monotonic()
     try:
         if getattr(ctx, "emit", None) is not None and ctx.extra.get("_tool_call_id"):
             from ..scope import execute_streamed
-            proc = execute_streamed(argv, timeout=budget, cwd=cwd, env=env, input_data=input_data,
+            proc = execute_streamed(argv, timeout=budget, cwd=cwd, env=fg_env, input_data=input_data,
                                     on_output=(lambda stream, delta: ctx.emit("tool.output", tool=tool or binary,
                                                                             stream=stream, delta=delta)) if stream_output else (lambda *_: None),
                                     stop_event=ctx.extra.get("stop_event"),
                                     allow_detached_children=allow_detached_children)
         else:
             proc = subprocess.run(argv, input=input_data, capture_output=True, text=True, timeout=budget,
-                                  check=False, errors="replace", cwd=cwd, env=env)
+                                  check=False, errors="replace", cwd=cwd, env=fg_env)
         result = ExternalRun(
             ok=proc.returncode == 0,
             stdout=proc.stdout or "",
@@ -681,6 +755,9 @@ def run_external(
                              command=" ".join(argv), duration=time.monotonic() - started, binary=binary, timed_out=True)
     except OSError as exc:
         result = ExternalRun(ok=False, error=str(exc), command=" ".join(argv), duration=time.monotonic() - started, binary=binary)
+    finally:
+        if proxy is not None and proxy_token:
+            proxy.unregister(proxy_token)
 
     if audit:
         digest = hashlib.sha256(result.stdout.encode("utf-8", "replace")).hexdigest()

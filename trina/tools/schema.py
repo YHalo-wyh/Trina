@@ -170,9 +170,51 @@ def schema_signature(schemas: list[dict[str, Any]]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
 
 
+class FrozenToolSchemas:
+    """会话级工具 Schema 字节冻结器（对标 OMP SentToolDefinitions）。
+
+    已发送给模型的工具定义在会话周期内保持原顺序与字节结构不变：
+    后续撤回工具只更新 ``tool_allowlist`` 由 ``ToolRegistry`` 在执行层拦截，
+    不在 wire 层删改 ``tools`` 列表，避免打碎供应商 System+Tools KV 前缀缓存；
+    仅当动态挂载此前未声明过的新工具时才在 ``finish`` 前追加。
+    """
+
+    def __init__(self) -> None:
+        self._ordered_names: list[str] = []
+        self._definitions: dict[str, dict[str, Any]] = {}
+        self._finish: dict[str, Any] | None = None
+
+    @staticmethod
+    def _tool_name(entry: dict[str, Any]) -> str:
+        fn = entry.get("function") if isinstance(entry.get("function"), dict) else {}
+        return str(fn.get("name") or "")
+
+    def freeze(self, schemas: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+        if schemas is None:
+            return None
+        include_finish = False
+        for entry in schemas:
+            name = self._tool_name(entry)
+            if not name:
+                continue
+            if name == FINISH_TOOL_NAME:
+                include_finish = True
+                if self._finish is None:
+                    self._finish = json.loads(json.dumps(entry))
+                continue
+            if name not in self._definitions:
+                self._ordered_names.append(name)
+                self._definitions[name] = json.loads(json.dumps(entry))
+        rows = [json.loads(json.dumps(self._definitions[name])) for name in self._ordered_names]
+        if include_finish or self._finish is not None:
+            rows.append(json.loads(json.dumps(self._finish or FINISH_SCHEMA)))
+        return rows
+
+
 __all__ = [
     "FINISH_SCHEMA",
     "FINISH_TOOL_NAME",
+    "FrozenToolSchemas",
     "TYPE_MAP",
     "function_schema",
     "param_schema",

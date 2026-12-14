@@ -230,6 +230,145 @@ class ParallelToolCallTests(unittest.TestCase):
         ids = [event.call_id for event in finished if event.call_id.startswith("task-read-")]
         self.assertEqual(ids, [f"task-read-{index}" for index in range(1, 5)])
 
+    def test_non_code_route_readonly_queries_overlap_in_parallel(self):
+        from trina.tools.registry import ParamSpec, Tool, ToolRegistry, ToolResult, ToolSpec
+
+        config = self.config.with_overrides(llm__tool_parallelism=3, policy__mode="free")
+        backend = ReplayBackend(LLMConfig(backend="replay"))
+        lock = threading.Lock()
+        active = 0
+        maximum = 0
+        barrier = threading.Barrier(3, timeout=3)
+
+        class ReadonlyInspect(Tool):
+            spec = ToolSpec(
+                name="readonly_inspect",
+                summary="只读状态探针",
+                category="evidence",
+                action_level="detect",
+                read_only=True,
+                params={"key": ParamSpec("str", "键")},
+            )
+
+            def run(self, ctx, key):
+                nonlocal active, maximum
+                with lock:
+                    active += 1
+                    maximum = max(maximum, active)
+                try:
+                    barrier.wait()
+                    return ToolResult(summary=f"inspected:{key}", data={"key": key})
+                finally:
+                    with lock:
+                        active -= 1
+
+        calls = [ToolCall(f"q-{idx}", "readonly_inspect", json.dumps({"key": f"k{idx}"})) for idx in (1, 2, 3)]
+        replies = [
+            LLMResponse(tool_calls=calls),
+            LLMResponse(tool_calls=[ToolCall("done", "finish", '{"status":"success","summary":"checked"}')]),
+        ]
+        backend.complete_messages = lambda *_args, **_kwargs: replies.pop(0)  # type: ignore[method-assign]
+        agent = PentestAgent(config, registry=ToolRegistry([ReadonlyInspect()]), backend=backend)
+        state = agent.run("http://127.0.0.1:9099", goal="排查 Web 接口资产与登录流量", max_steps=6)
+        self.assertEqual(maximum, 3)
+        self.assertEqual(state.counters.get("tool_calls", 0), 3)
+
+    def test_speculative_prefetch_starts_first_read_before_llm_stream_finishes(self):
+        from trina.llm.base import LLMStreamEvent
+
+        config = self.config.with_overrides(llm__tool_parallelism=4)
+        backend = ReplayBackend(LLMConfig(backend="replay"))
+        call1 = ToolCall("spec-1", "read", '{"path":"spec-1.py","root":"run"}')
+        call2 = ToolCall("spec-2", "read", '{"path":"spec-2.py","root":"run"}')
+        stream_finished_at = 0.0
+        read1_started = threading.Event()
+        read1_started_at = 0.0
+        invocations: list[str] = []
+        lock = threading.Lock()
+        original = WorkspaceRead.run
+
+        def instrumented(tool, ctx, path, start_line=1, line_count=240, root="project"):
+            nonlocal read1_started_at
+            with lock:
+                invocations.append(path)
+                if path == "spec-1.py" and not read1_started.is_set():
+                    read1_started_at = time.monotonic()
+                    read1_started.set()
+            return original(tool, ctx, path, start_line, line_count, root)
+
+        step_calls = 0
+
+        def streaming_complete(messages, *, on_event=None, **_kwargs):
+            nonlocal step_calls, stream_finished_at
+            step_calls += 1
+            if step_calls == 1:
+                if on_event is not None:
+                    on_event(LLMStreamEvent("start"))
+                    on_event(LLMStreamEvent("tool_call_ready", tool_call=call1))
+                # 等待后台投机预热真正启动后，再模拟后续 SSE 生成耗时
+                self.assertTrue(read1_started.wait(timeout=2.0))
+                time.sleep(0.05)
+                stream_finished_at = time.monotonic()
+                resp = LLMResponse(tool_calls=[call1, call2])
+                if on_event is not None:
+                    on_event(LLMStreamEvent("done", response=resp))
+                return resp
+            resp = LLMResponse(tool_calls=[ToolCall("fin", "finish", '{"summary":"ok"}')])
+            if on_event is not None:
+                on_event(LLMStreamEvent("done", response=resp))
+            return resp
+
+        backend.complete_messages = streaming_complete  # type: ignore[method-assign]
+        chat = ChatAgent(config, registry=build_registry(["workspace"]), backend=backend)
+        (chat.workspace / "spec-1.py").write_text("alpha = 1\n", encoding="utf-8")
+        (chat.workspace / "spec-2.py").write_text("beta = 2\n", encoding="utf-8")
+        try:
+            with patch.object(WorkspaceRead, "run", instrumented):
+                reply = chat.ask("读取两个代码文件")
+            self.assertEqual(reply, "ok")
+            self.assertLess(read1_started_at, stream_finished_at)
+            # 命中投机预热缓存，spec-1.py 不会在流结束后重复跑第二次
+            self.assertEqual(invocations.count("spec-1.py"), 1)
+            self.assertEqual(invocations.count("spec-2.py"), 1)
+            self.assertEqual(chat.state.counters.get("tool_calls", 0), 2)
+        finally:
+            chat.close()
+
+    def test_speculative_prefetch_discards_cleanly_on_steer_without_state_pollution(self):
+        import queue
+        from trina.llm.base import LLMStreamEvent
+
+        steers: "queue.Queue[str]" = queue.Queue()
+        config = self.config.with_overrides(llm__tool_parallelism=4)
+        backend = ReplayBackend(LLMConfig(backend="replay"))
+        call1 = ToolCall("spec-cancel", "read", '{"path":"secret.py","root":"run"}')
+        step_calls = 0
+
+        def streaming_with_steer(messages, *, on_event=None, **_kwargs):
+            nonlocal step_calls
+            step_calls += 1
+            if step_calls == 1:
+                if on_event is not None:
+                    on_event(LLMStreamEvent("start"))
+                    on_event(LLMStreamEvent("tool_call_ready", tool_call=call1))
+                steers.put("先暂停读取，直接回复已取消")
+                resp = LLMResponse(tool_calls=[call1])
+                if on_event is not None:
+                    on_event(LLMStreamEvent("done", response=resp))
+                return resp
+            return LLMResponse(text="已取消")
+
+        backend.complete_messages = streaming_with_steer  # type: ignore[method-assign]
+        chat = ChatAgent(config, registry=build_registry(["workspace"]), backend=backend, steer_queue=steers)
+        (chat.workspace / "secret.py").write_text("x = 1\n", encoding="utf-8")
+        try:
+            reply = chat.ask("读取代码")
+            self.assertEqual(reply, "已取消")
+            self.assertEqual(chat.state.counters.get("tool_calls", 0), 0)
+            self.assertEqual(len(chat.ctx.events.replay(kinds=("tool.started", "tool.finished"))), 0)
+        finally:
+            chat.close()
+
 
 if __name__ == "__main__":
     unittest.main()

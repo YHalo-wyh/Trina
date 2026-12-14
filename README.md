@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.26`
+当前版本 `v0.6.27`
 
 ```text
        ·                  ✦                  ·
@@ -33,6 +33,7 @@ README 采用“项目定位、文档导航、运行架构、使用说明与能�
 | [Swarm](docs/SWARM.md) | 多任务调度、并行 Worker、租约与恢复 |
 | [浏览器工具链](docs/BROWSER_TOOLS.md) | Playwright/Chromium、交互、网络证据与截图 |
 | [原生二进制工具链](docs/BINARY_TOOLS.md) | radare2、GDB/MI、地址模型与会话隔离 |
+| [内置 CTF 技能库](skills/CTF_SKILLS_SOURCE.md) | 渐进式 `SKILL.md` 发现、`list_skills`/`read_skill` 只读工具与 `/skill` 命令（内置最新 `ljagiello/ctf-skills`） |
 | [工具、成果与复测](docs/TOOL_STACK/TOOL_STACK.md) | 完整工具安装、API侦察、流量关联、资产覆盖和ScopeSentry模块 |
 | [临时任务模块](docs/TASK_MODULES.md) | Capability + `AGENT.md` 的可插拔平台适配 |
 | [更新日志](docs/CHANGELOG/CHANGELOG.md) | 版本变化和兼容说明 |

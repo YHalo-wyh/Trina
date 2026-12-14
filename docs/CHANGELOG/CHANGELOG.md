@@ -1,5 +1,13 @@
 # Trina 更新日志
 
+## 0.6.27 · 2026-12-14 · P0/P1 效率与闭环升级 + 内置最新 CTF Skill 模块
+
+- **KV 缓存与窗口拟合（P0-1）**：新增 `FrozenToolSchemas` 冻结会话内已发送工具 Schema（撤回仅由 `ToolRegistry` 允许集拦截，保护前缀缓存）；`ConversationContext` 支持以供应商真实 `input_tokens` 为锚点动态拟合单轮 `max_tokens` 并在低余量时提前触发压缩。
+- **全路由只读并发与流中投机预热（P0-2）**：`ToolSpec.read_only` 解除批内并发的 `code` 路由限制；新增 SSE `tool_call_ready` 与零副作用 `SpeculativePrefetcher`，在流式输出多工具调用期间提前预热只读查询并在 `steer`/异常时无污染丢弃。
+- **短命轻装战术 Worker（P1-1）**：`worker_tasks` 新增 `mode="tactical"`（8 步默认短预算、自动注入父 `RunState` 的紧凑 FGS 上游事实种子、禁止子队列自我裂变，完成时幂等回填 `verified_facts` 与证据到父状态）。
+- **子进程透明 HTTP 代理与越权差分矩阵（P1-2）**：新增 `TaskHttpProxy` 仅向子进程注入本地 `HTTP_PROXY`，上游 100% 经 `ctx.http` 过 `ScopeGuard` 并落盘 `traffic.sqlite3` 自动返回 `traffic_ids`；`casebook` 支持资产 `principal` 身份态追踪与 `auth_diff_candidates` 越权差分未测提示。
+- **渐进式 Skill 模块**：新增 `trina/skills.py`、`list_skills`/`read_skill` 只读工具与 `/skill` 控制台命令，内置最新上游 `ljagiello/ctf-skills`（`dc851bc2`）12 套完整 CTF 领域技能与专题参考文档。
+
 ## 0.6.26 · 2026-12-11 · 托莉娜睡莲纹章与 OMP Lockup 首页布局
 
 - 左侧徽记重绘为 17×16 奇数中轴对称的托莉娜五瓣睡莲纹章（苍白银紫瓣尖、天鹅绒紫花托、甘露暖白花心、错相呼吸睡雾星尘与静水双层涟漪）。

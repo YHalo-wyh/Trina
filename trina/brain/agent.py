@@ -30,7 +30,7 @@ from ..state import VERDICT_CN, RunState
 from ..tools import ToolRegistry, build_registry
 from ..tools.http import HttpClient
 from ..tools.registry import ToolContext
-from ..tools.schema import schema_signature, tool_schemas
+from ..tools.schema import FrozenToolSchemas, schema_signature, tool_schemas
 from .failure import (
     LoopGuard,
     advice_for,
@@ -407,6 +407,17 @@ class PentestAgent:
                 + (f"；当前目标 target_id={target_id}" if target_id else "；当前目标未在注册表中"),
             )
         # ---- 协议：原生 Tool Calling 与 JSON Action 共用同一条执行链 ----
+        owned_subworkers = None
+        if (self.shared_context.get("enable_subworkers")
+                and not self.shared_context.get("coordination_runtime")
+                and "subworkers" not in ctx.extra):
+            from ..subworkers import Subworkers
+            owned_subworkers = Subworkers(
+                lambda msg: state.note("subworker", msg),
+                on_finished=lambda tid, st: completions.notify_worker(ctx.events.stream_id, tid, st)
+                if hasattr(completions, "notify_worker") else None,
+            )
+            ctx.extra["subworkers"] = owned_subworkers
         native_mode = self._native_tools_enabled()
         hidden_tools = () if ctx.extra.get("subworkers") else ("worker_tasks",)
         task_route_key = infer_task_route_key(
@@ -453,13 +464,14 @@ class PentestAgent:
         ctx.extra["tool_route"] = task_route_key
         ctx.extra["tool_route_browser"] = browser_needed
         ctx.extra["tool_route_terminal_session"] = terminal_session_needed
+        frozen_schemas = FrozenToolSchemas()
         tool_payload: list[dict[str, Any]] | None = (
-            tool_schemas(
+            frozen_schemas.freeze(tool_schemas(
                 self.registry,
                 include=visible_names,
                 exclude=hidden_tools,
                 compact=task_route_key == "ctf",
-            ) if native_mode else None
+            )) if native_mode else None
         )
         if native_mode:
             audit.append(
@@ -589,12 +601,12 @@ class PentestAgent:
                     visible_names.discard("workspace_read_many")
                     ctx.extra["tool_allowlist"] = set(visible_names)
                     if native_mode:
-                        tool_payload = tool_schemas(
+                        tool_payload = frozen_schemas.freeze(tool_schemas(
                             self.registry,
                             include=visible_names,
                             exclude=hidden_tools,
-                            compact=False,
-                        )
+                            compact=task_route_key == "ctf",
+                        ))
                     hints.append("Binary 文件已完成首轮批量预取，禁止重复调用 workspace_read_many，直接使用上下文中的脚本和证据。")
                     pwn_goal = any(term in f"{goal} {target}".casefold()
                                    for term in ("pwn", "heap", "堆", "rop", "ret2", "shellcode", "利用"))
@@ -811,13 +823,14 @@ class PentestAgent:
                 return None
             finally:
                 profiler.record_phase("context_prepare", time.monotonic() - context_started)
+            fitted_max_tokens = context.fit_max_tokens(messages, tool_payload)
             diagnostic_started = time.monotonic()
             with execution_phase(ctx.emit, "context_diagnostic", step=index):
                 diagnostic = context.before_request(messages, tool_payload)
             profiler.record_phase("context_diagnostic", time.monotonic() - diagnostic_started)
             model_started = time.monotonic()
             try:
-                response = self._ask(messages, tool_payload)
+                response = self._ask(messages, tool_payload, max_tokens=fitted_max_tokens)
             finally:
                 state.counters["model_milliseconds"] = state.counters.get("model_milliseconds", 0) + round(
                     (time.monotonic() - model_started) * 1000)
@@ -1201,16 +1214,19 @@ class PentestAgent:
                 action, index, response, llm_seconds=llm_seconds, call_id=call_id,
             )()
 
+        def _discard_prefetcher():
+            old = ctx.extra.pop("_speculative_prefetcher", None)
+            if old is not None:
+                old.discard()
+
         def can_parallel(action):
-            if self.approval is not None or task_route_key != "code":
+            if self.approval is not None:
                 return False
             if "error" in action or "final" in action:
                 return False
             tool_name = self.registry.resolve_name(str(action.get("action", "")))
             tool = self.registry.get(tool_name)
-            from ..tools.workspace import WorkspaceRead
-            from ..tools.search import WorkspaceSearch
-            return type(tool) in {WorkspaceRead, WorkspaceSearch}
+            return bool(tool is not None and tool.spec.read_only)
 
         def recorded(response):
             record_response(response.text, response.tool_calls, response.reasoning)
@@ -1223,9 +1239,11 @@ class PentestAgent:
 
         def interrupted():
             if self.stop_event is not None and self.stop_event.is_set():
+                _discard_prefetcher()
                 state.status = "stopped"
                 return "未执行：用户已停止"
             if accept_steers():
+                _discard_prefetcher()
                 return "未执行：收到补充，本批次剩余动作失效，重新决策"
             return ""
 
@@ -1242,6 +1260,9 @@ class PentestAgent:
             steps = runtime.steps
             state.counters["decision_rounds"] = previous_decision_rounds + runtime.rounds
         finally:
+            _discard_prefetcher()
+            if owned_subworkers is not None:
+                owned_subworkers.close(timeout=3)
             from ..runtime_status import status_snapshot
             completions.close()
             ctx.extra["background_jobs"].close()
@@ -1395,7 +1416,8 @@ class PentestAgent:
         except Exception:  # noqa: BLE001
             return spec.spec.action_level
 
-    def _ask(self, messages: list[LLMMessage], tools: list[dict[str, Any]] | None = None):
+    def _ask(self, messages: list[LLMMessage], tools: list[dict[str, Any]] | None = None,
+             *, max_tokens: int | None = None):
         """带重试的 LLM 调用。
 
         重试按失败类型给预算（见 :func:`trina.brain.failure.decide_after_failure`）：
@@ -1407,6 +1429,19 @@ class PentestAgent:
             from ..events import ModelEventStream
             import inspect
             ctx = getattr(self, "_ctx", None)
+            ctx_extra = getattr(ctx, "extra", None) if ctx is not None else None
+            if isinstance(ctx_extra, dict):
+                prev_prefetch = ctx_extra.pop("_speculative_prefetcher", None)
+                if prev_prefetch is not None:
+                    prev_prefetch.discard()
+            prefetcher = None
+            if (tools is not None and isinstance(ctx_extra, dict) and self.approval is None
+                    and self.config.llm.tool_parallelism > 1):
+                from ..tools.registry import SpeculativePrefetcher
+                prefetcher = SpeculativePrefetcher(
+                    self.registry, ctx, max_in_flight=self.config.llm.tool_parallelism,
+                )
+                ctx_extra["_speculative_prefetcher"] = prefetcher
             stream = ModelEventStream(ctx.emit) if ctx is not None else None
             # 只用后端**自己声明**的完整消息接口：包装器（如测试用的记录后端）
             # 通过 __getattr__ 转发时不能用内层实现，否则观察不到真实提示词。
@@ -1414,14 +1449,27 @@ class PentestAgent:
             if method is not None:
                 kwargs: dict[str, Any] = {"tools": tools} if tools is not None else {}
                 parameters = inspect.signature(method).parameters
-                if stream is not None and ("on_event" in parameters or any(p.kind == p.VAR_KEYWORD for p in parameters.values())):
-                    kwargs["on_event"] = stream.on_event
+                has_var_kw = any(p.kind == p.VAR_KEYWORD for p in parameters.values())
+                if stream is not None and ("on_event" in parameters or has_var_kw):
+                    def _on_stream(event):
+                        if prefetcher is not None:
+                            prefetcher.on_stream_event(event)
+                        stream.on_event(event)
+
+                    kwargs["on_event"] = _on_stream if prefetcher is not None else stream.on_event
+                if (max_tokens is not None and max_tokens != self.config.llm.max_tokens
+                        and ("max_tokens" in parameters or has_var_kw)):
+                    kwargs["max_tokens"] = max_tokens
                 response = stream.invoke(method, messages, **kwargs) if stream is not None else method(messages, **kwargs)
             else:  # 仅供旧测试替身
                 args = (messages[0]["content"], messages[-1]["content"])
                 response = stream.invoke(self.backend.complete, *args) if stream is not None else self.backend.complete(*args)
             if stream is not None:
                 stream.finish(response)
+            if prefetcher is not None and (not response.ok or not response.tool_calls):
+                if isinstance(ctx_extra, dict):
+                    ctx_extra.pop("_speculative_prefetcher", None)
+                prefetcher.discard()
             if response.ok and (response.text.strip() or response.tool_calls):
                 return response
             last = response
