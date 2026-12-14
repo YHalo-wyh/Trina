@@ -24,6 +24,25 @@ _HOP_BY_HOP = frozenset({
     "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
     "te", "trailers", "transfer-encoding", "upgrade", "proxy-connection",
 })
+_ACTIVE_PROXY_LOCK = threading.Lock()
+_ACTIVE_PROXY_PORTS: set[int] = set()
+
+
+def is_trina_proxy_url(proxy_url: str) -> bool:
+    """判断给定代理 URL 是否指向 Trina 自身开启的本地回环透明代理。"""
+    if not proxy_url:
+        return False
+    parsed = urlsplit(str(proxy_url).strip())
+    host = (parsed.hostname or "").casefold()
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        return False
+    if (parsed.username or "").startswith("tp-"):
+        return True
+    port = parsed.port
+    if port is None:
+        return False
+    with _ACTIVE_PROXY_LOCK:
+        return port in _ACTIVE_PROXY_PORTS
 
 
 @dataclass
@@ -169,6 +188,8 @@ class TaskHttpProxy:
             server = _QuietThreadingHTTPServer(("127.0.0.1", 0), Handler)
             self._server = server
             self.port = int(server.server_address[1])
+            with _ACTIVE_PROXY_LOCK:
+                _ACTIVE_PROXY_PORTS.add(self.port)
             self._thread = threading.Thread(target=server.serve_forever, name="trina-http-proxy", daemon=True)
             self._thread.start()
 
@@ -236,6 +257,11 @@ class TaskHttpProxy:
             self._server = None
             thread = self._thread
             self._thread = None
+            port = self.port
+            self.port = 0
+        if port:
+            with _ACTIVE_PROXY_LOCK:
+                _ACTIVE_PROXY_PORTS.discard(port)
         if server is not None:
             try:
                 server.shutdown()

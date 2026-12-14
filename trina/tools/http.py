@@ -209,7 +209,9 @@ class HttpClient:
                 try:
                     from ..scope import execution_budget
                     request_timeout = execution_budget(timeout or self.timeout)
-                    settings = self.session.merge_environment_settings(prepared.url, {}, False, None, None)
+                    settings = self.session.merge_environment_settings(
+                        prepared.url, _external_proxies(prepared.url), False, None, None,
+                    )
                     # 关闭 TLS 校验是靶场兼容选项；urllib3 的 InsecureRequestWarning
                     # 不能越过展示边界污染全屏 TUI。仅在这一请求范围抑制该类别，
                     # 其他网络告警仍照常出现。
@@ -312,3 +314,15 @@ def normalize_url(base: str, path: str) -> str:
 def origin(url: str) -> str:
     parts = urlsplit(url)
     return urlunsplit((parts.scheme, parts.netloc, "", "", ""))
+
+
+def _external_proxies(url: str) -> dict[str, str]:
+    """读取宿主外网代理配置，但过滤 Trina 自身的本地回环透明代理以防自环。"""
+    from .http_proxy import is_trina_proxy_url
+
+    env_proxies = requests.utils.get_environ_proxies(url)
+    return {
+        scheme: proxy
+        for scheme, proxy in env_proxies.items()
+        if proxy and not is_trina_proxy_url(proxy)
+    }

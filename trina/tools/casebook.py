@@ -346,6 +346,48 @@ def record_retest(ctx: Any, finding_id: str, context_token: str, result: str, ev
                       facts={"notes": [f"复测 {finding_id}: {result}"]})
 
 
+def query_engagement(
+    ctx: Any,
+    section: str = "all",
+    kind: str = "",
+    status: str = "",
+    keyword: str = "",
+    limit: int = 30,
+    engagement_id: str = "",
+) -> ToolResult:
+    """检索持久化的 ARTEX 风格双图（历史资产、探索路径、漏洞发现与关联边）。"""
+    store = ctx.extra.get("engagement_store")
+    if store is None:
+        from ..engagement_store import EngagementStore
+        store = EngagementStore(ctx.config.workspace_dir / "engagement.sqlite3")
+        ctx.extra["engagement_store"] = store
+    eid = str(engagement_id or ctx.extra.get("engagement_id") or "")
+    if not eid:
+        items = store.list_engagements(limit=min(int(limit), 50))
+        return ToolResult(
+            summary=f"当前未绑定 Engagement；共找到 {len(items)} 条历史持久化记录",
+            data={"engagements": items},
+        )
+    data = store.query(
+        eid,
+        section=section,
+        kind=kind,
+        status=status,
+        keyword=keyword,
+        limit=limit,
+    )
+    if not data.get("found"):
+        return ToolResult(ok=False, error=f"未找到 Engagement: {eid}", category="invalid")
+    counts = data.get("counts", {})
+    return ToolResult(
+        summary=(
+            f"Engagement {eid}（资产 {counts.get('assets', 0)} / 发现 {counts.get('findings', 0)} / "
+            f"探索节点 {counts.get('exploration_nodes', 0)} / 边 {counts.get('edges', 0)}）"
+        ),
+        data=data,
+    )
+
+
 class CaseTool(Tool):
     """小型本地台账操作共用统一注册表，参数与错误仍可审计。"""
     def __init__(self, name: str, summary: str, fn: Callable, params: dict[str, P], level: str = "detect",
@@ -406,4 +448,12 @@ TOOLS = [
         "result": P("str", "复测结论", enum=["reproduced", "fixed", "inconclusive"]), "evidence_refs": REFS,
         "control_refs": P("list", "新采集的独立正常对照证据"), "environment": P("str", "实际测试环境"),
         "explanation": P("str", "差异、观察和判断依据"), "comparable": P("bool", "环境是否可比", required=False, default=False)}, "verify"),
+    CaseTool("query_engagement", "检索持久化双图中的历史资产、已验证发现、已排除死路与关联边", query_engagement, {
+        "section": P("str", "查询分区", required=False, default="all", enum=["all", "assets", "exploration", "findings", "edges"]),
+        "kind": P("str", "节点或漏洞类型过滤（如 host/port/endpoint/failed_path）", required=False, default=""),
+        "status": P("str", "状态过滤（如 verified/failed/refuted/open）", required=False, default=""),
+        "keyword": P("str", "关键词过滤", required=False, default=""),
+        "limit": P("int", "返回上限（默认30，最大200）", required=False, default=30),
+        "engagement_id": P("str", "指定 Engagement ID（留空则查询当前）", required=False, default=""),
+    }, read_only=True),
 ]

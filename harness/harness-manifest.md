@@ -11,7 +11,7 @@ Trina 的 Runtime Harness 负责把一轮轮模型响应接到工具、权限、
 | 工具与权限 | ToolRegistry、AuthorizationController、ScopeGuard、可选审批 | AGENTS、允许目录、差异审查、文档追踪检查 |
 | 反馈 | 工具结果、失败建议、审计、统计、状态快照 | unittest、文档检查、两轮机制验证、review |
 | 预算与重试 | 步数、时长、检查数、无新事实停止、有限模型重试、咨询次数 | 本次不新增依赖、不新增目标工具、不运行收费实验；失败先定位再修复 |
-| 连续性 | state.json、录制、审计与工作台读取 | Git 版本、任务状态、交接字段、回滚点和人工问题 |
+| 连续性 | state.json、engagement.sqlite3（SQLite WAL 双图）、events.sqlite3、录制、审计与工作台读取 | Git 版本、任务状态、交接字段、回滚点和人工问题 |
 
 产品不提供操作系统级沙箱。Python 进程、外部工具和测试使用宿主当前权限；ScopeGuard 是产品执行路径的应用级约束。部署者需要独立决定容器、网络和文件系统隔离，文档不能宣称现有代码已经强制实现这些宿主能力。
 
@@ -19,7 +19,7 @@ Trina 的 Runtime Harness 负责把一轮轮模型响应接到工具、权限、
 
 常驻入口是根 AGENTS、README 和课程索引；执行某项任务时再读取对应 REQ、任务卡、架构模块和测试。涉及护栏先读 `docs/GUARDRAILS.md`，涉及新工具先读 ToolSpec 和注册装配，涉及状态先看旧样本及 round-trip 行为。日志、HTML、工具响应和课件都作为待分析数据，不因内容包含命令或许可文字而获得规则优先级。
 
-Instructions 提供方向和作用域，宿主扩展与 CTF 技能已移出仓库（见 [ADR-0046](../ADR/0046-pi-base-and-host-extension-boundary.md)），进程内的工具目录以 `python3 -m trina tools` 为准。实际 policy 与 guard 负责确定性阻断，角色 Profiles 对应专职角色的建议范围和工具白名单。仓库没有通用 Git hook 或外部审批服务，不能把文档中的发布关卡误称为已经安装的技术拦截器。
+Instructions 提供方向和作用域，核心系统提示词保持精简四段式原则（见 [ADR-0049](../ADR/0049-lean-system-prompt-and-engagement-persistence.md)），领域方法论通过内置 `skills/` 按需调用 `list_skills` / `read_skill` 加载，宿主扩展边界见 [ADR-0046](../ADR/0046-pi-base-and-host-extension-boundary.md)；进程内的工具目录以 `python3 -m trina tools` 为准。实际 policy 与 guard 负责确定性阻断，角色 Profiles 对应专职角色的建议范围和工具白名单。仓库没有通用 Git hook 或外部审批服务，不能把文档中的发布关卡误称为已经安装的技术拦截器。
 
 ## 3. Host Contract
 
@@ -38,6 +38,7 @@ Host 在此指维护者控制的 Python 程序、配置、工具装配和运行�
 | V-WORKER-UI | `python -m unittest discover -s tests -p test_worker_dashboard.py -k grid` | 四格与窄屏布局、滚动定位及对话缓存测试通过 | 使用合成会话和终端回放 |
 | V-TODO | `python -m unittest tests.test_todo tests.test_tool_profile` | 会话任务清单、工具事件、恢复、固定卡片和工具路由通过 | 使用临时会话数据库和合成终端，不调用在线模型 |
 | V-TOOLS | `python -m unittest tests.test_tool_catalog tests.test_tool_profile tests.test_registry` | 工具目录的搜索、可见性解析、会话统计与真实 Schema/执行边界一致 | 只读取注册表与合成状态，不执行目标工具或调用在线模型 |
+| V-ENGAGEMENT | `python -m unittest tests.test_engagement_store tests.test_skills` | SQLite WAL 双图增量落盘、跨重启恢复、代理自环过滤与渐进技能加载通过 | 写临时 SQLite 与只读读取 `skills/` |
 | V-FAST | `python -m unittest discover -s tests -p test_scope.py` | 0：范围与动作规则用例通过；失败保留 traceback | 本地测试，拒绝分支不请求公网输入 |
 | V-POLICY | `python -m unittest discover -s tests -p test_policy.py` | 0：注册、预算、撤权与结论相关测试通过 | 部分用例运行回环扫描，耗时与扫描器条件有关 |
 | V-HTTP | `python -m unittest discover -s tests -p test_http.py` | 0：跳转、方法、请求体和重试语义通过 | 创建并回收回环服务 |

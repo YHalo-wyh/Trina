@@ -27,7 +27,7 @@ CTF_CORE_TOOLS = frozenset({
     "record_fact", "report_finding", "prove_goal", "list_goals",
     "poc_scan", "sqli_test", "lfi_test", "cmd_inject_test", "file_upload_test",
     "http_form_login", "weak_password_brute",
-    "browser_open", "browser_close", "worker_tasks", "todo", "list_skills", "read_skill",
+    "browser_open", "browser_close", "worker_tasks", "todo", "list_skills", "read_skill", "query_engagement",
 })
 
 CTF_FILE_TOOLS = frozenset({

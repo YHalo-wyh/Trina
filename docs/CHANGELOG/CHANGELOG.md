@@ -1,5 +1,12 @@
 # Trina 更新日志
 
+## 0.6.28 · 2026-12-14 · 极简系统提示词、ARTEX 风格双图持久化与代理自环隔离
+
+- **系统提示词瘦身（ADR-0049）**：参考 `sapper-v2`、`oh-my-pi`、`Saturn` 与 `dsh`，将 `TRINA_SYSTEM_PROMPT` 精简为 4 节高信噪比正面原则（字符数缩减 ~60%），工具细则下沉回 JSON Schema、领域方法论按需加载 `skills/`，保留防 Prompt Injection 与独立证据复核契约。
+- **ARTEX 风格 SQLite WAL 双图持久化**：新增 `trina/engagement_store.py`（`engagement.sqlite3` 5 张规范化表），支持 `RunState` 与 `CoordinationRuntime` 增量事务落盘、跨重启 `hydrate_run_state` 断点续跑、首轮精炼历史摘要注入、只读工具 `query_engagement` 与 `/engagement` 控制台命令。
+- **宿主外网代理兼容**：`HttpClient` 改为仅过滤 Trina 自身 `TaskHttpProxy` 回环透明代理，保留宿主机显式 `HTTP_PROXY`/`HTTPS_PROXY` 配置。
+- **文档与 Harness 同步**：改写 `README.md` 运行架构为 Gitee/GitHub 通用的 Unicode 分层框图与闭环说明表，新增 `ADR-0049` 并同步 `harness/README.md` 与 `harness/harness-manifest.md`。
+
 ## 0.6.27 · 2026-12-14 · P0/P1 效率与闭环升级 + 内置最新 CTF Skill 模块
 
 - **KV 缓存与窗口拟合（P0-1）**：新增 `FrozenToolSchemas` 冻结会话内已发送工具 Schema（撤回仅由 `ToolRegistry` 允许集拦截，保护前缀缓存）；`ConversationContext` 支持以供应商真实 `input_tokens` 为锚点动态拟合单轮 `max_tokens` 并在低余量时提前触发压缩。

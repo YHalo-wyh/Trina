@@ -11,9 +11,9 @@
 
 ## ADR 一览
 
-当前共有 **44 份 ADR**。`Accepted / 已实施` 表示仍是当前契约；“历史基线”保留当时证据与取舍，但默认行为以其注明的后续 ADR 为准。新增能力必须更新索引和关联 ADR。
+当前共有 **49 份 ADR**。`Accepted / 已实施` 表示仍是当前契约；“历史基线”保留当时证据与取舍，但默认行为以其注明的后续 ADR 为准。新增能力必须更新索引和关联 ADR。
 
-### 当前运行时决策（ADR-0021—0044）
+### 当前运行时决策（ADR-0021—0049）
 
 | 编号 | 决定 | 当前作用 |
 |---|---|---|
@@ -45,6 +45,7 @@
 | [ADR-0046](../ADR/0046-pi-base-and-host-extension-boundary.md) | 底座表述与宿主扩展边界 | 底座统一写 pi；`.omp/` 移出仓库，`TR-21` 下线 |
 | [ADR-0047](../ADR/0047-terminal-bottom-bar-information-architecture.md) | 终端底栏的信息架构 | 仪表并入状态行，细线进度框 + TPS；横线只留环境信息 |
 | [ADR-0048](../ADR/0048-home-mark-lotus-and-wordmark.md) | 首页标志：睡莲月牙与白色字标 | 左标志右字标；形状由几何算出，无色模式按覆盖率画轮廓 |
+| [ADR-0049](../ADR/0049-lean-system-prompt-and-engagement-persistence.md) | 精简系统提示词、双图持久化与代理隔离 | 四段式高信噪比 system；SQLite WAL 双图库 `engagement.sqlite3` 与 `/engagement`；仅过滤自身回环代理 |
 
 ### 基础与历史决策（ADR-0001—0020）
 | 编号 | 决定 | 关键理由 |

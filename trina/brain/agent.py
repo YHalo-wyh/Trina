@@ -308,6 +308,26 @@ class PentestAgent:
         ctx.extra["stop_event"] = self.stop_event
         ctx.extra["llm_backend"] = self.backend
         ctx.extra["profiler"] = profiler
+        engagement_digest = ""
+        try:
+            from ..engagement_store import EngagementStore
+            engagement_store = EngagementStore(self.config.workspace_dir / "engagement.sqlite3")
+            explicit_eid = str(self.shared_context.get("engagement_id", "") or "")
+            engagement = engagement_store.get_or_create_engagement(
+                target,
+                workspace=str(self.config.workspace_dir),
+                goal=goal,
+                engagement_id=explicit_eid,
+            )
+            engagement_id = engagement["engagement_id"]
+            ctx.extra["engagement_store"] = engagement_store
+            ctx.extra["engagement_id"] = engagement_id
+            if explicit_eid:
+                engagement_store.hydrate_run_state(engagement_id, state)
+            if bool(getattr(self.config.run, "engagement_auto_resume", True)):
+                engagement_digest = engagement_store.render_resume_digest(engagement_id)
+        except Exception as exc:  # pragma: no cover - 持久化异常不应阻断主任务
+            state.note("engagement", f"持久化初始化跳过: {exc}")
         ctx.extra.update(self.shared_context)
         from ..completion_inbox import CompletionInbox
         completions = CompletionInbox(ctx)
@@ -501,6 +521,8 @@ class PentestAgent:
                 include_hypothesis=use_ledger,
             )
             system_prompt, runtime_context = layers.system(), layers.first_user()
+            if engagement_digest:
+                runtime_context = runtime_context + "\n\n" + engagement_digest
             state.note("prompt", "使用分层提示词：Core+Role(system) / Contract(user) / Dynamic(按步)")
             audit.append("prompt.layers", decision="allow", mode="layered", native=native_mode)
         else:
@@ -517,6 +539,8 @@ class PentestAgent:
                 include_hypothesis=use_ledger,
                 task_route=task_route,
             ) + ("\n\n# 已注册检查项\n" + policy_block if policy_block else "")
+            if engagement_digest:
+                runtime_context = runtime_context + "\n\n" + engagement_digest
             if role:
                 system_prompt += "\n\n" + role
             audit.append("prompt.layers", decision="allow", mode="legacy", native=native_mode)
@@ -1505,6 +1529,26 @@ class PentestAgent:
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
+        self._sync_engagement(state)
+
+    def _sync_engagement(self, state: RunState) -> None:
+        ctx = getattr(self, "_ctx", None)
+        extra = getattr(ctx, "extra", None)
+        if not isinstance(extra, dict):
+            return
+        store = extra.get("engagement_store")
+        eid = str(extra.get("engagement_id") or "")
+        if store is None or not eid:
+            return
+        try:
+            store.sync_from_run_state(eid, state)
+            runtime = self.shared_context.get("coordination_runtime") or extra.get("coordination_runtime")
+            if runtime is not None:
+                store.sync_from_coordination(eid, runtime)
+            if state.status in ("success", "partial", "failed", "blocked"):
+                store.set_status(eid, "completed" if state.status == "success" else "paused")
+        except Exception:  # pragma: no cover - 持久化同步失败不影响主结果
+            pass
 
 
 def _short_hash(text: str) -> str:

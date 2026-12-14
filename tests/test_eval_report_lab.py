@@ -369,6 +369,10 @@ class TestScopeAwareToolBehaviour(unittest.TestCase):
                 if name != "report_finding":
                     self.assertNotIn("target", spec.params)
                 continue
+            if name in ("list_skills", "read_skill"):
+                self.assertNotIn("target", spec.params, "技能查询按本地技能名/关键词定位")
+                self.assertNotIn("url", spec.params)
+                continue
             if spec.category == "workspace":
                 self.assertTrue("path" in spec.params or "edits" in spec.params or name == "workspace_git", "文件工具按路径或编辑数组定位，Git 工具固定当前项目")
                 self.assertNotIn("target", spec.params)

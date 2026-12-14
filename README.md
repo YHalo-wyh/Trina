@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.27`
+当前版本 `v0.6.28`
 
 ```text
        ·                  ✦                  ·
@@ -40,185 +40,100 @@ README 采用“项目定位、文档导航、运行架构、使用说明与能�
 
 ## 运行架构
 
-Trina 将一次任务拆成入口与控制、统一运行时、执行控制、能力适配、状态交付五个相互连接的层次。`AgentRuntime` 负责单任务与对话循环，`SwarmRuntime` 负责事件驱动调度和 Worker Pool。动作进入 `ToolRegistry` 后依次经过参数校验、授权控制、护栏、审计与超时处理，工具结果回到 `RunState` 和持久事件流，报告从同一份状态生成。
+Trina 将一次任务拆分为 **入口与控制 → 统一运行时 → 执行控制 → 能力适配 → 状态与双图持久化** 五层。`AgentRuntime` 负责单任务与对话循环，`SwarmRuntime` 负责事件驱动调度与多 Worker 并行；所有动作经 `ToolRegistry` / `AuthorizationController` / `ScopeGuard` 校验并写入 `AuditLog`，结果实时增量落盘到 `RunState`、`EventBus` 与 ARTEX 风格双图库 `engagement.sqlite3`，报告与断点续跑均从同一事实源生成。
 
-### 总体拓扑
+### 总体分层拓扑
 
-~~~mermaid
-flowchart LR
-    subgraph IN["入口与控制"]
-        CLI["trina CLI / Console"]
-        PLAY["trina play / eval / bench"]
-        SWARM["trina swarm"]
-        USER["人工输入、审批与介入"]
-    end
-
-    subgraph RUNTIME["统一运行时"]
-        AR["AgentRuntime<br/>模型 → 批量动作 → 回执"]
-        SR["SwarmRuntime<br/>Planner + Intent + Worker Pool"]
-        CR["CoordinationRuntime<br/>任务状态、租约、共享事实索引"]
-    end
-
-    subgraph POLICY["执行控制"]
-        AC["AuthorizationController<br/>注册、预算、撤权"]
-        REG["ToolRegistry<br/>参数校验、动作等级、超时"]
-        GUARD["ScopeGuard<br/>目标、命令、载荷、速率"]
-        AUDIT["AuditLog<br/>SHA-256 哈希链"]
-    end
-
-    subgraph CAP["能力与适配"]
-        FABRIC["CapabilityFabric<br/>按任务租用能力"]
-        TOOLS["工具实现<br/>HTTP / Browser / Binary / Workspace / API"]
-        ADAPTERS["靶场适配<br/>local / docker / http-range / tsecbench"]
-    end
-
-    subgraph DATA["状态与交付"]
-        STATE["RunState<br/>facts / evidence / timeline / hypotheses"]
-        EVENTS["EventBus<br/>SQLite 持久事件流与消费者游标"]
-        REPORT["报告与工作台<br/>Markdown / HTML / board / review"]
-    end
-
-    CLI --> AR
-    PLAY --> AR
-    SWARM --> SR
-    USER --> AR
-    USER --> AC
-    AR <--> CR
-    SR --> CR
-    SR --> AR
-    AR --> AC
-    AC --> REG
-    REG --> GUARD
-    GUARD --> TOOLS
-    REG --> AUDIT
-    GUARD --> AUDIT
-    FABRIC --> REG
-    ADAPTERS --> AR
-    TOOLS --> STATE
-    AR --> STATE
-    AR --> EVENTS
-    CR --> EVENTS
-    AUDIT --> EVENTS
-    STATE --> REPORT
-    EVENTS --> REPORT
-~~~
+```text
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 1. 入口与控制层                                                            │
+│    trina CLI / Console · trina play / eval / bench · trina swarm · 人工介入 │
+└─────────────────────────────────────┬──────────────────────────────────────┘
+                                      ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 2. 统一运行时层                                                            │
+│    AgentRuntime（模型推理 → 批量并发动作 → 回执）                          │
+│      ├── SwarmRuntime（事件驱动 Planner + Intent 队列 + 战术/标准 Worker） │
+│      └── CoordinationRuntime（租约、共享事实索引、跨分支依赖）             │
+└─────────────────────────────────────┬──────────────────────────────────────┘
+                                      ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 3. 确定性执行控制层（模型无权绕过）                                        │
+│    AuthorizationController（注册/预算/撤权）                               │
+│      → ToolRegistry（Schema 冻结、只读并发预取、动作等级、超时）           │
+│      → ScopeGuard（目标/命令/载荷/限速） ──► AuditLog（SHA-256 哈希链）     │
+└─────────────────────────────────────┬──────────────────────────────────────┘
+                                      ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 4. 能力与适配层                                                            │
+│    CapabilityFabric · 内置 Skills（list_skills / read_skill）              │
+│    Tools（HTTP + TaskHttpProxy / Browser / Binary / Workspace / API）      │
+│    Adapters（local / docker / http-range / tsecbench）                     │
+└─────────────────────────────────────┬──────────────────────────────────────┘
+                                      ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 5. 状态、双图持久化与交付层                                                │
+│    RunState（facts / evidence / hypotheses）                               │
+│    EngagementStore（engagement.sqlite3 · SQLite WAL 资产图 + 探索图）      │
+│    EventBus（events.sqlite3）· TrafficStore（traffic.sqlite3）             │
+│      ──► Markdown / 自包含 HTML 报告 · Review 复核 · /engagement 断点续跑   │
+└────────────────────────────────────────────────────────────────────────────┘
+```
 
 ### 单次运行闭环
 
-~~~mermaid
-sequenceDiagram
-    autonumber
-    participant U as 用户或 CLI
-    participant R as AgentRuntime
-    participant M as LLM
-    participant C as AuthorizationController
-    participant T as ToolRegistry
-    participant G as ScopeGuard
-    participant X as 工具与靶场适配器
-    participant S as RunState 与 EventBus
-    participant O as Report 与 Board
+```text
+用户 / CLI ──► AgentRuntime：提交 target、goal、配置，并加载历史 Engagement 摘要（若有）
+                    │
+                    ▼
+          ┌──► 发送精简稳定 system 前缀 + 冻结 Schema + 状态增量 ──► LLM
+          │         │
+          │         ▼
+          │    解析 tool_calls（只读调用流式预取并并发）或 finish
+          │         │
+          │         ▼
+          │    AuthorizationController → ToolRegistry → ScopeGuard
+          │         ├── 放行：执行工具 / 外部命令（明文 HTTP 经 TaskHttpProxy 留痕）
+          │         ├── 审批：挂起等待人工批准或拒绝
+          │         └── 拒绝：记录 boundary_events 并回灌拒绝原因
+          │         │
+          │         ▼
+          │    吸收 facts / evidence → 增量事务写入 engagement.sqlite3 & events.sqlite3
+          └─────────┘（循环直至目标达成、确认无解或达到预算）
+                    │
+                    ▼
+               生成 Markdown / HTML 报告、审计链摘要与可复测工件
+```
 
-    U->>R: 提交 target、goal 与运行配置
-    R->>S: 创建运行快照与事件游标
-    loop 直到目标完成或预算结束
-        R->>M: 发送状态摘要、证据缺口与可用工具
-        M-->>R: 返回 tool_calls 或 finish
-        R->>C: 检查注册、预算与撤权状态
-        alt 动作获准
-            C->>T: 提交动作及批内依赖
-            T->>G: 检查目标、命令、载荷与速率
-            alt 护栏放行
-                G-->>T: allow 与执行租约
-                T->>X: 执行工具并等待超时或取消
-                X-->>T: 返回结构化结果与原始证据
-                T->>S: 吸收 facts、evidence 与 timeline
-                S-->>R: 返回状态差量和事件
-            else 护栏拒绝
-                G-->>T: deny 与拒绝原因
-                T->>S: 记录边界事件
-                S-->>R: 回灌拒绝原因与下一步上下文
-            end
-        else 需要人工审批
-            C-->>U: 请求批准或拒绝
-            U-->>C: 返回审批结果
-            C-->>R: 继续或结束当前动作
-        else 控制器拒绝
-            C->>S: 记录策略拒绝
-            S-->>R: 回灌拒绝原因
-        end
-    end
-    R->>O: 读取 RunState、事件与审计摘要
-    O-->>U: 输出报告、复核视图与复现信息
-~~~
+### Swarm 多 Worker 协作与双图持久化
 
-### Swarm 任务拓扑
+```text
+目标与题目集合
+   │
+   ▼
+Commander（拆分目标 · 人工介入 · 汇总交付）
+   │
+   ▼
+事件驱动 Planner ──► Intent 队列（去重 / 依赖 / 租约 / 恢复）
+                         ├──► Worker A（独立 AgentRuntime + RunState）
+                         ├──► Worker B（独立 AgentRuntime + RunState）
+                         └──► Tactical Worker（短平快探针，结果回填父状态）
+                                    │
+                                    ▼
+   ┌────────────────────────────────┴────────────────────────────────┐
+   │ events.sqlite3（追加事件流）   engagement.sqlite3（双图持久化）  │
+   │ 共享事实索引（只传来源/索引）  assets / exploration / findings   │
+   └────────────────────────────────┬────────────────────────────────┘
+                                    ▼
+                按题报告 + Swarm 总览 + 跨会话 /engagement resume 续跑
+```
 
-~~~mermaid
-flowchart TB
-    GOAL["目标与题目集合"]
-    CMD["Commander<br/>拆分目标、汇总结果、人工介入"]
-    PLAN["事件驱动 Planner<br/>只在状态修订时推进"]
-    INTENT["Intent 队列<br/>去重、租约、依赖、恢复"]
-
-    subgraph WORKERS["隔离 Worker"]
-        W1["Worker A<br/>独立 AgentRuntime + RunState"]
-        W2["Worker B<br/>独立 AgentRuntime + RunState"]
-        W3["Worker C<br/>独立 AgentRuntime + RunState"]
-    end
-
-    BUS["events.sqlite3<br/>追加事件 + 消费者游标"]
-    FACTS["共享事实索引<br/>来源、证据引用、观察、失败"]
-    OUTPUT["按题报告 + Swarm 总览"]
-
-    GOAL --> CMD
-    CMD --> PLAN
-    PLAN --> INTENT
-    INTENT --> W1
-    INTENT --> W2
-    INTENT --> W3
-    W1 --> BUS
-    W2 --> BUS
-    W3 --> BUS
-    BUS --> PLAN
-    W1 --> FACTS
-    W2 --> FACTS
-    W3 --> FACTS
-    FACTS --> CMD
-    FACTS -.-> W1
-    FACTS -.-> W2
-    FACTS -.-> W3
-    W1 --> OUTPUT
-    W2 --> OUTPUT
-    W3 --> OUTPUT
-    CMD --> OUTPUT
-~~~
-
-### 状态、证据与报告闭环
-
-~~~mermaid
-flowchart LR
-    TARGET["目标、约束与运行配置"]
-    OBS["工具观察<br/>响应、截图、二进制、流量"]
-    FACT["RunState facts<br/>主机、服务、凭据、发现、Flag"]
-    HYP["Hypothesis Ledger<br/>open → verifying → confirmed / refuted / blocked"]
-    GRAPH["EvidenceGraph<br/>目标 → 资产 → 路径 → 发现 → 证据"]
-    AUDIT2["AuditLog<br/>allow / deny / timeout / cancel"]
-    REVIEW["Review<br/>声明、证据、覆盖、边界"]
-    REPORT2["Markdown + 自包含 HTML"]
-    LOOP["复测、补充目标与人工复核"]
-
-    TARGET --> OBS
-    OBS --> FACT
-    FACT --> HYP
-    FACT --> GRAPH
-    OBS --> AUDIT2
-    HYP --> GRAPH
-    GRAPH --> REVIEW
-    AUDIT2 --> REVIEW
-    REVIEW --> REPORT2
-    REPORT2 --> LOOP
-    LOOP -.-> TARGET
-~~~
+| 闭环阶段 | 核心载体 | 关键保障 |
+|---|---|---|
+| 观察与采集 | `HttpClient` / `TaskHttpProxy` / `Browser` / `Binary` | 所有出网与执行经 `ScopeGuard`，流量自动编号留痕 |
+| 事实与假设 | `RunState` + `HypothesisLedger` | 区分已观测事实、推断与待验证，避免无证据跳跃 |
+| 持久化双图 | `EngagementStore`（`engagement.sqlite3` WAL） | 资产图 + 探索图 + 发现版本哈希增量落盘，崩溃不丢进度 |
+| 复核与交付 | `AuditLog` + `Review` + `Report` | SHA-256 审计链、独立证据复核、Markdown/HTML 自包含报告 |
 
 架构契约、模块边界与恢复规则见 [架构与模块契约](docs/ARCHITECTURE.md)。Swarm 的事件、租约、双图与 Worker 隔离见 [Swarm 使用说明](docs/SWARM.md)，计划背景与评测入口见 [项目计划](docs/PLAN.md)。
 

@@ -152,6 +152,21 @@ class ChatAgent:
         self.ctx.extra["llm_backend"] = self.backend
         self.ctx.extra["stop_event"] = self.stop_event
         self.todo = self.ctx.extra["todo_list"]
+        self._engagement_digest_injected = False
+        try:
+            from ..engagement_store import EngagementStore
+            self.engagement_store = EngagementStore(config.workspace_dir / "engagement.sqlite3")
+            eng = self.engagement_store.get_or_create_engagement(
+                str(self.store.project),
+                workspace=str(config.workspace_dir),
+                goal="交互对话",
+            )
+            self.engagement_id = eng["engagement_id"]
+            self.ctx.extra["engagement_store"] = self.engagement_store
+            self.ctx.extra["engagement_id"] = self.engagement_id
+        except Exception:  # pragma: no cover
+            self.engagement_store = None
+            self.engagement_id = ""
         from ..conversation import ConversationContext
         self.context = ConversationContext(self.ctx)
         self.turns = 0
@@ -486,6 +501,16 @@ class ChatAgent:
             project_index = _small_project_index(self.store.project)
             if project_index:
                 runtime_parts.append(project_index)
+        if step == 1 and self.turns == 1 and not self._engagement_digest_injected:
+            self._engagement_digest_injected = True
+            if (self.engagement_store is not None and self.engagement_id
+                    and bool(getattr(self.config.run, "engagement_auto_resume", True))):
+                try:
+                    digest = self.engagement_store.render_resume_digest(self.engagement_id)
+                    if digest:
+                        runtime_parts.append(digest)
+                except Exception:  # pragma: no cover
+                    pass
         if step == 1 and DELIVERY_PROGRESS_STYLE not in self._messages[0]["content"]:
             runtime_parts.append(DELIVERY_PROGRESS_STYLE)
         if final_instruction:
@@ -737,6 +762,26 @@ class ChatAgent:
                                          "last_request": context.last_request.decode("utf-8"),
                                          "last_signature": context.last_signature},
                              "model": self.config.llm.model})
+            if self.engagement_store is not None and self.engagement_id:
+                try:
+                    self.engagement_store.sync_from_run_state(self.engagement_id, self.state)
+                except Exception:  # pragma: no cover
+                    pass
+
+    def resume_engagement(self, engagement_id: str) -> dict[str, Any]:
+        """挂载指定历史 Engagement 并恢复其资产与发现到当前会话状态。"""
+        if self.engagement_store is None:
+            raise ValueError("当前会话未启用 Engagement 持久化")
+        eng = self.engagement_store.get_engagement(engagement_id)
+        if eng is None:
+            raise ValueError(f"未找到 Engagement: {engagement_id}")
+        self.engagement_id = engagement_id
+        self.ctx.extra["engagement_id"] = engagement_id
+        if eng.get("target") and not self.state.target:
+            self.state.target = str(eng["target"])
+        restored = self.engagement_store.hydrate_run_state(engagement_id, self.state)
+        self._engagement_digest_injected = False
+        return {"engagement": eng, "restored": restored}
 
     def _restore(self, data: dict) -> None:
         from ..hypotheses import Hypothesis

@@ -823,6 +823,8 @@ class Console:
             "tool": lambda: self._cmd_tool(args),
             "skill": lambda: self._cmd_skill(args),
             "skills": lambda: self._cmd_skill(args),
+            "engagement": lambda: self._cmd_engagement(args),
+            "eng": lambda: self._cmd_engagement(args),
             "guard": lambda: self._delegate(["guard", *args]),
             "ranges": lambda: self._delegate(["ranges", *args]),
             "report": lambda: self._delegate(["report", *args]),
@@ -1902,6 +1904,79 @@ class Console:
             f"\n可选参考子文档：{', '.join(entry.docs[:12])}" if entry.docs and not doc else ""
         )
         self._emit(f"{header}\n\n{content}{footer}")
+
+    def _cmd_engagement(self, args: list[str]) -> None:
+        """查看、切换或清理 ARTEX 风格持久化 Engagement 双图。"""
+        from .engagement_store import EngagementStore
+
+        store = (
+            getattr(self.chat, "engagement_store", None)
+            if self.chat is not None else None
+        ) or EngagementStore(self.config.workspace_dir / "engagement.sqlite3")
+        action = (args[0].lower() if args else "list")
+        rest = args[1:]
+
+        if action == "list":
+            items = store.list_engagements(limit=20)
+            if not items:
+                self._emit("暂无持久化的 Engagement 记录。")
+                return
+            current_eid = getattr(self.chat, "engagement_id", "") if self.chat is not None else ""
+            lines = [f"持久化 Engagement（共 {len(items)} 项；用 /engagement show <id> 或 /engagement resume <id> 操作）："]
+            for item in items:
+                c = item.get("counts", {})
+                mark = "* " if item["engagement_id"] == current_eid else "  "
+                lines.append(
+                    f"{mark}{item['engagement_id']} [{item['status']}] {item['target'] or '(unnamed)'} "
+                    f"· 资产 {c.get('assets', 0)} / 发现 {c.get('findings', 0)} / 探索 {c.get('exploration_nodes', 0)}"
+                )
+            self._emit("\n".join(lines))
+            return
+
+        if action == "show":
+            eid = rest[0] if rest else (getattr(self.chat, "engagement_id", "") if self.chat is not None else "")
+            if not eid:
+                self._emit("请指定 Engagement ID，或先用 /engagement list 查看。")
+                return
+            digest = store.render_resume_digest(eid, max_chars=4000)
+            if not digest:
+                eng = store.get_engagement(eid)
+                if eng is None:
+                    self._emit(f"未找到 Engagement: {eid}")
+                else:
+                    self._emit(f"Engagement {eid}（目标: {eng['target']}）目前尚无持久化的资产或探索记录。")
+                return
+            self._emit(digest)
+            return
+
+        if action == "resume":
+            if not rest:
+                self._emit("用法：/engagement resume <engagement_id>")
+                return
+            eid = rest[0]
+            if self.chat is None:
+                self._ensure_chat()
+            try:
+                res = self.chat.resume_engagement(eid)
+            except ValueError as exc:
+                self._emit(str(exc))
+                return
+            r = res["restored"]
+            self._emit(
+                f"已挂载 Engagement {eid}（恢复主机 {r['hosts']}、凭据 {r['credentials']}、"
+                f"发现 {r['findings']}、Flag {r['flags']}）。"
+            )
+            return
+
+        if action in ("clear", "delete"):
+            if not rest:
+                self._emit("用法：/engagement clear <engagement_id>")
+                return
+            ok = store.delete_engagement(rest[0])
+            self._emit(f"已删除 Engagement {rest[0]}。" if ok else f"未找到 Engagement: {rest[0]}")
+            return
+
+        self._emit("用法：/engagement [list | show [id] | resume <id> | clear <id>]")
 
     def _cmd_tool(self, args: list[str]) -> None:
         """持久二进制/浏览器手工调用与当前聊天共用生命周期。"""

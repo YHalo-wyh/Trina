@@ -54,8 +54,10 @@ class TestParseAction(unittest.TestCase):
         self.assertIn("主动分别派发", task_prompt)
         self.assertIn("统一结果契约", task_prompt)
         self.assertIn("同批独立的本地读取可由执行器并发完成", task_prompt)
-        for section in ("Engineering", "Tool Policy", "Exploration", "Delegation", "Workflow", "Delivery", "Completeness"):
+        for section in ("Identity & Principles", "Execution & Tools", "Exploration & Delegation", "Evidence & Delivery"):
             self.assertIn(f"# {section}", task_prompt)
+        # 守护提示词保持精简高信噪比，避免再次膨胀为冗长禁令墙
+        self.assertLess(len(task_prompt), 1000)
 
     def test_task_route_is_task_scoped_and_selects_binary_or_web_guidance(self):
         from trina.brain.prompts import build_prompt_layers, infer_task_route, infer_task_route_key
@@ -554,7 +556,7 @@ class TestReActLoop(unittest.TestCase):
         agent.backend.complete_messages = capture  # type: ignore[method-assign]
         agent.run("127.0.0.1", max_steps=1)
         self.assertTrue(calls)
-        self.assertTrue(all("# Tool Policy" in call[0]["content"] for call in calls))
+        self.assertTrue(all("# Execution & Tools" in call[0]["content"] for call in calls))
         self.assertTrue(all("通用的自主 Agent Runtime" in call[0]["content"] for call in calls))
         self.assertEqual([item["role"] for item in calls[0][:3]], ["system", "user", "user"])
         self.assertIn("# 工具协议", calls[0][1]["content"])
@@ -754,8 +756,8 @@ class TestReActLoop(unittest.TestCase):
     def test_system_prompt_and_runtime_context_are_both_present(self):
         registry = type("R", (), {"prompt_block": lambda self=None: "### fake_scan"})()
         prompt = build_system_prompt(self.cfg.scope_prompt_block(), registry.prompt_block())
-        self.assertIn("# Engineering", prompt)
-        self.assertIn("# Completeness", prompt)
+        self.assertIn("# Identity & Principles", prompt)
+        self.assertIn("# Evidence & Delivery", prompt)
         runtime = build_runtime_context(self.cfg.scope_prompt_block(), registry.prompt_block())
         self.assertIn("信任模式: full", runtime)
         self.assertIn("fake_scan", runtime)

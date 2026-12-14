@@ -263,8 +263,8 @@ class CacheRuntimeTests(unittest.TestCase):
             self.assertEqual(captured[1][:len(captured[0])], captured[0])
             self.assertEqual(captured[0][1]["cache_scope"], "stable")
             cores.append(captured[0][0]["content"])
-        self.assertIn("# Engineering", cores[0])
-        self.assertIn("# Engineering", cores[1])
+        self.assertIn("# Identity & Principles", cores[0])
+        self.assertIn("# Identity & Principles", cores[1])
 
     def test_worker_cache_identity_depends_on_core_and_tool_set_not_task_or_dynamic_state(self):
         cfg = LLMConfig(base_url="https://api.openai.com/v1", model="gpt-6.1-sol")
