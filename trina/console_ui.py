@@ -87,17 +87,17 @@ COMMAND_ICONS = {
     "系统": ("◇", "neutral"),
 }
 COMMAND_SYMBOLS = {
-    # 同一光学字高与等宽中轴的现代几何符号（全部严格 1 列宽，纵向笔直对齐）。
-    "btw": "◇", "goal": "◎", "compact": "≡", "schedule": "↺",
-    "plan": "≡", "grill-me": "◎", "teamwork": "❖", "boost": "✦",
-    "model": "◈", "setup": "◇", "status": "◎", "help": "◇",
-    "resume": "↺", "new": "+", "tools": "▸", "tool": "▸",
-    "skill": "✦", "engagement": "❖", "tasks": "≡", "jobs": "❖",
-    "subworker": "❖", "worker": "◈", "context": "≡", "usage": "≡",
-    "approve": "◇", "queue": "▸", "hint": "▸", "pause": "‖",
-    "unpause": "▸", "stop": "■", "branch": "⑂", "repo": "⑂",
-    "worktree": "⑂", "notify": "◎", "footer": "≡",
-    "history": "≡", "save": "↓", "quit": "×",
+    # 38 个互不重复、表意精准、严格 1 列等宽且居中对齐的精简象形符号。
+    "model": "◈", "status": "◉", "setup": "⊞", "help": "?",
+    "resume": "↶", "new": "+", "btw": "»", "goal": "◎",
+    "plan": "≡", "grill-me": "⌖", "teamwork": "❖", "boost": "✦",
+    "compact": "⇕", "schedule": "◷", "tasks": "▤", "jobs": "◫",
+    "tools": "⌘", "tool": "▸", "skill": "✧", "engagement": "⬡",
+    "context": "⌸", "usage": "∑", "history": "◴", "save": "↓",
+    "branch": "⑂", "repo": "⌂", "worktree": "⌥", "worker": "◇",
+    "subworker": "⧇", "approve": "✓", "notify": "⚑", "footer": "▁",
+    "queue": "⇶", "hint": "›", "pause": "‖", "unpause": "▶",
+    "stop": "■", "quit": "×",
 }
 COMMAND_ICON_PALETTE = {
     "gold": ("#dbc19a", "#342b23"),
@@ -877,11 +877,11 @@ class EnhancedConsoleInput:
         styles = ui_style(output_palette, plain=plain)
         if not plain and not ascii_mode(output_palette):
             styles.update({f"command.icon.{tone}": ink for tone, (ink, _) in COMMAND_ICON_PALETTE.items()})
-            styles["selected"] = "bg:#252033 #f4f1fa"
-            styles["command.accent"] = "bold #c4b5fd bg:#252033"
+            styles["selected"] = "noreverse bg:#252033 #f4f1fa"
+            styles["command.accent"] = "noreverse bold #c4b5fd bg:#252033"
             styles.update({f"command.badge.{tone}": "#9aa4b2"
                            for tone in COMMAND_ICON_PALETTE})
-            styles["command.badge.active"] = "bold #c4b5fd bg:#252033"
+            styles["command.badge.active"] = "noreverse bold #c4b5fd bg:#252033"
         style = Style.from_dict(styles)
         control = BufferControl(buffer=self.buffer, input_processors=[
             BeforeInput(self._input_label),
@@ -1089,11 +1089,11 @@ class EnhancedConsoleInput:
         styles = ui_style(value, plain=self._plain)
         if not self._plain and not ascii_mode(value):
             styles.update({f"command.icon.{tone}": ink for tone, (ink, _) in COMMAND_ICON_PALETTE.items()})
-            styles["selected"] = "bg:#252033 #f4f1fa"
-            styles["command.accent"] = "bold #c4b5fd bg:#252033"
+            styles["selected"] = "noreverse bg:#252033 #f4f1fa"
+            styles["command.accent"] = "noreverse bold #c4b5fd bg:#252033"
             styles.update({f"command.badge.{tone}": "#9aa4b2"
                            for tone in COMMAND_ICON_PALETTE})
-            styles["command.badge.active"] = "bold #c4b5fd bg:#252033"
+            styles["command.badge.active"] = "noreverse bold #c4b5fd bg:#252033"
         self.app.style = Style.from_dict(styles)
         self.app.invalidate()
 

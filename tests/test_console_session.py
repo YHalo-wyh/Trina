@@ -48,19 +48,19 @@ class ConsoleSessionTests(unittest.TestCase):
             editor.buffer.cursor_position = 1
             root = "".join(fragment[1] for fragment in editor._menu())
             self.assertIn("◈ /model", root)
-            self.assertIn("◎ /status", root)
+            self.assertIn("◉ /status", root)
             self.assertNotIn("/lab", root)
             self.assertNotIn("/play", root)
             self.assertNotIn("/run", root)
             editor.buffer.text = "/setu"
             editor.buffer.cursor_position = 5
             preview = "".join(fragment[1] for fragment in editor._menu())
-            self.assertIn("◇ /setup", preview)
+            self.assertIn("⊞ /setup", preview)
             self.assertTrue(all(get_cwidth(line) == 34 for line in preview.splitlines()))
             self.assertEqual(len(preview.splitlines()), editor._menu_height())
             self.assertTrue(preview.splitlines()[-1].endswith("╯"))
             enabled = False
-            self.assertNotIn("◇", "".join(fragment[1] for fragment in editor._menu()))
+            self.assertNotIn("⊞", "".join(fragment[1] for fragment in editor._menu()))
             editor._accept_menu(add_space=True)
             self.assertEqual(editor.buffer.text, "/setup ")
 
@@ -74,8 +74,8 @@ class ConsoleSessionTests(unittest.TestCase):
 
         with create_pipe_input() as pipe:
             for columns, active, inactive in (
-                (72, ("class:command.badge.active", " ◈ "), ("class:command.badge.neutral", " ◇ ")),
-                (26, ("class:selected class:command.icon.neutral", "◈ "), (" class:command.icon.neutral", "◇ ")),
+                (72, ("class:command.badge.active", " ◈ "), ("class:command.badge.neutral", " ⊞ ")),
+                (26, ("class:selected class:command.icon.neutral", "◈ "), (" class:command.icon.neutral", "⊞ ")),
             ):
                 with self.subTest(columns=columns):
                     output = Vt100_Output(io.StringIO(), lambda: Size(rows=18, columns=columns), enable_cpr=False)

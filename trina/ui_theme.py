@@ -63,7 +63,7 @@ def ui_style(value: str | Callable[[], str], *, plain: bool = False) -> dict[str
                 "model.tab": "reverse", "button.focused": "reverse", "toast": "reverse"}
     return {
         "prompt": "bold " + colors["primary"], "index": colors["muted"],
-        "selected": f"bg:{colors['surface']} {colors['text']}", "hint": colors["muted"],
+        "selected": f"noreverse bg:{colors['surface']} {colors['text']}", "hint": colors["muted"],
         "command.rule": colors["border"], "command.key": "bold " + colors["secondary"],
         "command.match": "bold underline", "command.description": colors["muted"],
         "status": colors["secondary"], "title": "bold " + colors["primary"],
