@@ -805,6 +805,12 @@ class Console:
         handler = {
             "help": lambda: self._show_help(args),
             "?": lambda: self._show_help(args),
+            "btw": lambda: self._cmd_btw(args),
+            "grill-me": lambda: self._cmd_grill_me(args),
+            "grill": lambda: self._cmd_grill_me(args),
+            "teamwork": lambda: self._cmd_teamwork(args),
+            "team": lambda: self._cmd_teamwork(args),
+            "boost": lambda: self._cmd_boost(args),
             "status": self._show_status,
             "approve": lambda: self._cmd_approve(args),
             "hint": lambda: self._emit("当前没有运行中的任务"),
@@ -821,12 +827,6 @@ class Console:
             "skills": lambda: self._cmd_skill(args),
             "engagement": lambda: self._cmd_engagement(args),
             "eng": lambda: self._cmd_engagement(args),
-            "guard": lambda: self._delegate(["guard", *args]),
-            "ranges": lambda: self._delegate(["ranges", *args]),
-            "report": lambda: self._delegate(["report", *args]),
-            "review": lambda: self._delegate(["review", *args]),
-            "audit": lambda: self._delegate(["audit", *args]),
-            "lab": lambda: self._delegate(["lab", *args]),
             "model": lambda: self._cmd_model(args),
             "setup": lambda: self._cmd_setup(args),
             "worker": lambda: self._cmd_worker(args),
@@ -849,9 +849,6 @@ class Console:
             "schedule": lambda: self._cmd_schedule(args),
             "scheduled": lambda: self._cmd_schedule(args),
             "schedualed": lambda: self._cmd_schedule(args),
-            "board": self._cmd_board,
-            "hypotheses": self._cmd_hypotheses,
-            "graph": self._cmd_graph,
         }.get(command)
         if handler is None:
             if forced:
@@ -870,6 +867,9 @@ class Console:
         return True
 
     def _handle_running(self, command: str, args: list[str], line: str, *, forced: bool = False) -> bool:
+        if command == "btw":
+            self._cmd_btw(args)
+            return True
         if command == "goal":
             self._cmd_goal(args)
             return True
@@ -2009,6 +2009,76 @@ class Console:
             return
 
         self._emit("用法：/engagement [list | show [id] | resume <id> | clear <id>]")
+
+    def _cmd_btw(self, args: list[str]) -> None:
+        """无打断旁白快问：直接回答临时问题，不修改主对话消息与 KV Cache。"""
+        question = " ".join(args).strip()
+        if not question:
+            self._emit("用法：/btw <问题>（独立快答，不污染当前主对话历史）")
+            return
+        from .llm import make_backend
+        backend = (getattr(self.chat, "backend", None) if self.chat is not None else None) or self._backend()
+        goal_note = f"当前主任务目标：{self._goal_text}\n" if getattr(self, "_goal_text", "") else ""
+        system = (
+            "你正在回答用户的一条旁白快问（/btw）。请简洁、准确、直接给出答案，"
+            "不要调用任何工具，也不要改变主任务流程。"
+        )
+        response = backend.complete(system, f"{goal_note}问题：{question}", max_tokens=600)
+        if not response.ok:
+            self._emit(f"快问失败：{response.error}", prefix="btw")
+            return
+        self._emit((response.text or "").strip() or "（无输出）", prefix="btw")
+
+    def _cmd_grill_me(self, args: list[str]) -> None:
+        """交互式深度访谈：先通过精准提问对齐需求与架构取舍，再动手实现。"""
+        topic = " ".join(args).strip() or (getattr(self, "_goal_text", "") or "当前任务")
+        prompt = (
+            f"[模式：/grill-me 需求与架构访谈]\n"
+            f"主题：{topic}\n"
+            "在编写任何代码或执行修改前，请先针对最关键的架构决策、边界条件与风险，"
+            "提出 3 到 5 个高价值、直击要害的问题与我对齐；等我回答后再给出最终方案。"
+        )
+        self._handle_chat_input(prompt)
+
+    def _cmd_teamwork(self, args: list[str]) -> None:
+        """多 Agent 团队协同攻坚入口：主动拆解独立子任务并并发派发 Worker。"""
+        task = " ".join(args).strip()
+        if not task:
+            self._emit("用法：/teamwork <大型任务描述>（自动拆分独立模块并并发派发多 Agent 协作）")
+            return
+        prompt = (
+            f"[模式：/teamwork 多 Agent 协同攻坚]\n"
+            f"任务：{task}\n"
+            "请先将任务拆分为可并行推进的独立子分支，优先通过 worker_tasks 并发派发多个 Worker 协作执行，"
+            "统一回收核验证据并整合最终交付结果。"
+        )
+        self._handle_chat_input(prompt)
+
+    def _cmd_boost(self, args: list[str]) -> None:
+        """深度思考与严格验证模式：单轮自动拉满思考强度，执行完自动恢复原档位。"""
+        task = " ".join(args).strip()
+        if not task:
+            self._emit("用法：/boost <复杂任务描述>（单轮提升至最高思考强度并加强深度规划与验证）")
+            return
+        from .llm.reasoning import reasoning_support
+        llm = self.config.llm
+        previous = llm.reasoning_effort
+        levels = [lv for lv in reasoning_support(llm).levels if lv not in ("off", "none", "minimal")]
+        boosted = levels[-1] if levels else previous
+        llm.reasoning_effort = boosted
+        if self.chat is not None and hasattr(self.chat, "config"):
+            self.chat.config.llm.reasoning_effort = boosted
+        prompt = (
+            f"[模式：/boost 深度思考与严格验证 | reasoning={boosted}]\n"
+            f"任务：{task}\n"
+            "请从第一性原理深入分析根因、制定清晰分步方案，并在修改后执行充分的回归与边界验证。"
+        )
+        try:
+            self._handle_chat_input(prompt)
+        finally:
+            llm.reasoning_effort = previous
+            if self.chat is not None and hasattr(self.chat, "config"):
+                self.chat.config.llm.reasoning_effort = previous
 
     def _cmd_tool(self, args: list[str]) -> None:
         """持久二进制/浏览器手工调用与当前聊天共用生命周期。"""

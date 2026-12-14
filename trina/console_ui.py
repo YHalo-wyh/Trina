@@ -77,24 +77,26 @@ class ChoiceSpec:
 SETUP_SECTIONS = (ChoiceSpec("model", "模型与供应商"),
                   *(ChoiceSpec(name, spec.label) for name, spec in PREFERENCES.items()))
 COMMAND_ICONS = {
-    "设置": ("◆", "gold"),
-    "任务": ("◇", "cyan"),
-    "工具": ("›", "blue"),
-    "研究": ("◦", "cyan"),
-    "会话与模型": ("✦", "lilac"),
-    "并行任务": ("❖", "pink"),
-    "工作区": ("⑂", "blue"),
-    "运行控制": ("▸", "gold"),
-    "交付": ("≡", "mint"),
+    "设置": ("◇", "neutral"),
+    "任务": ("◎", "neutral"),
+    "工具": ("›", "neutral"),
+    "会话与模型": ("◈", "neutral"),
+    "并行任务": ("⑂", "neutral"),
+    "工作区": ("⑂", "neutral"),
+    "运行控制": ("▸", "neutral"),
     "系统": ("·", "neutral"),
 }
 COMMAND_SYMBOLS = {
-    # 统一采用跨平台等宽锐利的 OMP 风格极简几何符号，杜绝宽字符错位。
-    "model": "◆", "status": "•", "help": "?", "resume": "↺", "new": "+",
-    "tools": "›", "tool": "›", "setup": "◇", "skill": "✦", "engagement": "❖",
-    "goal": "◇", "plan": "≡", "tasks": "≡", "schedule": "▸", "jobs": "❖",
-    "board": "▸", "queue": "▸", "pause": "‖", "stop": "■",
-    "branch": "⑂", "repo": "⑂", "worktree": "⑂",
+    # 对齐 Gemini Antigravity 极简等宽单色线框符号（全部严格 1 列宽）。
+    "btw": "»", "goal": "◎", "compact": "⇕", "schedule": "◷",
+    "plan": "▤", "grill-me": "?", "teamwork": "⑂", "boost": "✦",
+    "model": "◈", "setup": "◇", "status": "•", "help": "?",
+    "resume": "↺", "new": "+", "tools": "›", "tool": "›",
+    "skill": "✦", "engagement": "❖", "tasks": "▤", "jobs": "❖",
+    "subworker": "⑂", "worker": "◈", "context": "⇕", "usage": "≡",
+    "approve": "◇", "queue": "▸", "hint": "»", "pause": "‖",
+    "unpause": "▸", "stop": "■", "branch": "⑂", "repo": "⑂",
+    "worktree": "⑂", "theme": "◇", "notify": "•", "footer": "≡",
     "history": "≡", "save": "↓", "quit": "×",
 }
 COMMAND_ICON_PALETTE = {
@@ -156,24 +158,34 @@ APPROVAL_CHOICES = tuple(
 
 
 COMMANDS: tuple[CommandSpec, ...] = (
-    CommandSpec("goal", "任务", "保存或修改当前项目的任务目标", "goal [set <目标>|show|clear]",
+    CommandSpec("btw", "会话与模型", "不打断主对话快速问一个旁白问题（不污染上下文与缓存）", "btw <问题>",
+                examples=("/btw SQLite WAL 模式怎么强制 checkpoint",), availability="always"),
+    CommandSpec("goal", "任务", "持续推进直到指定目标彻底完成", "goal [set <目标>|show|clear]",
                 positional_choices=(ChoiceSpec("show", "查看目标"), ChoiceSpec("set", "设置目标"), ChoiceSpec("clear", "清除目标")),
-                examples=('/goal 检查登录流程并记录证据',), availability="always"),
-    CommandSpec("plan", "任务", "打开计划审阅、澄清目标和预览工程分工", "plan <任务> | split <工程任务> | show | choose <编号> | reply <答案> | queue | cancel",
+                examples=('/goal 完成鉴权模块重构并跑通全部单测',), availability="always"),
+    CommandSpec("plan", "任务", "先规划方案、澄清目标并预览工程分工", "plan <任务> | split <工程任务> | show | choose <编号> | reply <答案> | queue | cancel",
                 positional_choices=(ChoiceSpec("split", "预览分支、前置依赖与委派建议"),
                                     ChoiceSpec("show", "查看计划"), ChoiceSpec("choose", "选择编号"),
                                     ChoiceSpec("reply", "补充答案"), ChoiceSpec("queue", "计划加入待发队列"),
                                     ChoiceSpec("cancel", "取消计划")), availability="always"),
+    CommandSpec("grill-me", "任务", "交互式深度访谈，逐条对齐需求与架构设计决策", "grill-me [主题]",
+                aliases=("grill",),
+                examples=("/grill-me 重构配置加载与持久化方案",), availability="idle"),
+    CommandSpec("teamwork", "并行任务", "召集多 Agent 团队并行协同攻克复杂项目", "teamwork <任务描述>",
+                aliases=("team",),
+                examples=("/teamwork 并行重构后端 API、补齐单测并更新文档",), availability="idle"),
+    CommandSpec("boost", "任务", "开启高思考强度与严格验证模式攻克复杂问题", "boost <任务描述>",
+                examples=("/boost 排查并发竞态 Bug 并给出根因修复",), availability="idle"),
     CommandSpec("tasks", "任务", "查看当前会话的实时任务清单", "tasks [show|clear]", aliases=("todo",),
                 positional_choices=(ChoiceSpec("show", "查看完整清单"), ChoiceSpec("clear", "清空清单")),
                 availability="always"),
-    CommandSpec("schedule", "任务", "定时启动任务", "schedule <add|list|cancel> [选项]",
+    CommandSpec("schedule", "任务", "定时或周期性执行指定指令", "schedule <add|list|cancel> [选项]",
                 aliases=("scheduled", "schedualed"), availability="always",
                 positional_choices=(ChoiceSpec("add", "安排任务"), ChoiceSpec("list", "查看任务"), ChoiceSpec("cancel", "取消任务")),
                 options=(OptionSpec(("--at",), "开始时间", "<HH:MM|日期时间|+10m>"),
                          OptionSpec(("--target",), "执行目标", "<地址>"), OptionSpec(("--goal",), "任务目标", "<文本>"),
                          OptionSpec(("--max-steps",), "决策步数", "<整数>"), OptionSpec(("--approve",), "审批模式", "<模式>", APPROVAL_CHOICES)),
-                examples=('/schedule add --at +10m --target http://127.0.0.1:9099',)),
+                examples=('/schedule add --at +10m --goal "运行全量回归测试"',)),
     CommandSpec("status", "任务", "查看当前任务或上一轮结果", "status", availability="always"),
     CommandSpec("jobs", "任务", "查看或等待当前后台任务", "jobs [list|wait <any|all> [秒数] [ID …]|unwait|logs <ID>|stop <ID>|message <ID> <文本>]",
                 positional_choices=(ChoiceSpec("list", "查看任务"), ChoiceSpec("wait", "等待任务结束"),
@@ -181,9 +193,6 @@ COMMANDS: tuple[CommandSpec, ...] = (
                                     ChoiceSpec("stop", "停止任务"), ChoiceSpec("message", "给 Worker 发送补充")),
                 examples=("/jobs wait any 30", "/jobs logs terminal:job-123", "/jobs message worker:tests 请汇总测试结果"),
                 availability="always"),
-    CommandSpec("board", "任务", "打开状态、证据、覆盖和成本工作台", "board", availability="always"),
-    CommandSpec("hypotheses", "研究", "按优先级查看假设台账", "hypotheses"),
-    CommandSpec("graph", "研究", "输出证据关系图（Mermaid）", "graph"),
     CommandSpec(
         "tools", "工具", "浏览工具目录（Alt+T）", "tools [--verbose|--json|--all] [--route 路由]",
         options=(
@@ -192,8 +201,8 @@ COMMANDS: tuple[CommandSpec, ...] = (
             OptionSpec(("--all",), "显示完整注册表"),
             OptionSpec(("--route",), "查看指定任务路由", "<路由>", tuple(
                 ChoiceSpec(name, label) for name, label in (
-                    ("general", "通用 CTF"), ("ctf", "本地题目文件"), ("web", "Web/API"),
-                    ("binary", "Pwn/Reverse"), ("code", "代码仓库"),
+                    ("general", "通用"), ("ctf", "本地题目文件"), ("web", "Web/API"),
+                    ("binary", "Binary/Reverse"), ("code", "代码仓库"),
                 )
             )),
         ),
@@ -205,30 +214,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
             OptionSpec(("--params",), "传入 JSON 参数对象", "<JSON>"),
             OptionSpec(("--param",), "传入一个 key=value 参数", "<键=值>", repeatable=True),
         ),
-        examples=("/tool port_scan --target 127.0.0.1",),
-    ),
-    CommandSpec(
-        "guard", "工具", "检查目标或外部命令是否满足护栏", "guard <check|summary|argv> ...",
-        positional_choices=(
-            ChoiceSpec("check", "检查一个或多个目标"),
-            ChoiceSpec("summary", "显示当前授权边界"),
-            ChoiceSpec("argv", "检查外部命令参数"),
-        ),
-        examples=("/guard check 127.0.0.1",),
-    ),
-    CommandSpec(
-        "ranges", "工具", "列出靶场或检查靶场状态", "ranges [list|status <名称>]",
-        positional_choices=(ChoiceSpec("list", "列出靶场"), ChoiceSpec("status", "检查指定靶场")),
-        examples=("/ranges status lab",),
-    ),
-    CommandSpec(
-        "lab", "工具", "启动故意脆弱的本地实验靶机", "lab [选项]",
-        options=(
-            OptionSpec(("--http",), "启动 HTTP 靶机"),
-            OptionSpec(("--ssh",), "启动 SSH 靶机"),
-            OptionSpec(("--port",), "HTTP 监听端口", "<端口>"),
-            OptionSpec(("--ssh-port",), "SSH 监听端口", "<端口>"),
-        ),
+        examples=("/tool workspace_search --param pattern=AgentRuntime",),
     ),
     CommandSpec(
         "skill", "工具", "浏览或展开内置与外部 SKILL.md 领域技能", "skill [list [关键词]|<名称> [子文档]]",
@@ -316,32 +302,8 @@ COMMANDS: tuple[CommandSpec, ...] = (
                 positional_choices=SETUP_SECTIONS,
                 examples=("/setup", "/setup model", "/setup theme contrast", "/setup icons off")),
     CommandSpec(
-        "report", "交付", "由运行状态重建报告", "report rebuild --state <state.json>",
-        positional_choices=(ChoiceSpec("rebuild", "从 state.json 重建 Markdown/HTML 报告"),),
-        options=(OptionSpec(("--state",), "运行状态文件", "<state.json>"),),
-    ),
-    CommandSpec(
-        "review", "交付", "只读复核运行声明、证据与覆盖", "review [选项]",
-        options=(
-            OptionSpec(("--state",), "指定运行状态文件", "<state.json>"),
-            OptionSpec(("--audit",), "指定审计日志", "<日志>"),
-            OptionSpec(("--json",), "输出 JSON"),
-            OptionSpec(("--save",), "保存复核记录", "<目录>"),
-            OptionSpec(("--no-registry",), "不加载注册表"),
-        ),
-    ),
-    CommandSpec(
-        "audit", "交付", "查看或校验审计哈希链", "audit <verify|show|tail> <日志> [--limit N]",
-        positional_choices=(
-            ChoiceSpec("verify", "校验哈希链完整性"),
-            ChoiceSpec("show", "显示审计摘要"),
-            ChoiceSpec("tail", "输出最近记录"),
-        ),
-        options=(OptionSpec(("--limit",), "限制显示条数", "<整数>"),),
-    ),
-    CommandSpec(
         "hint", "运行控制", "向运行中的 Agent 注入下一步提示", "hint <文本>",
-        examples=("/hint 优先验证 /sqli 的 id 参数",), availability="running",
+        examples=("/hint 优先排查缓存失效原因",), availability="running",
     ),
     CommandSpec("queue", "运行控制", "查看、发送或移除待发草稿", "queue [list|add <文本>|send [编号]|drop <编号>]",
                 positional_choices=(ChoiceSpec("list", "查看草稿"), ChoiceSpec("add", "留待发送"),
@@ -846,9 +808,9 @@ class EnhancedConsoleInput:
         styles = ui_style(output_palette, plain=plain)
         if not plain and not ascii_mode(output_palette):
             styles.update({f"command.icon.{tone}": ink for tone, (ink, _) in COMMAND_ICON_PALETTE.items()})
-            styles.update({f"command.badge.{tone}": f"{ink} bg:{surface}"
-                           for tone, (ink, surface) in COMMAND_ICON_PALETTE.items()})
-            styles["command.badge.active"] = "bold #272032 bg:#d7bee7"
+            styles.update({f"command.badge.{tone}": "#9aa4b2"
+                           for tone in COMMAND_ICON_PALETTE})
+            styles["command.badge.active"] = "bold #f1f5f9"
         style = Style.from_dict(styles)
         control = BufferControl(buffer=self.buffer, input_processors=[
             BeforeInput(self._input_label),
@@ -1056,9 +1018,9 @@ class EnhancedConsoleInput:
         styles = ui_style(value, plain=self._plain)
         if not self._plain and not ascii_mode(value):
             styles.update({f"command.icon.{tone}": ink for tone, (ink, _) in COMMAND_ICON_PALETTE.items()})
-            styles.update({f"command.badge.{tone}": f"{ink} bg:{surface}"
-                           for tone, (ink, surface) in COMMAND_ICON_PALETTE.items()})
-            styles["command.badge.active"] = "bold #272032 bg:#d7bee7"
+            styles.update({f"command.badge.{tone}": "#9aa4b2"
+                           for tone in COMMAND_ICON_PALETTE})
+            styles["command.badge.active"] = "bold #f1f5f9"
         self.app.style = Style.from_dict(styles)
         self.app.invalidate()
 

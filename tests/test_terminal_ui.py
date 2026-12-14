@@ -380,7 +380,7 @@ class TestTerminalUI(unittest.TestCase):
         console._last_state = RunState(run_id="task", target="127.0.0.1")
         console.chat = SimpleNamespace(state=RunState(run_id="chat", target="other"),
                                        ledger=SimpleNamespace(to_dict=lambda: [{"id": "wrong-chat", "status": "open"}]))
-        console.handle("/board")
+        console._cmd_board()
         self.assertNotIn("wrong-chat", "\n".join(output))
 
     def test_slash_parse_failure_never_starts_chat_and_typo_has_hint(self):

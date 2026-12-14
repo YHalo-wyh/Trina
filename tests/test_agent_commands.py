@@ -1,0 +1,84 @@
+"""Antigravity 风格斜杠命令与极简线框图标单测。"""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from prompt_toolkit.utils import get_cwidth
+
+from trina.config import TrinaConfig
+from trina.console_ui import COMMAND_ICONS, COMMAND_SYMBOLS, COMMANDS, command_names
+from trina.interactive import Console
+from trina.llm.base import LLMBackend, LLMConfig, LLMResponse
+from trina.tools.registry import ToolRegistry
+
+
+class _EchoBackend(LLMBackend):
+    name = "openai"
+    supports_native_tools = True
+
+    def __init__(self) -> None:
+        super().__init__(LLMConfig(backend="openai", model="test-model"))
+        self.calls: list[tuple[str, str]] = []
+
+    def complete(self, system: str, user: str, **kwargs) -> LLMResponse:
+        self.calls.append((system, user))
+        return LLMResponse(ok=True, text="WAL checkpoint 用 PRAGMA wal_checkpoint(TRUNCATE)。")
+
+
+class TestAgentCommands(unittest.TestCase):
+    def test_antigravity_icons_are_strictly_single_width_and_pentest_commands_removed(self) -> None:
+        for name, sym in COMMAND_SYMBOLS.items():
+            self.assertEqual(get_cwidth(sym), 1, f"符号 {name}={sym!r} 宽度必须严格为 1 列")
+        for cat, (sym, _) in COMMAND_ICONS.items():
+            self.assertEqual(get_cwidth(sym), 1, f"分类图标 {cat}={sym!r} 宽度必须严格为 1 列")
+
+        names = command_names()
+        for removed in ("lab", "ranges", "hypotheses", "graph", "guard", "board", "report", "review", "audit", "play", "run"):
+            self.assertNotIn(removed, names)
+        for added in ("btw", "grill-me", "teamwork", "boost", "goal", "compact", "schedule", "plan"):
+            self.assertIn(added, names)
+
+    def test_btw_answers_without_polluting_main_chat_history(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = TrinaConfig.load().with_overrides(
+                run__workspace=str(Path(tmp) / "runs"),
+                audit__dir=str(Path(tmp) / "audit"),
+            )
+            backend = _EchoBackend()
+            out: list[str] = []
+            console = Console(cfg, output=out.append, backend=backend, registry=ToolRegistry([]), autostart_lab=False)
+            self.addCleanup(console._cleanup)
+            console.handle("/btw WAL checkpoint 怎么用")
+            self.assertEqual(len(backend.calls), 1)
+            self.assertTrue(any("wal_checkpoint" in line for line in out))
+            # /btw 不创建也不污染主会话历史
+            self.assertIsNone(console.chat)
+
+    def test_grill_me_teamwork_and_boost_route_prompts_and_restore_reasoning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = TrinaConfig.load().with_overrides(
+                run__workspace=str(Path(tmp) / "runs"),
+                audit__dir=str(Path(tmp) / "audit"),
+            )
+            cfg.llm.reasoning_effort = "default"
+            out: list[str] = []
+            console = Console(cfg, output=out.append, backend=_EchoBackend(), registry=ToolRegistry([]), autostart_lab=False)
+            self.addCleanup(console._cleanup)
+            captured: list[str] = []
+            with mock.patch.object(console, "_handle_chat_input", side_effect=captured.append):
+                console.handle("/grill-me 登录模块重构")
+                console.handle("/teamwork 拆分前后端并行重构")
+                console.handle("/boost 排查内存泄漏根因")
+            self.assertEqual(len(captured), 3)
+            self.assertIn("/grill-me", captured[0])
+            self.assertIn("worker_tasks", captured[1])
+            self.assertIn("/boost", captured[2])
+            # /boost 执行完毕后思考档位必须自动恢复
+            self.assertEqual(cfg.llm.reasoning_effort, "default")
+
+
+if __name__ == "__main__":
+    unittest.main()
