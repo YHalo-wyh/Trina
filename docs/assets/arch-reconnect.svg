@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 390" width="1040" height="390" role="img" aria-label="Trina 流式推理、断连恢复与并发执行架构图">
+  <defs>
+    <style>
+      .t-head { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; letter-spacing: 0.7px; }
+      .t-node { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 13px; font-weight: 600; fill: #e2e8f0; }
+      .t-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #e2e8f0; }
+      .t-chip { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; fill: #94a3b8; }
+      .t-sub  { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #94a3b8; }
+      .t-lbl  { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #94a3b8; }
+    </style>
+    <marker id="arrGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+    </marker>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2dd4bf" />
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f43f5e" />
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f59e0b" />
+    </marker>
+  </defs>
+
+  <rect width="1040" height="390" rx="14" fill="#0d1017" />
+
+  <!-- LEFT PANEL: Stream Request & Cache -->
+  <rect x="32" y="26" width="258" height="304" rx="14" fill="#121621" stroke="#2a3142" stroke-width="1.2" />
+  <text x="52" y="54" class="t-head" fill="#60a5fa">LLM STREAM REQUEST</text>
+
+  <g transform="translate(50, 74)">
+    <rect width="222" height="52" rx="9" fill="#171c29" stroke="#2d364a" stroke-width="1" />
+    <text x="14" y="24" class="t-mono">FrozenToolSchemas</text>
+    <text x="14" y="42" class="t-sub">会话级字节冻结 · 保护 KV Cache</text>
+  </g>
+  <g transform="translate(50, 138)">
+    <rect width="222" height="52" rx="9" fill="#171c29" stroke="#2d364a" stroke-width="1" />
+    <text x="14" y="24" class="t-mono">fit_max_tokens()</text>
+    <text x="14" y="42" class="t-sub">按真实 input_tokens 动态拟合</text>
+  </g>
+  <g transform="translate(50, 202)">
+    <rect width="222" height="52" rx="9" fill="#13222a" stroke="#1e4e68" stroke-width="1" />
+    <text x="14" y="24" class="t-mono" fill="#7dd3fc">ModelStreamTransport</text>
+    <text x="14" y="42" class="t-sub">长连接复用 · 断连自动清坏池</text>
+  </g>
+  <text x="161" y="294" class="t-sub" text-anchor="middle">重试不重复追加 user 消息</text>
+  <text x="161" y="312" class="t-sub" text-anchor="middle">Esc / Ctrl+C 退避期瞬时取消</text>
+
+  <!-- Arrow Left -> Center -->
+  <line x1="290" y1="168" x2="354" y2="168" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arrGray)" />
+  <text x="322" y="158" class="t-lbl" text-anchor="middle">SSE 流</text>
+
+  <!-- CENTER PANEL: Reconnect & Retry Guard -->
+  <rect x="360" y="64" width="252" height="196" rx="14" fill="#0f1f1d" stroke="#1b5e54" stroke-width="1.2" />
+  <text x="380" y="92" class="t-head" fill="#2dd4bf">RECONNECT &amp; RETRY GUARD</text>
+
+  <g transform="translate(378, 110)">
+    <rect width="216" height="38" rx="8" fill="#18202c" stroke="#334155" stroke-width="1" />
+    <text x="108" y="23" class="t-node" text-anchor="middle">429 / 5xx / 流中断连识别</text>
+  </g>
+  <g transform="translate(378, 158)">
+    <rect width="216" height="38" rx="8" fill="#18202c" stroke="#334155" stroke-width="1" />
+    <text x="108" y="23" class="t-node" text-anchor="middle">Retry-After + 指数退避抖动</text>
+  </g>
+  <g transform="translate(378, 206)">
+    <rect width="216" height="38" rx="8" fill="#112a29" stroke="#1f6f66" stroke-width="1" />
+    <text x="108" y="23" class="t-node" fill="#5eead4" text-anchor="middle">清理半截草稿 · 重建流视图</text>
+  </g>
+
+  <!-- Stop Path Center -> Bottom Pill -->
+  <line x1="486" y1="260" x2="486" y2="294" stroke="#f43f5e" stroke-dasharray="4 4" stroke-width="1.4" marker-end="url(#arrRose)" />
+  <text x="530" y="282" class="t-lbl" fill="#fb7185">401/402/取消</text>
+  <rect x="406" y="300" width="160" height="34" rx="17" fill="#27131c" stroke="#9f1239" stroke-width="1.2" />
+  <text x="486" y="321" class="t-node" fill="#fda4af" text-anchor="middle">立即停止不盲重</text>
+
+  <!-- Arrow Center -> Right -->
+  <path d="M 612 162 L 644 162 Q 652 162 652 154 L 652 114 Q 652 106 660 106 L 684 106" fill="none" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arrTeal)" />
+  <text x="652" y="96" class="t-lbl" fill="#5eead4" text-anchor="middle">完整回执</text>
+
+  <!-- RIGHT PANEL: Speculative Prefetch & Parallel Exec -->
+  <rect x="690" y="26" width="318" height="304" rx="14" fill="#15130f" stroke="#5b4319" stroke-width="1.2" />
+  <text x="710" y="54" class="t-head" fill="#f59e0b">PREFETCH &amp; PARALLEL EXEC</text>
+
+  <g transform="translate(708, 74)">
+    <rect width="282" height="62" rx="10" fill="#241b10" stroke="#925e17" stroke-width="1.1" />
+    <text x="16" y="27" class="t-mono" fill="#fbbf24">tool_call_ready</text>
+    <text x="16" y="47" class="t-sub">流式输出期间提前预热只读工具</text>
+    <rect x="200" y="14" width="70" height="22" rx="5" fill="#19130b" stroke="#784b18" stroke-width="0.8" />
+    <text x="235" y="29" class="t-chip" fill="#fcd34d" text-anchor="middle">read_only</text>
+  </g>
+
+  <line x1="849" y1="136" x2="849" y2="164" stroke="#f59e0b" stroke-width="1.3" marker-end="url(#arrAmber)" />
+
+  <g transform="translate(708, 170)">
+    <rect width="282" height="58" rx="10" fill="#141924" stroke="#334155" stroke-dasharray="4 4" stroke-width="1" />
+    <text x="16" y="25" class="t-node">批内无依赖并发 / _depends_on 串联</text>
+    <text x="16" y="44" class="t-sub">异常或人工介入时零副作用丢弃预取</text>
+  </g>
+
+  <line x1="849" y1="228" x2="849" y2="252" stroke="#2dd4bf" stroke-width="1.3" marker-end="url(#arrTeal)" />
+
+  <g transform="translate(708, 258)">
+    <rect width="282" height="50" rx="10" fill="#112224" stroke="#1b5e54" stroke-width="1.1" />
+    <text x="141" y="30" class="t-mono" fill="#5eead4" text-anchor="middle">tool receipt → 下一轮决策</text>
+  </g>
+
+  <!-- Legend -->
+  <line x1="36" y1="364" x2="62" y2="364" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arrTeal)" />
+  <text x="70" y="368" class="t-lbl">流完整交付 / 重连成功</text>
+
+  <line x1="214" y1="364" x2="240" y2="364" stroke="#f43f5e" stroke-dasharray="4 4" stroke-width="1.5" marker-end="url(#arrRose)" />
+  <text x="248" y="368" class="t-lbl">不可重试错误立即停止</text>
+
+  <circle cx="394" cy="364" r="4.5" fill="#f59e0b" />
+  <text x="406" y="368" class="t-lbl">流中投机预取与并发执行</text>
+
+  <circle cx="566" cy="364" r="4.5" fill="#60a5fa" />
+  <text x="578" y="368" class="t-lbl">前缀缓存与连接池自愈</text>
+</svg>

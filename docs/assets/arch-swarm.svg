@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 390" width="1040" height="390" role="img" aria-label="Trina Swarm 多 Worker 编排与战术分身架构图">
+  <defs>
+    <style>
+      .t-head { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; letter-spacing: 0.7px; }
+      .t-node { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 13px; font-weight: 600; fill: #e2e8f0; }
+      .t-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #e2e8f0; }
+      .t-chip { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; fill: #94a3b8; }
+      .t-sub  { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #94a3b8; }
+      .t-lbl  { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 11px; fill: #94a3b8; }
+    </style>
+    <marker id="arrGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+    </marker>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2dd4bf" />
+    </marker>
+    <marker id="arrPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa" />
+    </marker>
+  </defs>
+
+  <rect width="1040" height="390" rx="14" fill="#0d1017" />
+
+  <!-- LEFT PANEL: Commander & Planner -->
+  <rect x="32" y="26" width="258" height="304" rx="14" fill="#121621" stroke="#2a3142" stroke-width="1.2" />
+  <text x="52" y="54" class="t-head" fill="#a78bfa">COMMANDER &amp; PLANNER</text>
+
+  <g transform="translate(50, 76)">
+    <rect width="222" height="58" rx="9" fill="#1a1629" stroke="#4c3380" stroke-width="1" />
+    <text x="14" y="25" class="t-node" fill="#ddd6fe">Commander 主控</text>
+    <text x="14" y="45" class="t-sub">拆解独立分支 · 回收核验证据</text>
+  </g>
+  <g transform="translate(50, 148)">
+    <rect width="222" height="58" rx="9" fill="#171c29" stroke="#2d364a" stroke-width="1" />
+    <text x="14" y="25" class="t-node">事件驱动 Planner</text>
+    <text x="14" y="45" class="t-sub">仅在事实修订时推进调度</text>
+  </g>
+  <g transform="translate(50, 220)">
+    <rect width="222" height="58" rx="9" fill="#141925" stroke="#334155" stroke-dasharray="4 4" stroke-width="1" />
+    <text x="14" y="25" class="t-mono">FGS 事实种子</text>
+    <text x="14" y="45" class="t-sub">仅转发来源、相关性与索引</text>
+  </g>
+  <text x="161" y="310" class="t-sub" text-anchor="middle">不同任务事实默认隔离</text>
+
+  <!-- Arrow Left -> Center -->
+  <line x1="290" y1="168" x2="354" y2="168" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arrGray)" />
+  <text x="322" y="158" class="t-lbl" text-anchor="middle">派发</text>
+
+  <!-- CENTER PANEL: Intent Queue -->
+  <rect x="360" y="64" width="252" height="216" rx="14" fill="#131726" stroke="#334155" stroke-width="1.2" />
+  <text x="380" y="92" class="t-head" fill="#60a5fa">INTENT QUEUE</text>
+
+  <g transform="translate(378, 110)">
+    <rect width="216" height="42" rx="8" fill="#18202c" stroke="#334155" stroke-width="1" />
+    <text x="108" y="26" class="t-node" text-anchor="middle">任务签名去重 · 依赖拓扑</text>
+  </g>
+  <g transform="translate(378, 162)">
+    <rect width="216" height="42" rx="8" fill="#18202c" stroke="#334155" stroke-width="1" />
+    <text x="108" y="26" class="t-node" text-anchor="middle">并发配额 · 租约超时回收</text>
+  </g>
+  <g transform="translate(378, 214)">
+    <rect width="216" height="42" rx="8" fill="#142334" stroke="#2563eb" stroke-width="1" />
+    <text x="108" y="26" class="t-mono" fill="#93c5fd" text-anchor="middle">events.sqlite3 游标驱动</text>
+  </g>
+
+  <!-- Arrows Center -> Right (Two Clean Branches) -->
+  <path d="M 612 140 L 646 140 Q 654 140 654 132 L 654 114 Q 654 106 662 106 L 684 106" fill="none" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arrTeal)" />
+  <text x="654" y="96" class="t-lbl" fill="#5eead4" text-anchor="middle">深度</text>
+
+  <path d="M 612 206 L 646 206 Q 654 206 654 214 L 654 236 Q 654 244 662 244 L 684 244" fill="none" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrPurple)" />
+  <text x="654" y="262" class="t-lbl" fill="#c4b5fd" text-anchor="middle">短平快</text>
+
+  <!-- RIGHT PANEL: Isolated Workers -->
+  <rect x="690" y="26" width="318" height="304" rx="14" fill="#15130f" stroke="#5b4319" stroke-width="1.2" />
+  <text x="710" y="54" class="t-head" fill="#f59e0b">ISOLATED WORKER POOL</text>
+
+  <g transform="translate(708, 76)">
+    <rect width="282" height="92" rx="10" fill="#112224" stroke="#1b5e54" stroke-width="1.1" />
+    <text x="16" y="27" class="t-node" fill="#5eead4">Standard Workers（深度隔离）</text>
+    <text x="16" y="48" class="t-sub">独立 AgentRuntime + RunState + 独立模型</text>
+    <text x="16" y="68" class="t-sub">按路由动态绑定 Web / Binary / Code 工具</text>
+  </g>
+
+  <g transform="translate(708, 194)">
+    <rect width="282" height="106" rx="10" fill="#1b1529" stroke="#6d28d9" stroke-width="1.1" />
+    <text x="16" y="27" class="t-mono" fill="#c4b5fd">mode="tactical"</text>
+    <rect x="198" y="12" width="72" height="22" rx="5" fill="#130f1e" stroke="#6d28d9" stroke-width="0.8" />
+    <text x="234" y="27" class="t-chip" fill="#ddd6fe" text-anchor="middle">8 步短命</text>
+    <text x="16" y="52" class="t-sub">禁止子队列二次裂变 · 轻装探针</text>
+    <text x="16" y="72" class="t-sub">客观 verified_facts 自动幂等回填父状态</text>
+    <text x="16" y="91" class="t-chip">统一结果契约：status / evidence_refs / failed_paths</text>
+  </g>
+
+  <!-- Legend -->
+  <line x1="36" y1="364" x2="62" y2="364" stroke="#2dd4bf" stroke-width="1.5" marker-end="url(#arrTeal)" />
+  <text x="70" y="368" class="t-lbl">标准深度分支</text>
+
+  <line x1="176" y1="364" x2="202" y2="364" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrPurple)" />
+  <text x="210" y="368" class="t-lbl">战术短命探针（tactical）</text>
+
+  <circle cx="378" cy="364" r="4.5" fill="#60a5fa" />
+  <text x="390" y="368" class="t-lbl">Intent 依赖队列与事件驱动</text>
+
+  <circle cx="566" cy="364" r="4.5" fill="#f59e0b" />
+  <text x="578" y="368" class="t-lbl">独立沙箱状态与统一结果契约</text>
+</svg>

@@ -42,16 +42,28 @@ README 采用“项目定位、文档导航、运行架构、使用说明与能�
 
 Trina 将一次任务拆分为 **入口与控制 → 统一运行时与断连恢复 → 确定性执行控制 → 能力与技能适配 → SQLite WAL 双图持久化与交付** 五层。`AgentRuntime` / `ChatAgent` 负责流式推理、断连自动重连（`Retry-After` + 指数退避 + Jitter）与批量并发动作；`SwarmRuntime` 负责事件驱动调度与标准/战术 Worker 编排；所有动作经 `ToolRegistry` / `AuthorizationController` / `ScopeGuard` 确定性拦截并写入 SHA-256 `AuditLog`，结果实时增量落盘至 `RunState`、`events.sqlite3` 与 ARTEX 风格双图库 `engagement.sqlite3`。
 
-### 总体分层与执行闭环
+### 总体运行与护栏门禁
 
 <p align="center">
-  <img src="docs/assets/trina-architecture.svg" alt="Trina 总体分层与执行闭环架构图" width="100%" />
+  <img src="docs/assets/arch-overview.svg" alt="Trina 总体运行与护栏门禁架构图" width="100%" />
 </p>
 
-### Swarm 多 Worker 协作与双图持久化
+### 流式推理、断连恢复与并发执行
 
 <p align="center">
-  <img src="docs/assets/trina-swarm-persistence.svg" alt="Trina Swarm 多 Worker 协作与双图持久化架构图" width="100%" />
+  <img src="docs/assets/arch-reconnect.svg" alt="Trina 流式推理、断连恢复与并发执行架构图" width="100%" />
+</p>
+
+### Swarm 多 Worker 编排与战术分身
+
+<p align="center">
+  <img src="docs/assets/arch-swarm.svg" alt="Trina Swarm 多 Worker 编排与战术分身架构图" width="100%" />
+</p>
+
+### SQLite WAL 双图持久化与复核闭环
+
+<p align="center">
+  <img src="docs/assets/arch-persistence.svg" alt="Trina SQLite WAL 双图持久化与复核闭环架构图" width="100%" />
 </p>
 
 | 闭环阶段 | 核心载体 | 关键保障 |
