@@ -3,6 +3,7 @@
 本目录按编号保存 Trina 的架构决定。最早记录描述当时的实现和取舍，后续 ADR 注明发生的变化。
 
 - [ADR 总索引](../design/README.md#adr-一览)
+- [ADR-0050 纯 Python `pi-agent-core` 内核底座与 Saturn 风格六维模型能力体检](0050-pi-core-kernel-and-saturn-model-probe.md)
 - [ADR-0049 精简系统提示词、ARTEX 风格双图持久化与代理自环隔离](0049-lean-system-prompt-and-engagement-persistence.md)
 - [ADR-0048 首页标志：睡莲月牙与白色字标](0048-home-mark-lotus-and-wordmark.md)
 - [ADR-0047 终端底栏的信息架构](0047-terminal-bottom-bar-information-architecture.md)

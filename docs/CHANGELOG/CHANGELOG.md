@@ -1,5 +1,10 @@
 # Trina 更新日志
 
+## 0.6.30 · 2026-12-14 · 纯 Python `pi-agent-core` 内核底座与 Saturn 风格六维模型能力体检
+
+- **纯 Python `pi-agent-core` 内核（ADR-0050）**：新增 `trina/pi_core.py`（`PiEventStream` 标准生命周期事件流、`SteeringQueue` 批内实时转向跳过冗余工具、`FollowUpQueue` 尾随自动续跑）并集成进 `AgentRuntime`，零 Node/IPC 开销，保持 `< 0.7s` 冷启动。
+- **Saturn 风格模型接入与六维能力体检**：新增 `trina/model_probe.py` 与 `/model check [profile]` 命令，并在 `/model add` / 编辑表单集成连通性、`/v1/models` 目录、SSE 首字延迟（TTFT）、1-Tool 原生 Tool Calling 探针、思考链检测与精准排障建议。
+
 ## 0.6.29 · 2026-12-14 · 商用级断连重试与 Saturn 风格矢量 SVG 架构图
 
 - **统一断连重试闭环**：`ChatAgent` 与 `PentestAgent` 统一接入最多 5 次自动重连（`Retry-After` 秒数/日期解析 + 截断指数退避 + Jitter 抖动），支持 SSE 流中断连自动清理半截草稿、不重复追加消息保护 KV Cache，退避期间按 `Esc`/`Ctrl+C` 瞬时取消并通过 `model.retry` 实时反馈状态栏进度。

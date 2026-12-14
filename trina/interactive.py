@@ -1265,7 +1265,7 @@ class Console:
                 self._model_manager().set_context_window(args[1])
                 self._emit(f"上下文窗口已设为 {llm.effective_context_window:,}")
             return
-        if args[0] in ("add", "edit", "remove", "test", "keys", "use"):
+        if args[0] in ("add", "edit", "remove", "test", "check", "probe", "keys", "use"):
             manager = self._model_manager()
             if args[0] == "add":
                 manager.add(args[1] if len(args) > 1 else "")
@@ -1273,11 +1273,11 @@ class Console:
                 manager.edit(args[1] if len(args) > 1 else "")
             elif args[0] == "remove":
                 manager.remove(args[1] if len(args) > 1 else "")
-            elif args[0] == "test":
+            elif args[0] in ("test", "check", "probe"):
                 if len(args) > 1 and args[1] not in manager.store.profiles:
                     raise ValueError("供应商不存在")
                 item = manager.store.profiles[args[1]] if len(args) > 1 else manager.current()
-                self._emit(manager.test_connection(item))
+                self._emit(manager.test_connection(item) if args[0] == "test" else manager.check_model(item))
             elif len(args) > 1:
                 manager.use(args[1])
             else:

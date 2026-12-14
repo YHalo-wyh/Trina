@@ -374,12 +374,21 @@ class ModelManager:
             if not api:
                 return None
             draft.base_url, draft.api = normalize_endpoint(draft.base_url, api)
-            selected = self.choose("供应商配置", [ChoiceSpec("save", "保存"), ChoiceSpec("test", "测试连通性"), ChoiceSpec("model", "验证 Key 和模型"), ChoiceSpec("back", "取消")])
+            selected = self.choose("供应商配置", [
+                ChoiceSpec("save", "保存"),
+                ChoiceSpec("check", "全维度能力体检（SSE + Tools + TTFT）"),
+                ChoiceSpec("test", "测试连通性"),
+                ChoiceSpec("model", "快速验证 Key 和模型"),
+                ChoiceSpec("back", "取消"),
+            ])
             if selected == "save":
                 return draft
             if selected in (None, "back"):
                 return None
-            self.emit(self.test_model(draft) if selected == "model" else self.test_connection(draft))
+            if selected == "check":
+                self.emit(self.check_model(draft))
+            else:
+                self.emit(self.test_model(draft) if selected == "model" else self.test_connection(draft))
 
     def add(self, provider_id: str = "", *, activate: bool = True) -> None:
         selected = provider_id or self.choose("供应商预设", [ChoiceSpec("custom", "自定义请求地址")] + [ChoiceSpec(p.id, f"{p.name} · {p.group}") for p in PRESETS])
@@ -427,9 +436,35 @@ class ModelManager:
         return self._backend_for(item).check_connectivity()[1]
 
     def test_model(self, item: ProviderProfile) -> str:
+        from .model_probe import probe_provider_model
         item.validate()
-        response = self._backend_for(item).complete("", "Reply with OK.", max_tokens=128)
-        return f"模型验证通过 · {item.model} · {response.duration:.2f}s" if response.ok else f"模型验证失败：{response.error}"
+        backend = self._backend_for(item)
+        report = probe_provider_model(
+            backend,
+            provider_id=item.id,
+            base_url=item.base_url,
+            model=item.model,
+            api=item.api,
+            context_window=item.context_window,
+            check_catalog=False,
+        )
+        return report.format_brief()
+
+    def check_model(self, item: ProviderProfile) -> str:
+        """Saturn 风格全维度能力体检（连通性/目录 + SSE/TTFT + Native Tools + 思考链 + 排障建议）。"""
+        from .model_probe import probe_provider_model
+        item.validate()
+        backend = self._backend_for(item)
+        report = probe_provider_model(
+            backend,
+            provider_id=item.id,
+            base_url=item.base_url,
+            model=item.model,
+            api=item.api,
+            context_window=item.context_window,
+            check_catalog=True,
+        )
+        return report.format_report()
 
     def pick_model(self, item: ProviderProfile) -> str | None:
         preset = PRESET_BY_ID.get(item.provider)

@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from ..llm.base import LLMResponse
+from ..pi_core import FollowUpQueue, PiEventStream, PiListener, SteeringQueue
 from ..tools.schema import FINISH_TOOL_NAME, parse_arguments
 
 
@@ -70,7 +71,10 @@ class AgentRuntime:
                  record_response: Callable | None = None, observe: Callable | None = None,
                  say: Callable | None = None, interrupted: Callable | None = None,
                  start_execute: Callable | None = None, can_parallel: Callable | None = None,
-                 parallel_limit: int = 1, resume: Callable | None = None, emit: Callable | None = None):
+                 parallel_limit: int = 1, resume: Callable | None = None, emit: Callable | None = None,
+                 pi_stream: PiEventStream | None = None,
+                 steering: SteeringQueue | None = None,
+                 followup: FollowUpQueue | None = None):
         if type(max_steps) is not int or max_steps < 0:
             raise ValueError("max_steps 必须为非负整数，0 不限制")
         if type(parallel_limit) is not int or not 1 <= parallel_limit <= 16:
@@ -83,114 +87,197 @@ class AgentRuntime:
         self.parallel_limit = parallel_limit
         self.resume = resume or (lambda **kwargs: False)
         self.emit = emit or (lambda *args, **kwargs: None)
+        self.pi_stream = pi_stream or PiEventStream()
+        self.steering = steering or SteeringQueue()
+        self.followup = followup or FollowUpQueue()
         self.steps = self.rounds = 0
+
+    def subscribe(self, listener: PiListener) -> Callable[[], None]:
+        """订阅 pi-agent-core 标准生命周期事件流。"""
+        return self.pi_stream.subscribe(listener)
+
+    def steer(self, text: str) -> None:
+        """向高优转向队列投递指令，在当前工具边界立即打断后续冗余调用。"""
+        self.steering.push(text)
+
+    def follow_up(self, text: str) -> None:
+        """向尾随队列投递指令，在当前轮准备结束时无缝续跑。"""
+        self.followup.push(text)
+
+    def _drain_steering(self, turn: int) -> bool:
+        items = self.steering.drain()
+        if not items:
+            return False
+        for item in items:
+            self.messages.append({"role": item["role"], "content": item["content"]})
+            self.pi_stream.emit("steering_injected", turn=turn, content=item["content"])
+        return True
+
+    def _drain_followup(self, turn: int) -> bool:
+        items = self.followup.drain()
+        if not items:
+            return False
+        for item in items:
+            self.messages.append({"role": item["role"], "content": item["content"]})
+            self.pi_stream.emit("followup_injected", turn=turn, content=item["content"])
+        return True
 
     def run(self) -> ActionOutcome:
         last = ActionOutcome()
-        while not self.max_steps or (self.steps < self.max_steps and self.rounds < self.max_steps):
-            self.resume(wait=False)
-            self.rounds += 1
-            response = self.request(self.steps + 1, self.rounds)
-            if response is None:
-                return ActionOutcome(stop=True)
-            if response is RETRY:
-                continue
-            actions, note = decode_batch(response, self.native(), self.decode_text)
-            calls = list(response.tool_calls) if self.native() else []
-            message: dict[str, Any] = {"role": "assistant", "content": response.text}
-            if calls:
-                message["tool_calls"] = [call.to_dict() for call in calls]
-            if response.reasoning:
-                message["reasoning_content"] = response.reasoning
-            self.messages.append(message)
-            if self.record_response:
-                self.record_response(response)
-            if not actions:
-                # 对话正文与任务协议恢复分别由适配器判断。
-                outcome = self.say(note, response) if self.say else ActionOutcome(answer=note, stop=True)
-                if outcome.stop:
-                    if self.resume(wait=True):
-                        continue
-                    return outcome
-                continue
-            if note and self.say:
-                self.say(note, response, interim=True)
-            outcomes: dict[int, ActionOutcome] = {}
-            stopping = False
-            cancellation = ""
-            def record(item: RuntimeAction, outcome: ActionOutcome) -> None:
-                nonlocal last, stopping
-                outcomes[item.position] = outcome
-                if outcome.stop or not stopping:
-                    last = outcome
-                stopping = stopping or outcome.stop
-                if item.call_id:
-                    tool_message = {
-                        "role": "tool", "tool_call_id": item.call_id,
-                        "content": outcome.observation[:4000],
-                    }
-                    self.messages.append(tool_message)
-                else:
-                    tool_message = {"role": "user", "content": "[工具结果] " + outcome.observation}
-                    if not outcome.stop:
-                        self.messages.append(tool_message)
-                if self.observe:
-                    from ..execution_timeline import phase
-                    with phase(self.emit, "result_delivery", call_id=item.call_id):
-                        self.observe(item, outcome, tool_message)
+        self.pi_stream.emit("agent_start", turn=0, max_steps=self.max_steps)
+        try:
+            while not self.max_steps or (self.steps < self.max_steps and self.rounds < self.max_steps):
+                self.resume(wait=False)
+                self._drain_steering(self.rounds)
+                self.rounds += 1
+                self.pi_stream.emit("turn_start", turn=self.rounds, step=self.steps + 1)
+                self.pi_stream.emit("message_start", turn=self.rounds, role="assistant")
+                response = self.request(self.steps + 1, self.rounds)
+                if response is None:
+                    self.pi_stream.emit("turn_end", turn=self.rounds, stopped=True, reason="empty_response")
+                    return ActionOutcome(stop=True)
+                if response is RETRY:
+                    self.pi_stream.emit("turn_end", turn=self.rounds, retry=True)
+                    continue
+                actions, note = decode_batch(response, self.native(), self.decode_text)
+                calls = list(response.tool_calls) if self.native() else []
+                message: dict[str, Any] = {"role": "assistant", "content": response.text}
+                if calls:
+                    message["tool_calls"] = [call.to_dict() for call in calls]
+                if response.reasoning:
+                    message["reasoning_content"] = response.reasoning
+                self.messages.append(message)
+                self.pi_stream.emit(
+                    "message_end",
+                    turn=self.rounds,
+                    role="assistant",
+                    tool_calls=len(calls),
+                    chars=len(response.text or ""),
+                )
+                if self.record_response:
+                    self.record_response(response)
+                if not actions:
+                    # 对话正文与任务协议恢复分别由适配器判断。
+                    outcome = self.say(note, response) if self.say else ActionOutcome(answer=note, stop=True)
+                    if outcome.stop:
+                        if self._drain_followup(self.rounds) or self.resume(wait=True):
+                            self.pi_stream.emit("turn_end", turn=self.rounds, continued=True)
+                            continue
+                        self.pi_stream.emit("turn_end", turn=self.rounds, stopped=True)
+                        return outcome
+                    self.pi_stream.emit("turn_end", turn=self.rounds, continued=True)
+                    continue
+                if note and self.say:
+                    self.say(note, response, interim=True)
+                outcomes: dict[int, ActionOutcome] = {}
+                stopping = False
+                cancellation = ""
+                steered = False
 
-            cursor = 0
-            while cursor < len(actions):
-                item = actions[cursor]
-                cancellation = cancellation or self.interrupted()
-                reason = cancellation
-                if stopping or reason or (self.max_steps and self.steps >= self.max_steps):
-                    outcome = ActionOutcome(observation=reason or "未执行：本轮已停止或达到执行上限", ok=False)
-                elif any(not outcomes[index].ok for index in item.dependencies):
-                    outcome = ActionOutcome(observation="未执行：依赖调用失败或未执行", ok=False)
-                elif self._parallel_candidate(item, outcomes):
-                    pending: list[tuple[RuntimeAction, Callable[[], ActionOutcome]]] = []
-                    while cursor < len(actions) and len(pending) < self.parallel_limit:
-                        candidate = actions[cursor]
-                        if not self._parallel_candidate(candidate, outcomes):
-                            break
-                        if self.max_steps and self.steps >= self.max_steps:
-                            break
-                        self.steps += 1
-                        try:
-                            completion = self.start_execute(
-                                candidate.action, self.steps, response,
-                                llm_seconds=response.duration if candidate.position == 1 else 0.0,
+                def record(item: RuntimeAction, outcome: ActionOutcome) -> None:
+                    nonlocal last, stopping
+                    outcomes[item.position] = outcome
+                    if outcome.stop or not stopping:
+                        last = outcome
+                    stopping = stopping or outcome.stop
+                    if item.call_id:
+                        tool_message = {
+                            "role": "tool", "tool_call_id": item.call_id,
+                            "content": outcome.observation[:4000],
+                        }
+                        self.messages.append(tool_message)
+                    else:
+                        tool_message = {"role": "user", "content": "[工具结果] " + outcome.observation}
+                        if not outcome.stop:
+                            self.messages.append(tool_message)
+                    self.pi_stream.emit(
+                        "tool_execution_end",
+                        turn=self.rounds,
+                        position=item.position,
+                        call_id=item.call_id,
+                        tool=str(item.action.get("action") or ("final" if "final" in item.action else "")),
+                        ok=outcome.ok,
+                    )
+                    if self.observe:
+                        from ..execution_timeline import phase
+                        with phase(self.emit, "result_delivery", call_id=item.call_id):
+                            self.observe(item, outcome, tool_message)
+
+                cursor = 0
+                while cursor < len(actions):
+                    item = actions[cursor]
+                    cancellation = cancellation or self.interrupted()
+                    if not steered and self.steering.has_pending():
+                        steered = True
+                    reason = cancellation or ("未执行：收到用户转向指令" if steered else "")
+                    if stopping or reason or (self.max_steps and self.steps >= self.max_steps):
+                        outcome = ActionOutcome(observation=reason or "未执行：本轮已停止或达到执行上限", ok=False)
+                    elif any(not outcomes[index].ok for index in item.dependencies):
+                        outcome = ActionOutcome(observation="未执行：依赖调用失败或未执行", ok=False)
+                    elif self._parallel_candidate(item, outcomes):
+                        pending: list[tuple[RuntimeAction, Callable[[], ActionOutcome]]] = []
+                        while cursor < len(actions) and len(pending) < self.parallel_limit:
+                            candidate = actions[cursor]
+                            if not self._parallel_candidate(candidate, outcomes):
+                                break
+                            if self.max_steps and self.steps >= self.max_steps:
+                                break
+                            self.steps += 1
+                            self.pi_stream.emit(
+                                "tool_execution_start",
+                                turn=self.rounds,
+                                position=candidate.position,
                                 call_id=candidate.call_id,
+                                tool=str(candidate.action.get("action") or ""),
+                                parallel=True,
                             )
-                        except Exception as exc:  # noqa: BLE001 - 单个提交失败不能阻塞同批独立动作
-                            failure = ActionOutcome(
-                                observation=f"工具提交失败：{type(exc).__name__}: {exc}", ok=False,
-                            )
-                            completion = lambda failure=failure: failure
-                        pending.append((candidate, completion))
-                        cursor += 1
-                    for candidate, completion in pending:
-                        try:
-                            outcome = completion()
-                        except Exception as exc:  # noqa: BLE001 - 单个结果失败不能吞掉其余回执
-                            outcome = ActionOutcome(
-                                observation=f"工具结果归并失败：{type(exc).__name__}: {exc}", ok=False,
-                            )
-                        record(candidate, outcome)
-                    continue
-                else:
-                    self.steps += 1
-                    outcome = self.execute(item.action, self.steps, response,
-                                           llm_seconds=response.duration if item.position == 1 else 0.0,
-                                           call_id=item.call_id)
-                record(item, outcome)
-                cursor += 1
-            if stopping:
-                if not cancellation and self.resume(wait=True):
-                    continue
-                return last
-        return last
+                            try:
+                                completion = self.start_execute(
+                                    candidate.action, self.steps, response,
+                                    llm_seconds=response.duration if candidate.position == 1 else 0.0,
+                                    call_id=candidate.call_id,
+                                )
+                            except Exception as exc:  # noqa: BLE001 - 单个提交失败不能阻塞同批独立动作
+                                failure = ActionOutcome(
+                                    observation=f"工具提交失败：{type(exc).__name__}: {exc}", ok=False,
+                                )
+                                completion = lambda failure=failure: failure
+                            pending.append((candidate, completion))
+                            cursor += 1
+                        for candidate, completion in pending:
+                            try:
+                                outcome = completion()
+                            except Exception as exc:  # noqa: BLE001 - 单个结果失败不能吞掉其余回执
+                                outcome = ActionOutcome(
+                                    observation=f"工具结果归并失败：{type(exc).__name__}: {exc}", ok=False,
+                                )
+                            record(candidate, outcome)
+                        continue
+                    else:
+                        self.steps += 1
+                        self.pi_stream.emit(
+                            "tool_execution_start",
+                            turn=self.rounds,
+                            position=item.position,
+                            call_id=item.call_id,
+                            tool=str(item.action.get("action") or ("final" if "final" in item.action else "")),
+                            parallel=False,
+                        )
+                        outcome = self.execute(item.action, self.steps, response,
+                                               llm_seconds=response.duration if item.position == 1 else 0.0,
+                                               call_id=item.call_id)
+                    record(item, outcome)
+                    cursor += 1
+                if steered:
+                    self._drain_steering(self.rounds)
+                self.pi_stream.emit("turn_end", turn=self.rounds, stopped=stopping, steered=steered)
+                if stopping:
+                    if not cancellation and (self._drain_followup(self.rounds) or self.resume(wait=True)):
+                        continue
+                    return last
+            return last
+        finally:
+            self.pi_stream.emit("agent_end", turn=self.rounds, steps=self.steps)
 
     def _parallel_candidate(self, item: RuntimeAction, outcomes: dict[int, ActionOutcome]) -> bool:
         """只并发适配器明确标记且所有声明依赖已经成功完成的动作。"""
