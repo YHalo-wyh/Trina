@@ -354,14 +354,9 @@ class TestScopeAwareToolBehaviour(unittest.TestCase):
                 self.assertNotIn("target", spec.params)
                 self.assertNotIn("url", spec.params)
                 continue
-            if spec.category == "binary":
-                self.assertNotIn("target", spec.params)
-                self.assertNotIn("url", spec.params)
-                self.assertTrue("path" in spec.params or "session_id" in spec.params)
-                continue
             if spec.category == "browser":
-                self.assertNotIn("target", spec.params)
-                self.assertTrue("url" in spec.params or "session_id" in spec.params)
+                self.assertEqual(name, "browser")
+                self.assertEqual(set(spec.params), {"action", "path", "width", "height"})
                 continue
             if spec.category == "benchmark":
                 self.assertIn("action", spec.params)

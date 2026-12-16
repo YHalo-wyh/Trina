@@ -150,8 +150,6 @@ class WorkspaceToolTests(unittest.TestCase):
             self.assertTrue("发生变化" in failed.error or "匹配次数为 0" in failed.error)
         finally:
             other.extra["background_jobs"].close()
-            other.extra["binary_sessions"].close()
-            other.extra["browser_sessions"].close()
 
     def test_read_many_keeps_short_ctf_sources_in_one_observation(self):
         for name, text in (("README.md", "# fixture\nread me\n"), ("challenge.py", "print('candidate')\n"),

@@ -68,10 +68,8 @@ class TestParseAction(unittest.TestCase):
                                tool_names=("http_fingerprint", "sqli_test"), categories=("web", "browser"))
         self.assertIn("Binary/Pwn/Reverse", binary)
         self.assertIn("Web/API", web)
-        self.assertIn("确认文件类型", binary)
-        self.assertIn("Pwn execution guidance", binary)
-        self.assertIn("完整候选", binary)
-        self.assertIn("第一轮先运行一次", binary)
+        self.assertIn("已下线", binary)
+        self.assertNotIn("Pwn execution guidance", binary)
         self.assertIn("HTTP/API 入口", web)
         ctf = infer_task_route("读取 challenge.py 并用 verifier.py 校验 flag", "127.0.0.1")
         self.assertIn("CTF 文件题", ctf)
@@ -448,38 +446,6 @@ class TestReActLoop(unittest.TestCase):
         script_path.write_text(json.dumps({"steps": script}, ensure_ascii=False), encoding="utf-8")
         backend = ReplayBackend(LLMConfig(backend="replay", replay_script=str(script_path)))
         return PentestAgent(self.cfg, registry=ToolRegistry(tools or [_FakeTool(), _LeakTool(), _SqliTool()]), backend=backend)
-
-    def test_binary_prefetch_runs_provided_pwn_script_before_model(self):
-        """Pwn 题先取得真实脚本回执，再把结果交给首轮模型。"""
-        from trina.tools import build_registry
-
-        project = Path(self.tmp.name) / "pwn-project"
-        project.mkdir()
-        (project / "README.md").write_text("run exploit.py", encoding="utf-8")
-        (project / "pwn1").write_bytes(b"ELF test fixture")
-        (project / "exploit.py").write_text("print('flag{preflight}')\n", encoding="utf-8")
-        script_path = Path(self.tmp.name) / "preflight-replay.yaml"
-        script_path.write_text(json.dumps({"steps": [
-            {"response": '{"final":{"status":"success","summary":"预执行回执已取得"}}'},
-        ]}, ensure_ascii=False), encoding="utf-8")
-        cfg = self.cfg.with_overrides(llm__replay_script=str(script_path), llm__backend="replay")
-        original_cwd = Path.cwd()
-        os.chdir(project)
-        try:
-            agent = PentestAgent(cfg, registry=build_registry(), backend=ReplayBackend(cfg.llm))
-            state = agent.run(
-                "file://pwn1",
-                goal="解决本地 pwn 题，目录提供 exploit.py，优先运行并验证 flag",
-                max_steps=1,
-                max_seconds=15,
-                run_id="binary-preflight",
-            )
-        finally:
-            os.chdir(original_cwd)
-        self.assertEqual(state.status, "success")
-        self.assertEqual([item["value"] for item in state.flags], ["flag{preflight}"])
-        self.assertTrue(any("已先运行题目提供的 exploit.py" in item.get("text", "") for item in state.timeline))
-        self.assertEqual(state.counters["llm_calls"], 1)
 
     def test_full_loop_reaches_success(self):
         agent = self._agent(

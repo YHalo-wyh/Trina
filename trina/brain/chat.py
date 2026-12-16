@@ -187,8 +187,6 @@ class ChatAgent:
                 self._restore(resume_data)
             except Exception:
                 self.ctx.extra["background_jobs"].close()
-                self.ctx.extra["binary_sessions"].close()
-                self.ctx.extra["browser_sessions"].close()
                 self._file_lock.close()
                 raise
 
@@ -242,6 +240,7 @@ class ChatAgent:
         self.context.remember_user(text)
         self.last_reply_streamed = False
         self._initialize_messages()
+        self._sync_preview()
         self.audit.append("chat.user", decision="allow", message=text[:400])
         self.ctx.emit("user.message", text=text)
         self.logger(f"[用户] {text}")
@@ -409,6 +408,27 @@ class ChatAgent:
         return self._summarize_budget_exhaustion(runtime.steps)
 
     # ------------------------------------------------------------------ 内部
+    def _sync_preview(self) -> None:
+        """逐轮切换预览，保留其余工具的冻结前缀及当前执行白名单。"""
+        from ..tools.profile import needs_preview
+        from .prompts import infer_task_route_key
+
+        enabled = False
+        if self.registry.get("browser") and self.config.browser.enabled and self.config.scope.full_trust:
+            route = infer_task_route_key(
+                self.current_request, self.state.target,
+                tool_names=self.registry.names(), categories=self.registry.by_category(),
+            )
+            enabled = route == "web" or (
+                route in {"general", "code"} and needs_preview(self.current_request, self.state.target)
+            )
+        for names in (self._contract_tool_names, self.ctx.extra["tool_allowlist"]):
+            if enabled:
+                names.add("browser")
+            else:
+                names.discard("browser")
+        self.ctx.extra["tool_route_browser"] = enabled
+
     def _initialize_messages(self) -> None:
         """固定 system 与初始运行合同只写一次，后续严格追加，稳定缓存前缀。"""
         if self._messages_ready:
@@ -416,7 +436,6 @@ class ChatAgent:
         hidden_tools = () if self.ctx.extra.get("subworkers") else ("worker_tasks",)
         from .prompts import build_runtime_context
         from .prompts import infer_task_route, infer_task_route_key
-        from .binary_prompt import role_for_registry
         from ..worker_roles import WORKER_ROLES
         protocol = "native" if self._native_tools_enabled() else "json"
         task_route_key = infer_task_route_key(
@@ -425,19 +444,17 @@ class ChatAgent:
             tool_names=self.registry.names(),
             categories=self.registry.by_category().keys(),
         )
-        browser_needed = any(term in f"{self.current_request} {self.state.target}".casefold()
-                            for term in ("browser", "playwright", "浏览器", "网页交互"))
         terminal_session_needed = any(term in f"{self.current_request} {self.state.target}".casefold()
                                      for term in ("后台", "后台执行", "等待期间", "启动测试程序", "作业", "background", "job_id", "terminal_status", "terminal_start"))
         from ..tools.profile import visible_tool_names
-        visible_names = visible_tool_names(self.registry, task_route_key, browser=browser_needed,
+        visible_names = visible_tool_names(self.registry, task_route_key, browser=False,
                                            terminal_session=terminal_session_needed) - set(hidden_tools)
         self._contract_tool_names = visible_names
         self.ctx.extra["tool_allowlist"] = set(visible_names)
         self.ctx.extra["tool_route"] = task_route_key
-        self.ctx.extra["tool_route_browser"] = browser_needed
+        self.ctx.extra["tool_route_browser"] = False
         self.ctx.extra["tool_route_terminal_session"] = terminal_session_needed
-        role = role_for_registry(self.registry, self.config.llm.role_profile, include=visible_names)
+        role = (self.config.llm.role_profile or "").strip()
         if self.worker_role != "commander":
             role += "\n\n# 当前 Worker\n" + WORKER_ROLES[self.worker_role][1]
         tool_block = self.registry.prompt_block(include=visible_names, exclude=hidden_tools)
@@ -497,6 +514,8 @@ class ChatAgent:
         )
         if status:
             runtime_parts.append(status)
+        if step == 1 and self.ctx.extra.get("tool_route_browser") and not self._native_tools_enabled():
+            runtime_parts.append(self.registry.prompt_block(include={"browser"}))
         if step == 1 and self.turns == 1 and code_route and "workspace_read_many" in self._contract_tool_names:
             project_index = _small_project_index(self.store.project)
             if project_index:
@@ -525,10 +544,12 @@ class ChatAgent:
                 self.ctx.extra["_frozen_schemas"] = frozen
             candidate_schemas = tool_schemas(
                 self.registry,
-                include=self.ctx.extra.get("tool_allowlist", ()),
+                include=set(self.ctx.extra.get("tool_allowlist", ())) - {"browser"},
                 exclude=() if self.ctx.extra.get("subworkers") else ("worker_tasks",),
             )
             tool_payload = frozen.freeze(candidate_schemas)
+            if tool_payload and "browser" in self.ctx.extra.get("tool_allowlist", ()):
+                tool_payload[-1:-1] = tool_schemas(self.registry, include={"browser"}, include_finish=False)
             self.ctx.extra["_chat_tool_payload"] = tool_payload
         from ..events import ModelEventStream
         self._message_id = uuid.uuid4().hex
@@ -774,8 +795,6 @@ class ChatAgent:
         from ..runtime_status import status_snapshot
         try:
             self.ctx.extra["background_jobs"].close()
-            self.ctx.extra["binary_sessions"].close()
-            self.ctx.extra["browser_sessions"].close()
             status_snapshot(self.ctx, turn=self.turns)
             self.save()
         finally:
@@ -799,8 +818,6 @@ class ChatAgent:
                              "tool_route_browser": bool(self.ctx.extra.get("tool_route_browser")),
                              "tool_route_terminal_session": bool(self.ctx.extra.get("tool_route_terminal_session")),
                              "history": self.history, "messages": self._messages, "state": self.state.to_dict(),
-                             "binary_sessions": self.ctx.extra["binary_sessions"].snapshot(),
-                             "browser_sessions": self.ctx.extra["browser_sessions"].snapshot(),
                              "todo": self.todo.snapshot(),
                              "completions": self.completions.snapshot(),
                              "hypotheses": self.ledger.to_dict(), "usage": self.usage.to_dict(),
@@ -845,10 +862,6 @@ class ChatAgent:
             raise ValueError("对话运行状态与 ID 不一致")
         self.ctx.state = self.state
         self.state.artifacts["events_path"] = str(self.events.path)
-        self.ctx.extra["binary_sessions"].previous = [{**row, "state": "EXPIRED", "live": False}
-                                                    for row in data.get("binary_sessions", [])]
-        self.ctx.extra["browser_sessions"].previous = [{**row, "state": "EXPIRED", "live": False}
-                                                       for row in data.get("browser_sessions", [])]
         self.todo.restore(data.get("todo"))
         self.history = data["history"]
         self._messages = data["messages"]
@@ -861,10 +874,14 @@ class ChatAgent:
             tool_names = {self.registry.resolve_name(name) for name in advertised}
             if "tool_allowlist" in data:
                 tool_names.intersection_update(self.registry.resolve_name(name) for name in data["tool_allowlist"])
+            # 历史合同保留暂缺的普通工具，实际权限仍取当前注册表交集。
+            tool_names = {name for name in tool_names
+                          if not name.startswith(("browser_", "binary_", "debug_"))
+                          and name not in {"browser", "api_recon_runtime"}}
             self._contract_tool_names = tool_names
             self.ctx.extra["tool_allowlist"] = tool_names.intersection(self.registry.names())
             self.ctx.extra["tool_route"] = str(data.get("tool_route") or "general")
-            self.ctx.extra["tool_route_browser"] = bool(data.get("tool_route_browser"))
+            self.ctx.extra["tool_route_browser"] = False
             self.ctx.extra["tool_route_terminal_session"] = bool(data.get("tool_route_terminal_session"))
         else:
             # 旧版 /ask 仅保存文本问答。首次普通请求会在合同之后继承这些消息。

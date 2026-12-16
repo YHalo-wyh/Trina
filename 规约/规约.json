@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.42",
+  "product_version": "0.6.43",
   "updated_at": "2026-11-28",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
@@ -282,7 +282,7 @@
       "title": "统一工具契约",
       "priority": "P0",
       "status": "implemented",
-      "implementation": ["trina/tools/registry.py", "trina/tools/__init__.py", "trina/tools/terminal.py", "trina/tools/workspace.py", "trina/tools/search.py", "trina/tools/git.py", "trina/tools/external.py", "trina/repo_ui.py", "trina/tools/binary.py", "trina/binary/models.py", "trina/binary/backends.py", "trina/binary/sessions.py"],
+      "implementation": ["trina/tools/registry.py", "trina/tools/__init__.py", "trina/tools/terminal.py", "trina/tools/workspace.py", "trina/tools/search.py", "trina/tools/git.py", "trina/tools/external.py", "trina/repo_ui.py", "trina/tools/profile.py", "trina/tools/browser.py", "trina/browser/preview.cjs"],
       "verification": ["V-CONTRACT", "V-TESTS"],
       "rules": [
         {
@@ -300,8 +300,8 @@
         {
           "id": "TR-05-R03",
           "level": "MUST",
-          "statement": "radare2 与 GDB 必须作为真实注册工具运行，按任务和能力租约隔离持久会话，显式区分文件偏移、静态 VA 与运行 VA；超时、释放、关闭或恢复时不得留下可复用旧进程。",
-          "tests": ["tests.test_binary.BinaryContractTests.test_real_registry_schemas_and_default_window", "tests.test_binary.BinaryContractTests.test_address_ref_keeps_offset_static_and_runtime_spaces_separate", "tests.test_binary.RealBinaryTests.test_real_static_dynamic_candidate_and_authoritative_local_verification", "tests.test_binary.RealBinaryTests.test_capability_release_and_tool_timeout_cancel_real_processes", "tests.test_binary.RealBinaryTests.test_two_workers_hold_distinct_debuggers_and_idle_expiration", "tests.test_binary.RealBinaryTests.test_chat_resume_expires_saved_handles_and_does_not_restart_processes"]
+          "statement": "移除旧原生二进制和浏览器会话工具。单一 browser 仅在 Web 或前端预览需求下挂载，拒绝受限模式、外部地址和项目外路径，恢复时重新判断可见性。",
+          "tests": ["tests.test_binary.RetiredToolsTests.test_retired_names_are_absent_from_registry_and_schemas", "tests.test_tool_profile.ToolProfileTests.test_browser_only_binds_for_web_or_preview", "tests.test_browser.BrowserToolTests.test_paths_and_size_are_checked_before_launch", "tests.test_browser.BrowserToolTests.test_restricted_and_disabled_reject_before_launch", "tests.test_browser.BrowserToolTests.test_snapshot_uses_fixed_driver_and_bounded_payload", "tests.test_browser.BrowserToolTests.test_chat_mounts_preview_only_for_the_current_turn"]
         },
         {
           "id": "TR-05-R04",

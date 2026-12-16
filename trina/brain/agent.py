@@ -448,11 +448,12 @@ class PentestAgent:
             tool_names=self.registry.names(),
             categories=self.registry.by_category().keys(),
         )
-        browser_needed = any(term in f"{goal} {target}".casefold()
-                            for term in ("browser", "playwright", "浏览器", "网页交互"))
+        from ..tools.profile import needs_preview, visible_tool_names
+        browser_needed = self.config.browser.enabled and self.config.scope.full_trust and (
+            task_route_key == "web" or needs_preview(goal, target)
+        )
         terminal_session_needed = any(term in f"{goal} {target}".casefold()
                                      for term in ("后台", "后台执行", "等待期间", "启动测试程序", "作业", "background", "job_id", "terminal_status", "terminal_start"))
-        from ..tools.profile import visible_tool_names
         visible_names = visible_tool_names(self.registry, task_route_key, browser=browser_needed,
                                            terminal_session=terminal_session_needed)
         # Swarm Worker 按需读取共享事实和待办前沿。它不会把共享事实写入当前
@@ -484,7 +485,7 @@ class PentestAgent:
             visible_names.difference_update({"list_goals", "prove_goal"})
         ctx.extra["tool_allowlist"] = set(visible_names)
         ctx.extra["tool_route"] = task_route_key
-        ctx.extra["tool_route_browser"] = browser_needed
+        ctx.extra["tool_route_browser"] = "browser" in visible_names
         ctx.extra["tool_route_terminal_session"] = terminal_session_needed
         frozen_schemas = FrozenToolSchemas()
         tool_payload: list[dict[str, Any]] | None = (
@@ -502,9 +503,7 @@ class PentestAgent:
             )
             state.note("protocol", f"使用原生工具调用（{len(tool_payload or [])} 个 schema，含 finish）")
         # ---- 提示词分层（P0）：Core/Role 进 system，任务契约进首条 user ----
-        from .binary_prompt import role_for_registry
-        role = role_for_registry(self.registry, str(getattr(self.config.llm, "role_profile", "") or ""),
-                                 include=visible_names)
+        role = str(self.config.llm.role_profile or "").strip()
         task_route = infer_task_route(
             goal=goal,
             target=target,
@@ -556,12 +555,9 @@ class PentestAgent:
         context = ConversationContext(ctx)
         context.remember_user(goal)
         observation = ""
-        binary_prefetch_context = ""
-        binary_script_paths: tuple[str, ...] = ()
-        binary_script_attempted = False
-        if (task_route_key in {"ctf", "binary", "code"} and "workspace_read_many" in visible_names and not state.steps
+        if (task_route_key in {"ctf", "code"} and "workspace_read_many" in visible_names and not state.steps
                 and not self.shared_context.get("worker_id") and not ctx.extra.get("subworkers")):
-            # 题目文件和 Binary 的首轮预取仍经 ToolRegistry、范围解析和审计。
+            # 项目文件的首轮预取仍经 ToolRegistry、范围解析和审计。
             # 只读取当前目录中明确存在的常见说明/脚本文件，避免模型先做低信息 ls/find。
             from pathlib import Path as _Path
             project_directory = _Path.cwd()
@@ -580,11 +576,6 @@ class PentestAgent:
                         item.name.startswith("test") or item.name.endswith(("_test.py", ".spec.ts", ".test.ts"))
                     )
                 )
-            elif task_route_key == "binary":
-                prefetch_candidates = [
-                    "README.md", "AGENTS.md", "exploit.py", "solve.py", "check.py",
-                    "verifier.py", "Dockerfile", "Makefile",
-                ]
             else:
                 prefetch_candidates = [
                     "README.md", "challenge.py", "verifier.py", "puzzle.py", "check.py", "verify.py",
@@ -605,53 +596,7 @@ class PentestAgent:
                     ctx,
                     call_id=f"prefetch-{run_id}",
                 )
-                if task_route_key == "binary" and prefetch.ok:
-                    # Binary 题的利用脚本通常短于源码输出上限，但结构化
-                    # ToolResultView 会按字段压缩正文。把已审计的文本作为
-                    # 一次性任务上下文保留，避免模型随后为同一脚本反复读取。
-                    binary_prefetch_context = str(prefetch.data.get("text", ""))[:12000]
-                    binary_script_paths = tuple(
-                        path for path in prefetch_paths
-                        if _Path(path).name.casefold() in {"exploit.py", "solve.py", "exploit.sh", "solve.sh"}
-                    )
-                    observation = "Binary 题目目录文件已批量预取，完整文本已放入任务上下文；先利用其中的脚本和回执验证。"
-                else:
-                    observation = prefetch.to_observation()
-                if binary_prefetch_context:
-                    messages.append({
-                        "role": "user",
-                        "content": "## Binary 题目目录预取（已通过 ToolRegistry 读取）\n" + binary_prefetch_context,
-                    })
-                    # 预取完成后撤掉同一批量读取 Schema，避免模型把已经
-                    # 提供的脚本再次读取。其余 Binary 工具保持不变。
-                    visible_names.discard("workspace_read_many")
-                    ctx.extra["tool_allowlist"] = set(visible_names)
-                    if native_mode:
-                        tool_payload = frozen_schemas.freeze(tool_schemas(
-                            self.registry,
-                            include=visible_names,
-                            exclude=hidden_tools,
-                            compact=task_route_key == "ctf",
-                        ))
-                    hints.append("Binary 文件已完成首轮批量预取，禁止重复调用 workspace_read_many，直接使用上下文中的脚本和证据。")
-                    pwn_goal = any(term in f"{goal} {target}".casefold()
-                                   for term in ("pwn", "heap", "堆", "rop", "ret2", "shellcode", "利用"))
-                    if pwn_goal and binary_script_paths:
-                        script = binary_script_paths[0]
-                        script_argv = ["python3", script] if script.casefold().endswith((".py", ".py3")) else ["bash", script]
-                        preflight = self.registry.execute(
-                            "terminal_exec",
-                            {"argv": script_argv, "cwd": "project", "timeout": 45},
-                            ctx,
-                            call_id=f"binary-script-preflight-{run_id}",
-                        )
-                        binary_script_attempted = True
-                        observation += "\n\n## Provided exploit preflight\n" + preflight.to_observation(max_chars=3000)
-                        state.note(
-                            "binary",
-                            f"已先运行题目提供的 {script}，后续根据真实回执修正"
-                            + ("；已发现 flag 候选" if preflight.facts.get("flags") else ""),
-                        )
+                observation = prefetch.to_observation()
                 state.log_step(StepRecord(
                     index=previous_steps,
                     phase="execute",
@@ -906,7 +851,7 @@ class PentestAgent:
             return response
 
         def execute_operation(action, index, response, *, llm_seconds, call_id=""):
-            nonlocal steps, observation, new_facts, final, final_rejects, stall, last_action_key, hints, binary_script_attempted
+            nonlocal steps, observation, new_facts, final, final_rejects, stall, last_action_key, hints
             steps = index
             history_index = previous_steps + index
             if "error" in action:
@@ -1056,22 +1001,6 @@ class PentestAgent:
             )
             yield None
             result = pending.result()
-            if task_route_key == "binary" and binary_script_paths and not binary_script_attempted:
-                command_text = " ".join(str(value) for value in (params.get("argv") or []))
-                lowered_command = command_text.casefold()
-                script_run = any(
-                    script.casefold() in lowered_command
-                    and any(token in lowered_command for token in ("python", "pypy", "bash", "sh "))
-                    for script in binary_script_paths
-                )
-                if script_run:
-                    binary_script_attempted = True
-                    state.note("binary", "已检测到题目提供的利用/求解脚本实际运行")
-                else:
-                    hints.append(
-                        "题目目录已提供可执行脚本，但尚未看到真实运行回执；先运行 exploit.py/solve.py，"
-                        "再根据退出码和目标输出修正，不要继续扩展静态探针。"
-                    )
             state.coverage = controller.coverage()
             observation = result.to_observation()
             new_facts = before_knowledge != state.knowledge_digest()
@@ -1292,8 +1221,6 @@ class PentestAgent:
             from ..runtime_status import status_snapshot
             completions.close()
             ctx.extra["background_jobs"].close()
-            ctx.extra["binary_sessions"].close()
-            ctx.extra["browser_sessions"].close()
             status_snapshot(ctx, step=steps, max_steps=max_steps, observation=observation)
             ctx.extra.pop("model_response_observer", None)
             with record_lock:

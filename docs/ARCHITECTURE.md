@@ -23,7 +23,7 @@ flowchart TB
     AUDIT["trina.audit.AuditLog<br/>SHA-256 哈希链"]
     STATE["trina.state.RunState<br/>任务状态、发现、证据与时间线"]
     COORD["trina.coordination<br/>事件 Planner / Todo / Intent / 双图 / Trace"]
-    TOOLS["trina.tools：注册工具（browser、binary、HTTP/API、成果、编码、Git、协作）"]
+    TOOLS["trina.tools：注册工具（browser、HTTP/API、成果、编码、Git、协作）"]
     HTTP["trina.tools.http.HttpClient<br/>带护栏的 HTTP 出口"]
     EXT["trina.tools.external.run_external<br/>外部二进制（shell=False + 护栏）"]
     LLM["trina.llm<br/>标准 API 流式传输 / replay"]
@@ -54,7 +54,7 @@ flowchart TB
 ## 2. 单步数据流
 
 通用成果与流量新增契约：`RunState.casebook` 保存资产、观察、绑定和带版本复测；原生HTTP执行窗口将各跳写入任务的 `traffic.sqlite3`，不替代事实库。脚本工件有证据编号与哈希，报告消费同一状态中的资产覆盖、流量关联和复测记录。
-ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；浏览器采集仍保留自己的证据工件。覆盖与限制见[工具栈](TOOL_STACK/TOOL_STACK.md)及[ADR-0038](../ADR/0038-tool-evidence-and-retest.md)。
+ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；预览截图保存在运行目录。覆盖与限制见[工具栈](TOOL_STACK/TOOL_STACK.md)及[ADR-0038](../ADR/0038-tool-evidence-and-retest.md)。
 
 ```
 人工信号与任务剩余时间
@@ -103,8 +103,7 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；浏览器采
 | `trina.tools.workspace` | `terminal_exec`、`workspace_read/read_many/write/edit` | 前台 argv 命令和项目文件工具。命令经 `run_external`，路径经 `ScopeGuard.check_workspace_path`。代码路由在进程内读取，在 WSL 的 Windows 盘符挂载点并行读取已校验的文件，按请求顺序回收。写入原子替换，编辑要求精确匹配数 |
 | `trina.tools.web_search` | `web_search` | Google/Bing 免费搜索与 DeepSeek Search 适配；查询过滤、结构化结果、统一 `[n]` 引用和原始交通证据 |
 | `trina.coordination` / `trina.tools.coordination` | `CoordinationRuntime.plan/claim/settle/publish_state/worker_view/search_traces`、`shared_context/shared_trace_*` | Intent 是唯一任务状态；事件驱动规划、共享 Todo 派生视图、租约/去重/恢复、事实索引与探索视图、跨 Worker 可追踪观察和失败；共享事实只通过按需索引读取，不共享完整对话或直接合并当前题事实 |
-| `trina.binary` / `trina.tools.binary` | `BinarySessions`、`R2Backend`、`GDBBackend`、`AddressRef`、10 个语义化工具 | r2 stdio JSON 与 GDB/MI3 持久会话；按任务和能力租约隔离，地址空间显式，完整协议写证据；见 [二进制工具链](BINARY_TOOLS.md) |
-| `trina.browser` / `trina.tools.browser` | `BrowserSessions`、7 个结构化工具 | Playwright CLI 命名会话；快照 ref、交互、存储、网络记录与截图；完整输出写证据，恢复不复活进程；见[浏览器工具链](BROWSER_TOOLS.md) |
+| `trina.browser` / `trina.tools.browser` | `Browser`、`preview.cjs` | 离线渲染项目内 HTML，按动作返回文本或 PNG。见[本地 HTML 预览](BROWSER_TOOLS.md) |
 | `trina.capabilities` / 外部任务模块 | `CapabilityCatalog`、`CapabilityFabric`、`CapabilityRuntime`、`AGENT.md` | 平台能力放在仓库外清单中，按 Worker/Task 租约 JIT 加载；`AGENT.md` 只进入 user 任务合同，不修改全局 system；见[临时任务模块](TASK_MODULES.md) |
 | `trina.tools.http` | `HttpClient.request/get/post`、`HttpResult.as_evidence()` | 出网唯一出口：护栏 → 限速 → 请求 → 证据化；护栏拒绝时返回带 `error` 的结果而不是抛异常 |
 | `trina.tools.external` | `run_external(argv, ctx, …)`、`which/have` | `shell=False`、先护栏后执行、命令与输出摘要进审计 |
@@ -229,10 +228,8 @@ Commander 通过 `trina/capabilities/catalog.py` 发现统一能力；`broker.py
 
 ## 9. 浏览器能力
 
-2026-11-17 起注册表提供 7 个 Playwright CLI 浏览器工具。采用 CLI 而非 Python API，是为了让浏览器启动继续经过 `run_external` 与 `ScopeGuard`，不在工具模块新增进程或网络出口。命名会话由 `BrowserSessions` 管理，模型只看到任务内句柄；完整快照和网络输出写入运行目录，返回上下文的是有界摘要和 `evidence_ref`。
+`ToolRegistry` 只注册一个本地 `browser`。任务根据路由和前端渲染需求选择工具。对话每轮单独判断是否加入预览，将该工具置于 `finish` 之前，稳定的工具前缀不含浏览器。执行白名单同步更新。恢复会话时清除历史预览授权。
 
-`browser_open` 启动 Chromium 等浏览器；`browser_snapshot` 返回稳定元素 ref；`browser_interact` 负责导航、点击、填写和标签页；`browser_storage`、`browser_requests`、`browser_screenshot`提供状态和记录；`browser_close`显式回收。任务结束、超时、取消和能力租约释放也会关闭会话，历史恢复只保留失效快照。
+`trina.tools.browser` 校验项目路径、文件大小和视口。固定驱动经 `run_external` 启动，在离线上下文中渲染一次并关闭。浏览器不持有跨轮状态，受限模式拒绝启动。接口和限制见[本地 HTML 预览](BROWSER_TOOLS.md)。
 
-Playwright 页面会自行加载跨源子资源，当前 CLI 无法把每个子请求同步交回 Trina 裁决，因此浏览器工具在 `restricted` 模式明确不可用，避免伪造完整边界；默认 `full` 模式仍保留参数、动作等级、速率、超时与审计。轻量 HTTP 工具继续适用于需要逐跳 URL 裁决的场景。完整契约见[浏览器工具链](BROWSER_TOOLS.md)。
-
-资料检索入口选用 **Google / Bing**，检索后打开来源页面核对内容。搜索引擎负责找资料，Playwright 负责浏览器操作；该选择记录在工具接入约定中，不增加模型角色或搜索攻略提示词。
+从 v0.6.43 起移除旧二进制工具和调试会话，详见[迁移说明](BINARY_TOOLS.md)。

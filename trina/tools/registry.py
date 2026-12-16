@@ -396,10 +396,6 @@ class ToolContext:
         self.state.artifacts["events_path"] = str(self.events.path)
         from .external import BackgroundJobs
         self.extra: dict[str, Any] = {"background_jobs": BackgroundJobs(), "task_deadline": deadline}
-        from ..binary.sessions import BinarySessions
-        self.extra["binary_sessions"] = BinarySessions(self)
-        from ..browser.sessions import BrowserSessions
-        self.extra["browser_sessions"] = BrowserSessions(self)
         from ..kernels import KernelSessions
         self.extra["kernel_sessions"] = KernelSessions(self)
         from ..traffic import TrafficStore
@@ -890,8 +886,6 @@ class ToolRegistry:
             lease.cancelled.set()
             future.cancel()
             ctx.extra["background_jobs"].stop_owner(lease)
-            ctx.extra["binary_sessions"].cancel_owner(lease)
-            ctx.extra["browser_sessions"].cancel_owner(lease)
             ctx.state.counters["errors"] = ctx.state.counters.get("errors", 0) + 1
             return ToolResult(
                 ok=False,
@@ -906,13 +900,9 @@ class ToolRegistry:
             )
         except ScopeViolation as exc:
             ctx.extra["background_jobs"].stop_owner(lease)
-            ctx.extra["binary_sessions"].cancel_owner(lease)
-            ctx.extra["browser_sessions"].cancel_owner(lease)
             return denied_result(exc.decision, tool=tool.spec.name)
         except Exception as exc:  # noqa: BLE001 - 任何工具异常都不能中断整条链路
             ctx.extra["background_jobs"].stop_owner(lease)
-            ctx.extra["binary_sessions"].cancel_owner(lease)
-            ctx.extra["browser_sessions"].cancel_owner(lease)
             ctx.state.counters["errors"] = ctx.state.counters.get("errors", 0) + 1
             detail = traceback.format_exc(limit=3)
             ctx.audit.append("tool.error", tool=tool.spec.name, decision="error", error=f"{type(exc).__name__}: {exc}"[:400])
@@ -927,8 +917,6 @@ class ToolRegistry:
             lease.cancelled.set()
         if not isinstance(result, ToolResult):
             ctx.extra["background_jobs"].stop_owner(lease)
-            ctx.extra["binary_sessions"].cancel_owner(lease)
-            ctx.extra["browser_sessions"].cancel_owner(lease)
             return ToolResult(ok=False, error=f"工具返回值类型错误: {type(result)!r}", summary="工具契约违反")
         if not result.ok:
             ctx.extra["background_jobs"].stop_owner(lease)

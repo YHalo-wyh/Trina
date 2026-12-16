@@ -41,7 +41,7 @@ SECURITY_ENGINEER_SYSTEM_PROMPT = TRINA_SYSTEM_PROMPT
 _TASK_ROUTE_PROFILES = {
     "ctf": """按题目文件建立最小解题闭环。首轮优先一次调用 workspace_read_many 批量读取 README、源码、验证器、checker 或题目附件，不要先执行 pwd/ls，也不要把短文件切片后反复重读。先从真实代码恢复候选，再只运行必要的本地脚本和权威校验入口；校验输出未通过前不能交付 flag 或 token。题目文件型 CTF 不需要 record_fact、report_finding 或目标台账调用，校验器结果会自动写入事实库。已读取且未变化的文件不要再次读取。""",
     "web": """从 HTTP/API 入口、路由和认证建立最小地图，先低成本指纹，再验证参数、影响与证据。""",
-    "binary": """先确认文件类型、架构、位数和输入方式；静态、调试、脚本交替，候选必须实际验证。把互不依赖的 file/readelf/strings/ldd/checksec 等只读检查合并到一次 shell；已取得的函数、保护和运行库事实不要重复查询。Binary 任务不要调用目标清单、仓库管理或 Worker 管理工具。需要利用时先一次写入完整脚本，再运行并根据真实输出调整；连续三次探针没有新事实就停止探针并进入利用验证，避免为同一假设反复执行只改变截断长度的命令。""",
+    "binary": """原生二进制与调试工具已下线。""",
     "crypto": """恢复变换链和参数来源，区分编码、哈希、加密与签名；候选必须可复现验证。""",
     "forensics": """保留原始文件和哈希，检查容器、元数据、时间线与隐藏层；派生证据可重放。""",
     "code": """已有项目根目录摘要时直接从中选文件，用 workspace_read_many 一次批量读取目标源码和测试。只读分析或排查任务在读完源码并定位明确代码证据后直接回答，除非用户要求否则不额外运行脚本。代码修改任务复用已读内容，一次性完成精确编辑（多文件优先 workspace_edit_many），再运行用户指定的测试命令；当约定测试全部通过（退出码 0）时立即停止并交付，严禁再编写额外手工探测脚本或重复跑同类检查。没有 `.git` 时无需调用 workspace_git、git status 或 git diff。""",
@@ -98,20 +98,6 @@ def infer_task_route(goal: str = "", target: str = "", *, tool_names: Iterable[s
     label = {"ctf": "CTF 文件题", "web": "Web/API", "binary": "Binary/Pwn/Reverse", "crypto": "Crypto",
              "forensics": "Forensics/Stego", "code": "Code/Repository", "general": "General"}[selected]
     route = _TASK_ROUTE_PROFILES[selected]
-    # Pwn 题仍属于 Binary 路由，但需要把“先构造可验证利用”明确写入任务契约。
-    # 这段只在目标出现堆、ROP、菜单或利用语义时加入，避免把逆向/静态分析题
-    # 强行套进固定流水线，也不改变工具白名单和通用 Agent Loop。
-    text = f"{goal} {target}".casefold()
-    pwn_terms = ("pwn", "heap", "堆", "rop", "ret2", "shellcode", "格式化字符串", "format string", "利用")
-    if selected == "binary" and any(term in text for term in pwn_terms):
-        route += (
-            "\n<Pwn execution guidance>\n"
-            "若题目目录已有 exploit.py、solve.py 或可执行交互脚本，第一轮先运行一次并记录退出码、stderr 和目标输出，"
-            "再根据真实失败修正脚本；没有脚本时才用一次低成本批量检查确认架构、保护、输入/菜单和可用符号。"
-            "不要在已有脚本尚未运行前进行多轮反汇编或盲目扫描地址。每个利用假设都要尽快写出完整候选并用本地目标运行，"
-            "根据真实崩溃、输出或 flag 回执迭代；连续两次探针没有新增事实就改变切入点或进入验证。"
-            "读取 /flag 本身不能替代利用成功证据，最终交付必须来自目标进程或权威 checker。"
-        )
     return f"[{label}]\n{route}"
 
 

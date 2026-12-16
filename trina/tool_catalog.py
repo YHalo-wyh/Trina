@@ -8,7 +8,7 @@ from .tool_names import public_tool_name
 from .tools.profile import (
     CTF_BINARY_COORDINATION_TOOLS,
     CTF_BINARY_WEB_TOOLS,
-    CTF_BROWSER_TOOLS,
+    BROWSER_TOOLS,
     CTF_PRUNED_TOOLS,
 )
 from .tools.registry import ToolRegistry, ToolSpec
@@ -107,10 +107,8 @@ def _hidden_reason(name: str, route: str, *, browser: bool, terminal_session: bo
         return "当前会话未连接 Subworker 调度器"
     if name in {"terminal_start", "terminal_status", "terminal_stop"} and not terminal_session:
         return "后台终端按需加载；当前请求没有声明后台作业"
-    if name in CTF_BROWSER_TOOLS and not browser:
-        return "浏览器工具按需加载；当前请求没有声明网页交互"
-    if name.startswith(("binary_", "debug_")) and route != "binary":
-        return "原生分析工具只在 Binary/Pwn/Reverse 路由绑定"
+    if name in BROWSER_TOOLS:
+        return "本地 HTML 预览按需加载，当前未启用"
     if route == "binary" and name in CTF_BINARY_WEB_TOOLS:
         return "Binary 路由隐藏 Web/浏览器分支，减少无关 Schema"
     if route == "binary" and name in CTF_BINARY_COORDINATION_TOOLS:

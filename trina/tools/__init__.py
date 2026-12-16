@@ -21,7 +21,7 @@ from .registry import (
 )
 
 #: 工具子模块（顺序即提示词中的分组顺序）
-TOOL_MODULES = ("recon", "web", "web_search", "browser", "exploit", "creds", "terminal", "bash", "ssh", "kernel", "workspace", "todo", "coordination", "binary", "casebook", "api_recon", "skills")
+TOOL_MODULES = ("recon", "web", "web_search", "browser", "exploit", "creds", "terminal", "bash", "ssh", "kernel", "workspace", "todo", "coordination", "casebook", "api_recon", "skills")
 
 LOAD_ERRORS: dict[str, str] = {}
 

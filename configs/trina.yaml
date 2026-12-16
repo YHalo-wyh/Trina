@@ -87,26 +87,10 @@ llm:
   context_keep_messages: 8
   state_checkpoint_interval: 16
 
-binary:
-  # Linux 默认以 bubblewrap 隔离原生 r2/GDB/ELF；仅在已有外层沙箱时显式改为 none。
-  enabled: true
-  sandbox: bwrap
-  analysis_timeout: 30
-  query_timeout: 10
-  debug_timeout: 20
-  idle_timeout: 600
-  max_file_bytes: 67108864
-  max_output_bytes: 8388608
-  max_query_items: 100
-  max_memory_bytes: 4096
-  max_r2_sessions: 2
-  max_gdb_sessions: 1
-
 browser:
+  # 单次离线 HTML 预览，不持有浏览器会话。
   enabled: true
-  max_sessions: 2
   command_timeout: 45
-  idle_timeout: 600
 
 run:
   workspace: "runs"

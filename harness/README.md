@@ -21,7 +21,7 @@
 
 | 事项 | 命令 | 期望 |
 |---|---|---|
-| 全量回归 | `python -m unittest discover -s tests` | 0，跳过项只允许环境相关（ELF/r2/GDB 组合） |
+| 全量回归 | `python -m unittest discover -s tests` | 0，跳过项只允许环境相关 |
 | 提示词与双图持久化 | `python -m unittest tests.test_brain tests.test_casebook tests.test_engagement_store tests.test_skills` | 0 |
 | 仪表与底栏 | `python -m unittest tests.test_hud tests.test_console_session tests.test_saturn_skin` | 0 |
 | 契约一致性 | `python -m scripts.verify_contract` | 0，需求数与 `需求/需求.md` 一致 |

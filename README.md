@@ -1,6 +1,8 @@
 # Trina · 本地 Coding Agent
 
-当前版本 `v0.6.42`
+当前版本 `v0.6.43`
+
+> **升级注意**　移除了旧原生二进制工具、持久浏览器会话和运行时浏览器采集。新版 `browser(action=...)` 只预览项目中的自包含 HTML。升级前请核对[迁移说明](docs/BROWSER_TOOLS.md#挂载与迁移)。
 
 ```text
     ▄     ▀     ▄
@@ -10,7 +12,7 @@
    ▀█████████████▀      █   █     █  █  █ ▄▀▀▀█
       ▀▀▀▀▀▀▀▀▀         █   █    ▄█▄ █  █ ▀▄▄▄█
    ▀▀▀▀▄▄▄▄▄▄▄▀▀▀▀
-        ▄▄▄▄▄         v0.6.42
+        ▄▄▄▄▄         v0.6.43
 ```
 
 Trina 是面向本地开发与自动化任务的 Coding Agent 运行时。它把模型推理、工具调用、多 Worker 调度、会话状态、事件流、持久化存储和结果交付连接成一条可恢复闭环，支持单任务、交互对话和并行子 Worker。底层沿用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
@@ -26,8 +28,8 @@ Trina 是面向本地开发与自动化任务的 Coding Agent 运行时。它把
 | [事件流与重放](docs/EVENTS.md) | EventBus 持久化、消费确认、损坏行恢复 |
 | [架构](docs/ARCHITECTURE.md) | Agent Runtime、执行链、状态与模块契约 |
 | [Swarm](docs/SWARM.md) | 多任务调度、并行 Worker、租约与恢复 |
-| [浏览器工具链](docs/BROWSER_TOOLS.md) | Playwright/Chromium 自动化、交互、截图与流量 |
-| [原生二进制工具链](docs/BINARY_TOOLS.md) | radare2、GDB/MI、地址模型与调试会话 |
+| [本地 HTML 预览](docs/BROWSER_TOOLS.md) | 预览可见文本和视口截图 |
+| [旧工具迁移](docs/BINARY_TOOLS.md) | 原生二进制工具下线说明 |
 | [工具与能力](docs/TOOL_STACK/TOOL_STACK.md) | 工具安装、成果、流量、资产与扩展模块 |
 | [Capability Fabric](docs/CAPABILITY_FABRIC.md) | 按任务装配 Tool、CLI 与 MCP 能力 |
 | [临时任务模块](docs/TASK_MODULES.md) | Capability + `AGENT.md` 的可插拔平台适配 |
@@ -39,8 +41,7 @@ Trina 是面向本地开发与自动化任务的 Coding Agent 运行时。它把
 
 - **编码工具链**：`read`、`write`、`edit`、`bash` 四个基础公开工具；POSIX 下 `bash` 优先分配 PTY，Windows 使用已安装的 bash。
 - **远程与运行时**：`ssh` 支持远程命令、SFTP 与 sshfs 挂载；`eval` 提供持久化 IPython 与 Bun 内核，内核可回调 Agent 工具。
-- **浏览器自动化**：基于 Playwright/Chromium 的导航、快照、交互、存储读取、截图与网络请求记录。
-- **二进制分析**：radare2/GDB-MI 会话、函数与交叉引用浏览、调试控制与本地进程隔离。
+- **本地前端预览**通过按需加载的 `browser` 渲染项目内自包含 HTML。支持文本快照、视口截图和一次返回两者的 `preview`。
 - **多 Worker 协作**：Swarm、Commander、共享待办与事件驱动调度；`/subworker` 支持并行任务与独立模型绑定。
 - **会话与持久化**：事件可重放、会话可恢复；SQLite WAL 双图存储、`blobs/` 内容寻址大载荷存储与 `:memory:` 内存后端。
 - **执行边界与审计**：参数校验、ScopeGuard、可选人工审批、超时/取消、速率控制、SHA-256 审计链与 Markdown/HTML 报告。
@@ -57,7 +58,7 @@ Trina 将一次任务拆分为 **入口与控制 → 统一运行时与断连恢
 
 一次任务从 `trina goal` / `/plan` 开始：Commander 拆解目标、评估当前任务阶段并生成策略，Task Intent Generator 依据已验证事实产出有界任务意图，全局 System Prompt 统一状态与审计契约。意图经事件总线进入 `SwarmRuntime` 调度，由租约与能力快照分发到不同 Worker。
 
-调度器按 1→N 并行分发到不同 Worker：浏览器自动化、二进制分析与调试、HTTP/API 观察与验证任务。每个 Worker 独立运行，动作统一经 `ScopeGuard` + `ToolRegistry` 确定性门禁。
+调度器可将代码阅读、前端预览与结果复核分配给不同 Worker。各 Worker 独立运行，工具调用统一经过 `ScopeGuard` 和 `ToolRegistry`。
 
 Worker 产出的文件、配置与结果会回流给 Commander，成为下一轮意图的依据；没有新发现时租约提前释放，分支收敛结束。
 
@@ -88,7 +89,7 @@ Worker 产出的文件、配置与结果会回流给 Commander，成为下一轮
 | 闭环阶段 | 核心载体 | 关键保障 |
 |---|---|---|
 | 流式推理与恢复 | `AgentRuntime` / `ChatAgent` / `ModelStreamTransport` | 系统消息稳定、流中断自动重连、坏连接重置与取消 |
-| 观察与采集 | `HttpClient` / `TaskHttpProxy` / `Browser` / `Binary` | 出网与执行统一经过 ScopeGuard，记录流量与工具证据 |
+| 观察与采集 | `HttpClient` / `TaskHttpProxy` / `Browser` | 出网与执行统一经过 ScopeGuard，记录流量与工具证据 |
 | 观察与计划 | `RunState` + `HypothesisLedger` + `Skills` | 区分已观察事实、推断与待验证问题 |
 | 持久化存储 | `EngagementStore`（`engagement.sqlite3` WAL） | 资产图 + 探索图 + 发现版本哈希增量落盘，支持 `/engagement resume` 续跑 |
 | 复核与交付 | `AuditLog` + `Review` + `Report` | SHA-256 审计链、证据复核、Markdown / 自包含 HTML 报告 |
@@ -112,13 +113,13 @@ trina run --goal "修复并验证登录流程"
 
 ## 运行时工具
 
-`read` / `write` / `edit` / `bash` 是四个基础公开工具；`bash` 在 POSIX 下优先使用 PTY，Windows 走已安装的 bash。`ssh` 覆盖远程命令、SFTP 与 sshfs 挂载；`eval` 提供持久化 IPython（缺失时退回标准 exec）与 Bun 内核，内核中的 `call_tool`/`callTool` 可回调同一 Agent 的工具。浏览器与 Binary 能力都使用任务内持久会话，恢复后不复活旧进程。完整注册表可通过 `python3 -m trina tools --all` 查看。
+`read` / `write` / `edit` / `bash` 是四个基础公开工具；`bash` 在 POSIX 下优先使用 PTY，Windows 走已安装的 bash。`ssh` 覆盖远程命令、SFTP 与 sshfs 挂载；`eval` 提供持久化 IPython（缺失时退回标准 exec）与 Bun 内核，内核中的 `call_tool`/`callTool` 可回调同一 Agent 的工具。本地预览每次调用后关闭 Chromium。完整注册表可通过 `python3 -m trina tools --all` 查看。
 
 ```json
 {"command": "python3 -m unittest tests.test_storage_resilience", "cwd": "project"}
 ```
 
-用法、依赖与已知限制见[运行时工具](docs/RUNTIME_TOOLS.md)、[浏览器工具链](docs/BROWSER_TOOLS.md)与[原生二进制工具链](docs/BINARY_TOOLS.md)。
+用法、依赖与已知限制见[运行时工具](docs/RUNTIME_TOOLS.md)、[本地 HTML 预览](docs/BROWSER_TOOLS.md)与[旧工具迁移](docs/BINARY_TOOLS.md)。
 
 ## 人的位置：审批、介入、复核
 
@@ -156,7 +157,7 @@ trina run --record <输出脚本>          # 录制模型交互
 ## 目录
 
 ```text
-trina/            核心包（brain / tools / adapters / report / eval / lab / browser / binary）
+trina/            核心包（brain / tools / adapters / report / eval / lab / browser）
 configs/          主配置
 docs/             方案与文档（ARCHITECTURE / GUARDRAILS / EVENTS / RUNBOOK / TOOL_STACK）
 logs/             审计哈希链（每 run 一个 JSONL）

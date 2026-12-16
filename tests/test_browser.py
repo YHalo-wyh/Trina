@@ -1,4 +1,4 @@
-"""浏览器工具的注册、会话、证据、脱敏和执行边界测试。"""
+"""本地 HTML 预览的按需装配、输入限制和审计。"""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ class BrowserToolTests(unittest.TestCase):
         self.config.browser.command_timeout = 2
         self.audit = AuditLog.open(self.root / "logs", run_id="browser-test", resume=False)
         self.guard = ScopeGuard(self.config.scope, audit=self.audit)
-        self.state = RunState(run_id="browser-test", target="https://example.test")
+        self.state = RunState(run_id="browser-test", target=".")
         self.ctx = ToolContext(
             config=self.config,
             guard=self.guard,
@@ -41,149 +41,136 @@ class BrowserToolTests(unittest.TestCase):
             deadline=time.monotonic() + 30,
         )
         self.registry = build_registry(["browser"])
-        self.calls: list[tuple[list[str], dict]] = []
-        self.launcher_patcher = patch("trina.browser.sessions.playwright_launcher", return_value=["playwright-cli"])
-        self.external_patcher = patch("trina.browser.sessions.run_external", side_effect=self.fake_external)
-        self.launcher_patcher.start()
-        self.external_patcher.start()
-        self.addCleanup(self.launcher_patcher.stop)
-        self.addCleanup(self.external_patcher.stop)
-        self.addCleanup(self.ctx.extra["browser_sessions"].close)
+        self.addCleanup(self.ctx.extra["background_jobs"].close)
+        self.project = self.root / "project"
+        self.project.mkdir()
+        (self.project / "index.html").write_text("<h1>你好</h1>", encoding="utf8")
+        for mock in (patch("trina.tools.browser._available", return_value=(True, "")),
+                     patch("trina.tools.browser._playwright", return_value=self.root / "playwright"),
+                     patch("trina.tools.browser.Path.cwd", return_value=self.project)):
+            mock.start()
+            self.addCleanup(mock.stop)
 
-    def fake_external(self, argv, _ctx, **kwargs):
-        argv = list(argv)
-        self.calls.append((argv, kwargs))
-        command = argv[argv.index("--json") + 1]
-        payload: dict = {"result": command}
-        if command == "open":
-            payload = {"session": "fixture", "pid": 123, "result": {"snapshot": {"file": "page.yml"}}}
-        elif command == "snapshot":
-            payload = {
-                "snapshot": [
-                    {"role": "generic", "ref": "e1", "children": [
-                        {"role": "textbox", "name": "账号", "ref": "e2"},
-                        {"role": "button", "name": "登录", "ref": "e3"},
-                    ]}
-                ]
-            }
-        elif command == "screenshot":
-            filename = argv[argv.index("--filename") + 1]
-            (Path(kwargs["cwd"]) / filename).write_bytes(b"fixture-png")
-        return ExternalRun(ok=True, stdout=json.dumps(payload, ensure_ascii=False), code=0, command=" ".join(argv))
+    def call(self, **params):
+        return self.registry.execute("browser", {"action": "snapshot", "path": "index.html", **params}, self.ctx)
 
-    def execute(self, name: str, params: dict):
-        return self.registry.execute(name, params, self.ctx)
+    def test_registered_actions_are_closed_and_stateless(self):
+        self.assertEqual(self.registry.names(), ["browser"])
+        spec = self.registry.get("browser").spec
+        self.assertEqual(spec.params["action"].enum, ["snapshot", "screenshot", "preview"])
+        self.assertNotIn("browser_sessions", self.ctx.extra)
+        self.assertNotIn("binary_sessions", self.ctx.extra)
+        with patch("trina.tools.browser.run_external") as run:
+            for extra in ({"action": "open"}, {"url": "https://example.invalid"}, {"code": "return 1"},
+                          {"session_id": "x"}, {"height": 10}, {"width": 3000}):
+                self.assertFalse(self.call(**extra).ok, extra)
+            run.assert_not_called()
 
-    def test_registry_exposes_structured_browser_tools(self):
-        self.assertEqual(
-            self.registry.names(),
-            sorted([
-                "browser_close", "browser_interact", "browser_open", "browser_requests",
-                "browser_screenshot", "browser_snapshot", "browser_storage",
-                "browser_evaluate", "browser_upload", "browser_route", "browser_recording",
-            ]),
-        )
-        self.assertEqual(self.registry.get("browser_interact").required_level({"action": "click"}), "verify")
-        self.assertEqual(self.registry.get("browser_interact").required_level({"action": "goto"}), "detect")
-        self.assertEqual(self.registry.get("browser_storage").required_level({"action": "set"}), "verify")
+    def test_restricted_and_disabled_reject_before_launch(self):
+        with patch("trina.tools.browser.run_external") as run:
+            self.config.scope.trust_mode = "restricted"
+            result = self.call()
+            self.assertTrue(result.denied)
+            self.assertEqual(result.error, "RESTRICTED_UNSUPPORTED")
+            self.config.scope.trust_mode = "full"
+            self.config.browser.enabled = False
+            self.assertTrue(self.call().denied)
+            run.assert_not_called()
 
-    def test_extended_tools_keep_mock_taint_until_reload_and_archive_hash(self):
-        sid = self.execute("browser_open", {"url": "https://example.test"}).data["session_id"]
-        self.assertTrue(self.execute("browser_route", {"session_id": sid, "action": "set", "pattern": "**/api/*", "body": '{"mock":true}'}).ok)
-        code = "async page => {\n return page.url();\n}"
-        evaluated = self.execute("browser_evaluate", {"session_id": sid, "mode": "playwright", "code": code})
-        self.assertTrue(evaluated.ok, evaluated.error)
-        self.assertTrue(evaluated.data["synthetic"])
-        self.assertNotIn(code, evaluated.command)
-        self.assertIn("sha256", evaluated.evidence[0])
-        self.execute("browser_route", {"session_id": sid, "action": "remove"})
-        tainted = self.execute("browser_snapshot", {"session_id": sid})
-        self.assertTrue(tainted.data["synthetic"])
-        self.execute("browser_interact", {"session_id": sid, "action": "reload"})
-        self.assertFalse(self.execute("browser_snapshot", {"session_id": sid}).data["synthetic"])
+    def test_paths_and_size_are_checked_before_launch(self):
+        (self.root / "outside.html").write_text("outside", encoding="utf8")
+        (self.project / "invalid.html").write_bytes(b"\xff")
+        (self.project / "big.html").write_bytes(b"x" * (1024 * 1024 + 1))
+        (self.project / "text.py").write_text("text", encoding="utf8")
+        with patch("trina.tools.browser.run_external") as run:
+            for path in ("", "../outside.html", str(self.project / "index.html"), "invalid.html",
+                         "big.html", "text.py", "https://example.invalid", "file:///index.html"):
+                self.assertFalse(self.call(path=path).ok, path)
+            run.assert_not_called()
 
-    def test_extended_tools_cannot_run_browser_in_restricted_mode(self):
-        sid = self.execute("browser_open", {"url": "https://example.test"}).data["session_id"]
-        self.config.scope.trust_mode = "restricted"
-        before = len(self.calls)
-        result = self.execute("browser_evaluate", {"session_id": sid, "code": "() => 42"})
-        self.assertFalse(result.ok)
-        self.assertEqual(len(self.calls), before)
+    def test_preview_rejects_missing_image_and_broken_responses(self):
+        with patch("trina.tools.browser.run_external") as run:
+            for response in ("", "[]", '{"width":1280,"height":800,"text":"ok"}'):
+                run.return_value = ExternalRun(ok=True, stdout=response)
+                self.assertFalse(self.call(action="preview").ok)
+            run.return_value = ExternalRun(ok=False, error="timeout", timed_out=True)
+            self.assertFalse(self.call().ok)
 
-    def test_open_snapshot_screenshot_and_close_keep_evidence(self):
-        opened = self.execute("browser_open", {"url": "https://example.test"})
-        self.assertTrue(opened.ok, opened.error)
-        sid = opened.data["session_id"]
-        self.assertTrue(sid.startswith("web-"))
-        self.assertTrue(self.calls[-1][1]["allow_detached_children"])
-        self.assertEqual(self.calls[-1][0][-2:], ["--browser", "chromium"])
-
-        snapshot = self.execute("browser_snapshot", {"session_id": sid})
-        self.assertTrue(snapshot.ok, snapshot.error)
-        self.assertIn("ref=e2", snapshot.data["snapshot"])
-        self.assertTrue(Path(snapshot.data["evidence_ref"]).is_file())
-
-        screenshot = self.execute("browser_screenshot", {"session_id": sid, "label": "login"})
-        self.assertTrue(screenshot.ok, screenshot.error)
-        self.assertTrue(Path(screenshot.data["path"]).is_file())
-        self.assertIn(screenshot.data["path"], self.state.artifacts["browser_screenshots"])
-
-        closed = self.execute("browser_close", {"session_id": sid})
-        self.assertTrue(closed.ok, closed.error)
-        self.assertFalse(self.ctx.extra["browser_sessions"].snapshot()[-1]["live"])
+    def test_snapshot_uses_fixed_driver_and_bounded_payload(self):
+        payload = {"width": 400, "height": 800, "title": "test", "text": "你好"}
+        with patch("trina.tools.browser.run_external", return_value=ExternalRun(ok=True, stdout=json.dumps(payload))) as run:
+            result = self.call(width=400)
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.data, payload)
+        argv = run.call_args.args[0]
+        self.assertEqual(argv[0], "node")
+        self.assertEqual(Path(argv[1]).name, "preview.cjs")
+        self.assertTrue(Path(argv[1]).is_file())
+        self.assertNotIn("index.html", " ".join(argv))
+        args = run.call_args.kwargs
+        self.assertFalse(args["stream_output"])
+        self.assertNotIn("NODE_OPTIONS", args["env"])
+        self.assertEqual(json.loads(args["input_data"])["html"], "<h1>你好</h1>")
         self.assertTrue(self.audit.verify()[0])
 
-    def test_session_limit_and_cross_worker_handle_rejected(self):
-        self.config.browser.max_sessions = 1
-        first = self.execute("browser_open", {"url": "https://example.test/one"})
-        second = self.execute("browser_open", {"url": "https://example.test/two"})
-        self.assertTrue(first.ok)
-        self.assertFalse(second.ok)
-        self.assertIn("上限", second.error)
+    def test_chat_mounts_preview_only_for_the_current_turn(self):
+        from trina.brain.chat import ChatAgent
+        from trina.llm import LLMResponse
+        from trina.llm.base import ToolCall
+        from trina.llm.replay_backend import ReplayBackend
 
-        other_state = RunState(run_id="other", target="https://example.test")
-        other = ToolContext(
-            config=self.config,
-            guard=self.guard,
-            audit=self.audit,
-            state=other_state,
-            http=HttpClient(self.guard),
-            workspace=self.root / "other",
-            deadline=time.monotonic() + 30,
-        )
-        self.addCleanup(other.extra["browser_sessions"].close)
-        result = self.registry.execute("browser_snapshot", {"session_id": first.data["session_id"]}, other)
-        self.assertFalse(result.ok)
-        self.assertIn("失效", result.error)
+        config = self.config.with_overrides(run__workspace=str(self.root / "runs"),
+                                            audit__dir=str(self.root / "chat-logs"),
+                                            llm__backend="replay", llm__tool_protocol="native")
+        backend = ReplayBackend(config.llm)
+        backend.complete_messages = lambda *a, **kw: LLMResponse(
+            tool_calls=[ToolCall("end", "finish", '{"summary":"ok"}')])
+        registry = build_registry(["browser", "workspace"])
+        chat = ChatAgent(config, registry=registry, backend=backend)
+        self.addCleanup(chat.close)
+        for question, expected in [("阅读代码", False), ("预览 index.html", True), ("解释函数", False)]:
+            chat.ask(question)
+            names = [s["function"]["name"] for s in chat.ctx.extra["_chat_tool_payload"]]
+            self.assertEqual(names.count("browser"), int(expected))
+            self.assertEqual(names[-1], "finish")
+            self.assertEqual("browser" in chat.ctx.extra["tool_allowlist"], expected)
+            self.assertNotIn("### browser ", chat._messages[1]["content"])
+        self.assertTrue(registry.execute("browser", {"action": "snapshot", "path": "index.html"}, chat.ctx).denied)
+        chat.ask("前端截图")
+        run_id = chat.run_id
+        chat.close()
+        resumed = ChatAgent.resume(config, run_id, registry=registry, backend=backend)
+        self.addCleanup(resumed.close)
+        self.assertNotIn("browser", resumed.ctx.extra["tool_allowlist"])
+        resumed.ask("预览 index.html")
+        self.assertIn("browser", resumed.ctx.extra["tool_allowlist"])
 
-    def test_storage_values_are_redacted_in_events_and_audit(self):
-        opened = self.execute("browser_open", {"url": "https://example.test"})
-        secret = "cookie-secret-value"
-        result = self.execute("browser_storage", {
-            "session_id": opened.data["session_id"], "area": "cookies", "action": "set",
-            "key": "session", "storage_value": secret,
-        })
-        self.assertTrue(result.ok, result.error)
-        records = list(self.audit.iter_records(self.audit.path))
-        starts = [row for row in records if row.get("event") == "tool.start" and row.get("tool") == "browser_storage"]
-        self.assertTrue(starts)
-        self.assertNotIn(secret, json.dumps(records, ensure_ascii=False))
-        self.assertIn("<redacted:", starts[-1]["params"]["storage_value"])
+    def test_json_preview_is_dynamic_and_respects_configuration(self):
+        from trina.brain.chat import ChatAgent
+        from trina.llm import LLMResponse
+        from trina.llm.replay_backend import ReplayBackend
 
-    def test_restricted_detect_mode_blocks_click_before_cli(self):
-        opened = self.execute("browser_open", {"url": "https://example.test"})
-        self.config.scope.trust_mode = "restricted"
-        self.config.scope.exploit_level = "detect"
-        before = len(self.calls)
-        result = self.execute("browser_interact", {
-            "session_id": opened.data["session_id"], "action": "click", "ref": "e3",
-        })
-        self.assertTrue(result.denied)
-        self.assertEqual(len(self.calls), before)
-        snapshot = self.execute("browser_snapshot", {"session_id": opened.data["session_id"]})
-        self.assertFalse(snapshot.ok)
-        self.assertEqual(snapshot.data["error_code"], "RESTRICTED_UNSUPPORTED")
-        self.assertEqual(len(self.calls), before)
+        config = self.config.with_overrides(run__workspace=str(self.root / "runs"),
+                                            audit__dir=str(self.root / "chat-logs"),
+                                            llm__backend="replay", llm__tool_protocol="json")
+        backend = ReplayBackend(config.llm)
+        messages = []
+
+        def respond(rows, **kwargs):
+            messages.append(rows[-1]["content"])
+            return LLMResponse(text="已完成")
+
+        backend.complete_messages = respond
+        chat = ChatAgent(config, registry=build_registry(["browser", "workspace"]), backend=backend)
+        self.addCleanup(chat.close)
+        chat.ask("检查页面布局")
+        self.assertIn("### browser ", messages[-1])
+        self.assertIn("browser", chat.ctx.extra["tool_allowlist"])
+        self.assertNotIn("### browser ", chat._messages[1]["content"])
+        config.browser.enabled = False
+        chat.ask("检查页面布局")
+        self.assertNotIn("### browser ", messages[-1])
+        self.assertNotIn("browser", chat.ctx.extra["tool_allowlist"])
 
     def test_browser_config_validation(self):
         self.config.browser.max_sessions = 0
@@ -196,7 +183,7 @@ class BrowserToolTests(unittest.TestCase):
         with patch("trina.tools.external.which", return_value="fixture"), \
              patch("trina.scope.execute_streamed", return_value=completed) as execute:
             result = run_external(
-                ["fixture"], self.ctx, tool="browser:open", target="https://example.test",
+                ["fixture"], self.ctx, tool="browser:open", target=".",
                 allow_detached_children=True, stream_output=False,
             )
         self.assertTrue(result.ok)

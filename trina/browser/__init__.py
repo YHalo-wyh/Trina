@@ -1,5 +1,1 @@
-"""Playwright CLI 浏览器会话。"""
-
-from .sessions import BrowserCall, BrowserError, BrowserSessions, playwright_launcher
-
-__all__ = ["BrowserCall", "BrowserError", "BrowserSessions", "playwright_launcher"]
+"""本地静态页面预览。每次请求使用独立的离线 Chromium 上下文。"""

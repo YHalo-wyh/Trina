@@ -8,8 +8,6 @@ from typing import Any
 from urllib.parse import parse_qs, urldefrag, urljoin, urlsplit
 
 
-from .browser import _browser_error, _call_result, _pool, _preview
-from ..browser import BrowserError
 from .casebook import CaseTool, insert_assets
 from .registry import ParamSpec as P, Tool, ToolResult, ToolSpec
 
@@ -105,81 +103,6 @@ class ApiReconStatic(Tool):
             evidence=evidence, facts={"paths": [{"url": a} for a in list(assets)[:1000]]})
 
 
-# 监听器挂在实际 Playwright Page 对象上，跨 CLI 命令持续收集；不替换登录/权限逻辑。
-_START = r'''async page => {
-  if (page.__trinaRecon) throw new Error('capture already active; stop it first');
-  const state = {requests: [], websockets: [], active: true};
-  const request = req => {
-    if (state.requests.length >= 1000) return;
-    const headers = Object.fromEntries(Object.entries(req.headers()).filter(([k]) => !/authorization|cookie/i.test(k)));
-    state.requests.push({url:req.url(), method:req.method(), resource_type:req.resourceType(),
-      body:(req.postData() || '').slice(0,8000), headers, query:Object.fromEntries(new URL(req.url()).searchParams)});
-  };
-  const response = res => {
-    const item = [...state.requests].reverse().find(r=>r.url===res.url() && !r.status);
-    if (item) { item.status=res.status(); item.content_type=res.headers()['content-type'] || ''; }
-  };
-  const websocket = ws => {
-    if (state.websockets.length >= 100) return;
-    const item={url:ws.url(), frames:[]}; state.websockets.push(item);
-    const received = frame => { if (state.active && item.frames.length < 20) item.frames.push(String(frame.payload).slice(0,1000)); };
-    ws.on('framereceived', received); state.sockets.push([ws,received]);
-  };
-  state.sockets=[]; state.handlers={request,response,websocket};
-  page.on('request',request); page.on('response',response); page.on('websocket',websocket);
-  page.__trinaRecon=state;
-  return {active:true, note:'use normal navigation/interactions, then collect or stop'};
-}'''
-_COLLECT = r'''async page => {
-  const state=page.__trinaRecon;
-  if (!state) throw new Error('capture not active');
-  return {requests:state.requests, websockets:state.websockets,
-    routes:await page.evaluate(()=>({url:location.href, links:[...document.querySelectorAll('a[href]')].slice(0,300).map(a=>a.getAttribute('href'))})),
-    active:state.active};
-}'''
-_STOP = _COLLECT.replace("return {requests:", "state.active=false; for(const [name,handler] of Object.entries(state.handlers)) page.off(name,handler); for(const [ws,handler] of state.sockets) ws.off('framereceived',handler); delete page.__trinaRecon; return {requests:")
-
-
-class ApiReconRuntime(Tool):
-    spec = ToolSpec(name="api_recon_runtime", category="browser", action_level="detect",
-        summary="在浏览器会话采集真实请求/参数样本、WS帧和SSE类型；start后正常交互，再collect/stop",
-        params={"session_id": P("str", "已有浏览器会话"), "action": P("str", "采集操作", enum=["start", "collect", "stop"])})
-
-    def run(self, ctx, session_id, action):
-        try:
-            call = _pool(ctx).invoke(ctx, session_id, ["run-code", {"start": _START, "collect": _COLLECT, "stop": _STOP}[action]])
-            result = _call_result(call, session_id=session_id, summary=f"运行时API采集 {action} 已执行", kind="api_recon.runtime",
-                data={"output": _preview(call.payload, 10000), "limitations": "只覆盖监听开始后的当前页面活动；SSE记录请求类型，不解析事件流；完整样本见 evidence_ref"})
-            if call.ok and action != "start":
-                payload = call.payload
-                if isinstance(payload, dict) and isinstance(payload.get("result"), str):
-                    try:
-                        payload = json.loads(payload["result"])
-                    except json.JSONDecodeError:
-                        payload = {}
-                if isinstance(payload, dict) and isinstance(payload.get("requests"), list):
-                    rows = payload["requests"]
-                    result.data["requests"] = rows[:100]
-                    result.data["websockets"] = payload.get("websockets", [])[:100]
-                    result.data["request_count"] = len(rows)
-                    result.data["synthetic"] = call.synthetic
-                    ctx.state.casebook["api_runtime"] = {"requests": rows, "synthetic": call.synthetic,
-                                                         "evidence_ref": call.evidence_ref}
-                    # 当前浏览器证据将在外层注册表提交；先在工作副本登记，以供同一调用资产来源解析。
-                    for ev in result.evidence:
-                        ctx.state.add_evidence(ev)
-                    assets = [{"target": row["url"], "method": row.get("method", "GET"), "kind": "runtime_api",
-                               "parameters": {"query": row.get("query", {}), "body_sample": row.get("body", "")},
-                               "evidence_refs": [call.evidence_ref]} for row in rows
-                              if isinstance(row, dict) and str(row.get("url", "")).startswith(("http://", "https://"))]
-                    if assets and not call.synthetic:
-                        for offset in range(0, len(assets), 100):
-                            insert_assets(ctx, assets[offset:offset + 100])
-            return result
-        except BrowserError as exc:
-            return _browser_error(exc, session_id=session_id)
-
-
-TOOLS = [ApiReconStatic(), ApiReconRuntime(), CaseTool("api_route_tree", "将前端路由候选按路径生成树；不作鉴权结论",
+TOOLS = [ApiReconStatic(), CaseTool("api_route_tree", "将前端路由候选按路径生成树；不作鉴权结论",
     lambda ctx, routes: ToolResult(summary="已生成路由树", data={"tree": route_tree(routes)}),
     {"routes": P("list", "静态或运行时收集的路由字符串")})]

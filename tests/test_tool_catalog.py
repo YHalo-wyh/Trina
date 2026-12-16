@@ -24,8 +24,8 @@ class ToolCatalogTests(unittest.TestCase):
         self.assertEqual(by_name["terminal_exec"].name, "shell")
         self.assertTrue(by_name["terminal_exec"].visible)
         self.assertIn("模型 Schema 已注入", by_name["terminal_exec"].resolution)
-        self.assertFalse(by_name["binary_open"].visible)
-        self.assertIn("Binary/Pwn/Reverse", by_name["binary_open"].visibility_reason)
+        self.assertFalse(by_name["browser"].visible)
+        self.assertIn("本地 HTML 预览", by_name["browser"].visibility_reason)
 
     def test_catalog_keeps_session_stats_without_becoming_state_source(self):
         state = RunState("catalog", "")
@@ -52,7 +52,7 @@ class ToolCatalogTests(unittest.TestCase):
         )
         visible = filter_tool_catalog(entries, query="argv", group="visible")
         self.assertIn("shell", {item.name for item in visible})
-        hidden = filter_tool_catalog(entries, query="binary", group="hidden")
+        hidden = filter_tool_catalog(entries, query="browser", group="hidden")
         self.assertTrue(hidden)
         self.assertTrue(all(not item.visible for item in hidden))
 
@@ -71,7 +71,7 @@ class ToolCatalogTests(unittest.TestCase):
         with patch("trina.tools.browser._available", return_value=(True, "")) as probe:
             entries = build_tool_catalog(self.registry, check_availability=True)
         browser_count = sum(item.source == "tools.browser" for item in entries)
-        self.assertGreater(browser_count, 1)
+        self.assertEqual(browser_count, 1)
         self.assertEqual(probe.call_count, 1)
 
 if __name__ == "__main__":

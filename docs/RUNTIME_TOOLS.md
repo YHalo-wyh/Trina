@@ -74,5 +74,5 @@ console.log(res.ok);
 
 - 命令执行必须经 `run_external` 或 `ctx.guard.check_argv`，并写审计；`sshfs` 也经 `run_external`。
 - 内核启动参数经 `ctx.guard.check_argv`；会话状态保存在 `ToolContext.extra["kernel_sessions"]`，不跨任务复用。
-- Web 任务默认暴露真实浏览器工具（`browser_*`）。轻量 HTTP 抓取工具 `web_fetch` 已移除；网络取证使用原始文件、浏览器流量与 HTTP 流量库，不以轻量抓取代替浏览器/CDP 证据。
+- Web 路由和前端渲染需求可按需加载 `browser`。支持项目内自包含 HTML 的快照和截图，详见[本地 HTML 预览](BROWSER_TOOLS.md)。
 - 内核 stdout 走 JSON 行协议，用户 `print`/`console.log` 会被捕获到工具结果的 `stdout`，不会污染协议。

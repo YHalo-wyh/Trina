@@ -70,13 +70,13 @@ trina run --target <目标> --set scope.trust_mode=restricted
 - 只有显式使用 `--approve exploit|verify|all` 或控制台 `/approve` 才会出现审批。
 - full 模式下显式开启审批仍然有效，因为这是使用者主动选择的人机闸门。
 
-## 6. 原生二进制边界
+## 6. 本地页面预览
 
-`full` 同时放开本地文件路径的项目边界。`ScopeGuard.check_workspace_path` 仍会解析路径并把实际路径写入审计，但不再因为路径位于项目工作区和题目目录之外而拒绝，因此可以直接分析用户指定的 WSL、临时目录或其他题目目录。`restricted` 保留旧判据，只接受当前项目、当前任务工作区以及 `scope.allow_paths` 声明的 CTF 题目目录，并拒绝符号链接逃逸。GDB 不提供 attach PID，r2/GDB 只接受注册 Schema 和固定查询模板。
+`browser` 只接受项目内 HTML 相对路径。路径解析后必须仍位于项目中，并通过 `ScopeGuard.check_workspace_path`。即使在 `full` 下也拒绝外部地址和项目外文件。`restricted` 或 `browser.enabled=false` 会阻止启动。
 
-Linux 默认 `binary.sandbox=bwrap`：项目目录只读、当前任务目录可写、其他任务目录被隐藏、网络和宿主 HOME 不挂载。隔离器不可用时返回 `SANDBOX_UNAVAILABLE`，不会自动裸奔。只有操作者显式配置 `binary.sandbox=none` 才依赖平台或容器的外层隔离；此模式仍保留路径所有权、参数、超时、进程树回收、能力租约和审计，但不构成 Trina 文件系统/网络沙箱。详细边界见[二进制工具链](BINARY_TOOLS.md)。
+预览由 `run_external` 启动固定驱动，使用独立的离线浏览器上下文。页面脚本、外部请求、服务工作线程和下载均关闭。视口有尺寸上限，图片落在当前任务目录。详见[本地 HTML 预览](BROWSER_TOOLS.md)。
 
-Playwright 页面可能自动加载跨源子资源，CLI 目前不能在每个子请求发出前调用逐 URL 裁决。因此 7 个浏览器工具只在 `full` 模式运行；`restricted` 明确返回 `RESTRICTED_UNSUPPORTED`。这不是提示词限制，而是 `trina.tools.browser` 的执行判据。浏览器启动是唯一允许受管子进程在启动命令返回后保留的外部动作，任务结束、超时、取消或显式关闭时由 `BrowserSessions` 回收。详见[浏览器工具链](BROWSER_TOOLS.md)。
+旧的原生二进制工具和调试会话已经下线，详见[迁移说明](BINARY_TOOLS.md)。
 
 ## 7. 验证
 

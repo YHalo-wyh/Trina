@@ -18,15 +18,16 @@ class ToolProfileTests(unittest.TestCase):
         self.assertIn("workspace_read", visible)
         self.assertNotIn("binary_open", visible)
 
-    def test_binary_and_browser_routes_bind_only_when_needed(self):
+    def test_browser_only_binds_for_web_or_preview(self):
         registry = build_registry()
-        binary = visible_tool_names(registry, "binary")
-        self.assertIn("binary_open", binary)
-        self.assertIn("debug_start", binary)
-        self.assertNotIn("rce_exec", binary)
-        browser = visible_tool_names(registry, "web", browser=True)
-        self.assertIn("browser_interact", browser)
-        self.assertIn("browser_open", browser)
+        for route in ("general", "ctf", "binary", "code"):
+            self.assertNotIn("browser", visible_tool_names(registry, route))
+        self.assertNotIn("rce_exec", visible_tool_names(registry, "binary"))
+        self.assertIn("browser", visible_tool_names(registry, "web"))
+        self.assertIn("browser", visible_tool_names(registry, "code", browser=True))
+        self.assertNotIn("browser", visible_tool_names(registry, "web", browser=False))
+        self.assertNotIn("browser", visible_tool_names(build_registry(["browser"])))
+        self.assertNotIn("browser", visible_tool_names(registry, "binary", browser=True))
 
     def test_file_ctf_route_keeps_only_local_analysis_tools(self):
         registry = build_registry()

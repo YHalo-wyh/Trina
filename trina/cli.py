@@ -149,16 +149,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     ]
     kv_table(rows, "基础")
 
-    binaries = installed("nmap", "nuclei", "sqlmap", "hydra", "ffuf", "gobuster", "nikto", "masscan", "docker", "r2", "gdb", "bwrap", "node", "npx", "playwright-cli")
-    required_native = {"r2", "gdb", "bwrap"}
-    browser_launchers = {"npx", "playwright-cli"}
+    binaries = installed("nmap", "nuclei", "sqlmap", "hydra", "ffuf", "gobuster", "nikto", "masscan", "docker", "node", "playwright-cli", "playwright")
     kv_table(
         [
             (
                 name,
                 path or (
-                    "缺失（原生能力不可用）" if name in required_native
-                    else "缺失（npx/playwright-cli 任一可用即可）" if name in browser_launchers
+                    "缺失（本地预览需要 Node.js）" if name == "node"
+                    else "缺失（playwright-cli 或 playwright 二选一）" if name in {"playwright-cli", "playwright"}
                     else "缺失（将使用内置引擎兜底）"
                 ),
             )
@@ -609,12 +607,6 @@ def cmd_tool(args: argparse.Namespace) -> int:
     if tool.spec.name.startswith("terminal_"):
         out("后台终端作业属于持久 Agent 会话；请在 trina 对话或任务中调用，单次 tool 命令不持有作业。", "red")
         return 2
-    if tool.spec.category == "binary" and tool.spec.name != "binary_execute":
-        out("二进制会话需由持久 Agent 持有；请在 trina 控制台通过 /tool 或模型调用。", "red")
-        return 2
-    if tool.spec.category == "browser":
-        out("浏览器会话需由持久 Agent 持有；请在 trina 控制台通过 /tool 或模型调用。", "red")
-        return 2
 
     params: dict[str, Any] = {}
     if args.params:
@@ -655,8 +647,8 @@ def cmd_tool(args: argparse.Namespace) -> int:
     try:
         result = registry.execute(args.name, params, ctx)
     finally:
-        ctx.extra["binary_sessions"].close()
-        ctx.extra["browser_sessions"].close()
+        ctx.extra["background_jobs"].close()
+        ctx.extra["kernel_sessions"].close_all()
     payload = {
         "tool": args.name,
         "ok": result.ok,

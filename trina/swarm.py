@@ -698,8 +698,8 @@ class SwarmRuntime:
             from urllib.parse import unquote
             local = unquote(urlsplit(task.target).path) if task.target.startswith("file://") else task.target
             if Path(local).is_file():
-                # 通用 Worker 根据附件领取语义能力，保留自由选择静态、动态或脚本的权利。
-                constraints["selectors"] = ("category.binary", "tool.terminal_start", "tool.terminal_status", "tool.terminal_stop")
+                # 旧原生调试工具已下线，本地附件不再申请其能力租约。
+                constraints["selectors"] = ("tool.terminal_start", "tool.terminal_status", "tool.terminal_stop")
         lease = self.fabric.lease(
             worker.id,
             task.id,

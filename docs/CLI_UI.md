@@ -119,6 +119,8 @@ ui:
 
 `/setup footer compact|default|full` 保存本机默认值，`/footer compact|default|full` 用于临时切换。CLI 也可用 `--set ui.status_line_preset=compact`，环境变量支持 `TRINA_UI_STATUS_LINE_PRESET` 等标量字段。
 
+旧的 `binary` 角色名仅用于兼容历史会话，不再提供专用工具。
+
 `/worker` 选择角色，或直接输入 `/worker code|web|binary|review|general|commander`。每个角色有独立 ChatAgent、消息、事实、用量、目录和审计；当前进程可来回切换并恢复历史，重启后用 `/resume` 恢复并显示原角色。切换会关闭旧任务后台进程，保留已保存记录，不复制聊天。运行中先停止再切换。真正的并行任务由 `/subworker` 或 `trina swarm` 调度。
 
 ### 子 Worker 面板
@@ -134,13 +136,13 @@ ui:
 /subworker thinking high
 /subworker settings workers 2
 /subworker start web localhost 检查 Web 服务
-/subworker add binary ./challenge 分析附件 --model gpt-5.2 --thinking high
+/subworker add code ./src 检查组件布局 --model gpt-5.2 --thinking high
 /subworker thinking max queued-task
 /subworker run tasks.yaml
 /subworker inspect web
 /subworker grid
 /subworker message web 优先核验已经发现的接口
-/subworker cancel binary
+/subworker cancel code
 /subworker stop
 /subworker resume runs/<swarm-id>/swarm.json
 ```

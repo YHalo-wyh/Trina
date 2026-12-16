@@ -210,9 +210,9 @@ class RunConfig:
 
 @dataclass
 class BinaryConfig:
-    """二进制工具的资源预算；操作系统隔离独立于目标信任模式。"""
+    """仅兼容旧版配置，原生二进制工具已移除。"""
 
-    enabled: bool = True
+    enabled: bool = False
     analysis_timeout: float = 30
     query_timeout: float = 10
     debug_timeout: float = 20
@@ -238,7 +238,7 @@ class BinaryConfig:
 
 @dataclass
 class BrowserConfig:
-    """Playwright CLI 浏览器会话与输出预算。"""
+    """离线渲染开关和超时。max_sessions、idle_timeout 仅兼容旧配置。"""
 
     enabled: bool = True
     max_sessions: int = 2
