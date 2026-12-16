@@ -1,0 +1,253 @@
+[
+  {
+    "label": "ledger-auto-1",
+    "seconds": 5.4018,
+    "exit_code": 1,
+    "new_requests": 3,
+    "new_events": [
+      {
+        "task": "explore-api",
+        "status": "pending"
+      },
+      {
+        "task": "explore-api",
+        "status": "ready"
+      },
+      {
+        "task": "impl-events",
+        "status": "pending"
+      },
+      {
+        "task": "impl-stock",
+        "status": "pending"
+      },
+      {
+        "task": "impl-service",
+        "status": "pending"
+      },
+      {
+        "task": "explore-api",
+        "status": "running"
+      },
+      {
+        "task": "explore-api",
+        "status": "failed"
+      },
+      {
+        "task": "impl-events",
+        "status": "blocked"
+      },
+      {
+        "task": "impl-stock",
+        "status": "blocked"
+      },
+      {
+        "task": "impl-service",
+        "status": "blocked"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "explore-api",
+        "status": "failed",
+        "feedback": "模型未输出合法的 JSON 对象"
+      },
+      {
+        "id": "impl-events",
+        "status": "blocked",
+        "feedback": ""
+      },
+      {
+        "id": "impl-stock",
+        "status": "blocked",
+        "feedback": ""
+      },
+      {
+        "id": "impl-service",
+        "status": "blocked",
+        "feedback": ""
+      }
+    ],
+    "response_shapes": [
+      {
+        "seq": 2,
+        "valid": false,
+        "error": "Expecting value",
+        "position": 0,
+        "length": 330,
+        "opening": "xml",
+        "fences": 0,
+        "tool_fields": 0,
+        "params_fields": 2,
+        "consecutive_json": 0,
+        "remaining_chars": 330
+      },
+      {
+        "seq": 3,
+        "valid": false,
+        "error": "Extra data",
+        "position": 56,
+        "length": 338,
+        "opening": "object",
+        "fences": 0,
+        "tool_fields": 1,
+        "params_fields": 1,
+        "consecutive_json": 1,
+        "remaining_chars": 282
+      },
+      {
+        "seq": 4,
+        "valid": false,
+        "error": "Extra data",
+        "position": 56,
+        "length": 126,
+        "opening": "object",
+        "fences": 0,
+        "tool_fields": 2,
+        "params_fields": 2,
+        "consecutive_json": 1,
+        "remaining_chars": 70
+      }
+    ]
+  },
+  {
+    "label": "calendar-w4-1",
+    "seconds": 4.2637,
+    "exit_code": 1,
+    "new_requests": 6,
+    "new_events": [
+      {
+        "task": "ical",
+        "status": "pending"
+      },
+      {
+        "task": "ical",
+        "status": "ready"
+      },
+      {
+        "task": "slots",
+        "status": "pending"
+      },
+      {
+        "task": "slots",
+        "status": "ready"
+      },
+      {
+        "task": "planner",
+        "status": "pending"
+      },
+      {
+        "task": "slots",
+        "status": "running"
+      },
+      {
+        "task": "ical",
+        "status": "running"
+      },
+      {
+        "task": "ical",
+        "status": "failed"
+      },
+      {
+        "task": "planner",
+        "status": "blocked"
+      },
+      {
+        "task": "slots",
+        "status": "failed"
+      }
+    ],
+    "tasks": [
+      {
+        "id": "slots",
+        "status": "failed",
+        "feedback": "模型未输出合法的 JSON 对象"
+      },
+      {
+        "id": "ical",
+        "status": "failed",
+        "feedback": "模型未输出合法的 JSON 对象"
+      },
+      {
+        "id": "planner",
+        "status": "blocked",
+        "feedback": ""
+      }
+    ],
+    "response_shapes": [
+      {
+        "seq": 2,
+        "valid": false,
+        "error": "Expecting value",
+        "position": 0,
+        "length": 174,
+        "opening": "xml",
+        "fences": 0,
+        "tool_fields": 0,
+        "params_fields": 1,
+        "tag_types": [
+          "/｜｜DSML｜｜",
+          "｜｜DSML｜｜"
+        ],
+        "object_starts": 0,
+        "multi_lines": 5,
+        "consecutive_json": 0,
+        "remaining_chars": 174,
+        "tail_type": "tag"
+      },
+      {
+        "seq": 2,
+        "valid": true,
+        "tool": "task"
+      },
+      {
+        "seq": 4,
+        "valid": true,
+        "tool": "read"
+      },
+      {
+        "seq": 3,
+        "valid": true,
+        "tool": "read"
+      },
+      {
+        "seq": 6,
+        "valid": false,
+        "error": "Expecting value",
+        "position": 0,
+        "length": 81,
+        "opening": "xml",
+        "fences": 0,
+        "tool_fields": 0,
+        "params_fields": 1,
+        "tag_types": [
+          "｜｜DSML｜｜"
+        ],
+        "object_starts": 0,
+        "multi_lines": 2,
+        "consecutive_json": 0,
+        "remaining_chars": 81,
+        "tail_type": "tag"
+      },
+      {
+        "seq": 5,
+        "valid": false,
+        "error": "Expecting value",
+        "position": 0,
+        "length": 92,
+        "opening": "xml",
+        "fences": 0,
+        "tool_fields": 1,
+        "params_fields": 1,
+        "tag_types": [
+          "｜｜DSML｜｜"
+        ],
+        "object_starts": 0,
+        "multi_lines": 2,
+        "consecutive_json": 0,
+        "remaining_chars": 92,
+        "tail_type": "tag"
+      }
+    ]
+  }
+]

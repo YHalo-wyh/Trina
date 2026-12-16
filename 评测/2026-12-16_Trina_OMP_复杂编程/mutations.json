@@ -1,0 +1,126 @@
+{
+  "ledger": {
+    "id_lower": [
+      "events",
+      "normalize",
+      "def changed(row):\n    id_,sku,src,dst,n=original(row)\n    return id_.lower(),sku,src,dst,n"
+    ],
+    "bool_qty": [
+      "events",
+      "normalize",
+      "def changed(row):\n    if isinstance(row,dict) and row.get('qty') is True:\n        row=dict(row,qty=1)\n    return original(row)"
+    ],
+    "drop_target": [
+      "events",
+      "normalize",
+      "def changed(row):\n    k,sku,src,dst,n=original(row)\n    return k,sku,src,'',n"
+    ],
+    "same_site": [
+      "events",
+      "normalize",
+      "def changed(row):\n    if isinstance(row,dict) and isinstance(row.get('source'),str) and isinstance(row.get('target'),str) and row['source'].strip().upper()==row['target'].strip().upper():\n        row=dict(row,target='')\n    return original(row)"
+    ],
+    "replace_balance": [
+      "stock",
+      "apply",
+      "def changed(stock,event):\n    result=original(stock,event)\n    _,sku,_,dst,n=event\n    if dst: result[sku,dst]=n\n    return result"
+    ],
+    "keep_zero": [
+      "stock",
+      "apply",
+      "def changed(stock,event):\n    result=original(stock,event)\n    result.setdefault((event[1],event[2]),0)\n    return result"
+    ],
+    "mutate_stock": [
+      "stock",
+      "apply",
+      "def changed(stock,event):\n    result=original(stock,event)\n    stock.clear()\n    stock.update(result)\n    return result"
+    ],
+    "silent_short": [
+      "stock",
+      "apply",
+      "def changed(stock,event):\n    try: return original(stock,event)\n    except ValueError: return dict(stock)"
+    ],
+    "zero_based": [
+      "service",
+      "replay",
+      "def changed(initial,rows):\n    out,errors=original(initial,rows)\n    return out,[(i-1,r) for i,r in errors]"
+    ],
+    "ignore_conflict": [
+      "service",
+      "replay",
+      "def changed(initial,rows):\n    out,errors=original(initial,rows)\n    return out,[(i,r) for i,r in errors if r!='conflict']"
+    ],
+    "wrong_short": [
+      "service",
+      "replay",
+      "def changed(initial,rows):\n    out,errors=original(initial,rows)\n    return out,[(i,'invalid' if r=='short' else r) for i,r in errors]"
+    ],
+    "empty_alias": [
+      "service",
+      "replay",
+      "def changed(initial,rows):\n    items=list(rows)\n    return original(initial,items) if items else (initial,[])"
+    ]
+  },
+  "calendar": {
+    "skip_negative": [
+      "slots",
+      "available",
+      "def changed(work,busy,duration,step):\n    return [r for r in original(work,busy,duration,step) if r[0]>=0]"
+    ],
+    "no_join": [
+      "slots",
+      "available",
+      "def changed(work,busy,duration,step):\n    windows=list(work)\n    return [r for r in original(windows,busy,duration,step) if any(a<=r[0] and b>=r[1] for a,b in windows)]"
+    ],
+    "busy_endpoint": [
+      "slots",
+      "available",
+      "def changed(work,busy,duration,step):\n    blocks=list(busy)\n    return [r for r in original(work,blocks,duration,step) if not any(a<b and r[1]==a for a,b in blocks)]"
+    ],
+    "bool_duration": [
+      "slots",
+      "available",
+      "def changed(work,busy,duration,step):\n    return original(work,busy,1 if duration is True else duration,step)"
+    ],
+    "count_characters": [
+      "ical",
+      "fold",
+      "def changed(line):\n    if '\\r' in line or '\\n' in line: return original(line)\n    return '\\r\\n '.join([line[:75]]+[line[i:i+74] for i in range(75,len(line),74)])"
+    ],
+    "early_fold": [
+      "ical",
+      "fold",
+      "def changed(line):\n    if len(line.encode())==75 and not any(c in line for c in '\\r\\n'):\n        return line[:-1]+'\\r\\n '+line[-1]\n    return original(line)"
+    ],
+    "raw_newline": [
+      "ical",
+      "fold",
+      "def changed(line):\n    if '\\r' in line or '\\n' in line: return line\n    return original(line)"
+    ],
+    "raw_semicolon": [
+      "ical",
+      "escape",
+      "def changed(text):\n    return original(text).replace('\\\\;',';')"
+    ],
+    "wrong_uid": [
+      "planner",
+      "export",
+      "def changed(work,busy,duration,step,title):\n    return original(work,busy,duration,step,title).replace('@local','@example')"
+    ],
+    "drop_day": [
+      "planner",
+      "export",
+      "def changed(work,busy,duration,step,title):\n    import re\n    def clamp(match):\n        return match.group(1)+min('20260101',match.group(2))\n    return re.sub(r'(?m)^(DTSTART:|DTEND:)([0-9]{8})(?=T)',clamp,original(work,busy,duration,step,title))"
+    ],
+    "one_event": [
+      "planner",
+      "export",
+      "def changed(work,busy,duration,step,title):\n    text=original(work,busy,duration,step,title)\n    pos=text.find('BEGIN:VEVENT',text.find('BEGIN:VEVENT')+1)\n    return text[:pos]+'END:VCALENDAR\\r\\n' if pos>=0 else text"
+    ],
+    "raw_title": [
+      "planner",
+      "export",
+      "def changed(work,busy,duration,step,title):\n    return original(work,busy,duration,step,title).replace('\\\\,',',')"
+    ]
+  }
+}

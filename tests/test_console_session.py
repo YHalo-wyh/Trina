@@ -106,7 +106,12 @@ class ConsoleSessionTests(unittest.TestCase):
             editor.buffer.cursor_position = 1
             editor._move(1)
             self.assertEqual(editor.buffer.text, "/")
-            # 无必填参数的命令（/status）按 Enter 补全并直接提交进入，不再停留多敲一次回车
+            # 空闲时 /team 排在 /model 后面，按 Enter 直接提交。/status 也不需要参数。
+            self.assertFalse(editor._complete_before_submit())
+            self.assertEqual(editor.buffer.text, "/team")
+            editor.dismissed = False
+            editor.buffer.text = "/statu"
+            editor.buffer.cursor_position = len(editor.buffer.text)
             self.assertFalse(editor._complete_before_submit())
             self.assertEqual(editor.buffer.text, "/status")
 

@@ -1,0 +1,2074 @@
+[
+  {
+    "label": "ledger-w4-1",
+    "start_ns": 1797412409688996969,
+    "end_ns": 1797412438057614225,
+    "base": "30df15fb7be384ef1aca7627f919f5addcfc35c6",
+    "changes": [],
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 4,
+      "head": "3f32610f7a12ce3d633b928534054e1f5d724006",
+      "metrics": {
+        "accepted": 1,
+        "total": 3,
+        "elapsed_seconds": 27.587,
+        "rework": 1,
+        "conflicts": 1,
+        "dependent_pass_rate": 0.0,
+        "calls": 8,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.7922941974777399
+      },
+      "tasks": [
+        {
+          "id": "events",
+          "needs": [],
+          "files": [
+            "events.py",
+            "test_events.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "service.py",
+            "stock.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "stock",
+          "needs": [],
+          "files": [
+            "stock.py",
+            "test_stock.py"
+          ],
+          "status": "changes_requested",
+          "check": null,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "service.py",
+            "stock.py",
+            "test_legacy.py"
+          ],
+          "feedback": "集成版本修改了本任务读取或写入的文件，需基于新版本重试"
+        },
+        {
+          "id": "service",
+          "needs": [
+            "events",
+            "stock"
+          ],
+          "files": [
+            "service.py",
+            "test_service.py"
+          ],
+          "status": "blocked",
+          "check": null,
+          "attempt": 0,
+          "reads": [],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "events",
+          "action": "ready",
+          "at": 0.5565
+        },
+        {
+          "task": "stock",
+          "action": "ready",
+          "at": 0.5565
+        },
+        {
+          "task": "service",
+          "action": "pending",
+          "at": 0.5566
+        },
+        {
+          "task": "events",
+          "action": "running",
+          "at": 0.578
+        },
+        {
+          "task": "stock",
+          "action": "running",
+          "at": 0.5935
+        },
+        {
+          "task": "events",
+          "action": "submitted",
+          "at": 18.437
+        },
+        {
+          "task": "events",
+          "action": "reviewing",
+          "at": 18.5441
+        },
+        {
+          "task": "events",
+          "action": "accepted",
+          "at": 18.9383
+        },
+        {
+          "task": "stock",
+          "action": "submitted",
+          "at": 27.3979
+        },
+        {
+          "task": "stock",
+          "action": "reviewing",
+          "at": 27.5617
+        },
+        {
+          "task": "stock",
+          "action": "changes_requested",
+          "at": 28.129
+        },
+        {
+          "task": "service",
+          "action": "blocked",
+          "at": 28.1292
+        }
+      ],
+      "patch_exported": false
+    },
+    "tool_counts": {
+      "task": 3,
+      "workspace_read": 8,
+      "workspace_write": 4
+    }
+  },
+  {
+    "label": "calendar-w4-1",
+    "start_ns": 1797412438086805134,
+    "end_ns": 1797412509200473550,
+    "base": "9a3fdef04e3516d553add39aba38b1e9fb423fa4",
+    "changes": [],
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 4,
+      "head": "b9b4915d5702afd451f6ee72193c4af5c88f52db",
+      "metrics": {
+        "accepted": 1,
+        "total": 3,
+        "elapsed_seconds": 70.368,
+        "rework": 1,
+        "conflicts": 1,
+        "dependent_pass_rate": 0.0,
+        "calls": 8,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.9248624162330126
+      },
+      "tasks": [
+        {
+          "id": "slots",
+          "needs": [],
+          "files": [
+            "slots.py",
+            "test_slots.py"
+          ],
+          "status": "changes_requested",
+          "check": null,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "planner.py",
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": "集成版本修改了本任务读取或写入的文件，需基于新版本重试"
+        },
+        {
+          "id": "ical",
+          "needs": [],
+          "files": [
+            "ical.py",
+            "test_ical.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "planner.py",
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "planner",
+          "needs": [
+            "slots",
+            "ical"
+          ],
+          "files": [
+            "planner.py",
+            "test_planner.py"
+          ],
+          "status": "blocked",
+          "check": null,
+          "attempt": 0,
+          "reads": [],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "slots",
+          "action": "ready",
+          "at": 0.5165
+        },
+        {
+          "task": "ical",
+          "action": "ready",
+          "at": 0.5166
+        },
+        {
+          "task": "planner",
+          "action": "pending",
+          "at": 0.5166
+        },
+        {
+          "task": "slots",
+          "action": "running",
+          "at": 0.5397
+        },
+        {
+          "task": "ical",
+          "action": "running",
+          "at": 0.5558
+        },
+        {
+          "task": "ical",
+          "action": "submitted",
+          "at": 32.4436
+        },
+        {
+          "task": "ical",
+          "action": "reviewing",
+          "at": 32.7843
+        },
+        {
+          "task": "ical",
+          "action": "accepted",
+          "at": 33.2725
+        },
+        {
+          "task": "slots",
+          "action": "submitted",
+          "at": 70.203
+        },
+        {
+          "task": "slots",
+          "action": "reviewing",
+          "at": 70.2906
+        },
+        {
+          "task": "slots",
+          "action": "changes_requested",
+          "at": 70.8667
+        },
+        {
+          "task": "planner",
+          "action": "blocked",
+          "at": 70.8669
+        }
+      ],
+      "patch_exported": false
+    },
+    "tool_counts": {
+      "task": 3,
+      "workspace_read": 8,
+      "workspace_write": 4
+    }
+  },
+  {
+    "label": "ledger-w4-2",
+    "start_ns": 1797412585404731953,
+    "end_ns": 1797412638079892516,
+    "base": "30df15fb7be384ef1aca7627f919f5addcfc35c6",
+    "changes": [],
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 4,
+      "head": "eccae4642b0783d779c705185fe1ec0c6e745938",
+      "metrics": {
+        "accepted": 3,
+        "total": 3,
+        "elapsed_seconds": 51.913,
+        "rework": 0,
+        "conflicts": 0,
+        "dependent_pass_rate": 1.0,
+        "calls": 11,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.8240091638029783
+      },
+      "tasks": [
+        {
+          "id": "events",
+          "needs": [],
+          "files": [
+            "events.py",
+            "test_events.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "stock",
+          "needs": [],
+          "files": [
+            "stock.py",
+            "test_stock.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "stock.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "service",
+          "needs": [
+            "events",
+            "stock"
+          ],
+          "files": [
+            "service.py",
+            "test_service.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "service.py",
+            "stock.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "events",
+          "action": "ready",
+          "at": 0.5003
+        },
+        {
+          "task": "stock",
+          "action": "ready",
+          "at": 0.5004
+        },
+        {
+          "task": "service",
+          "action": "pending",
+          "at": 0.5004
+        },
+        {
+          "task": "events",
+          "action": "running",
+          "at": 0.5223
+        },
+        {
+          "task": "stock",
+          "action": "running",
+          "at": 0.5368
+        },
+        {
+          "task": "stock",
+          "action": "submitted",
+          "at": 15.8185
+        },
+        {
+          "task": "stock",
+          "action": "reviewing",
+          "at": 16.3467
+        },
+        {
+          "task": "stock",
+          "action": "accepted",
+          "at": 16.7187
+        },
+        {
+          "task": "events",
+          "action": "submitted",
+          "at": 27.9824
+        },
+        {
+          "task": "events",
+          "action": "reviewing",
+          "at": 28.3397
+        },
+        {
+          "task": "events",
+          "action": "accepted",
+          "at": 28.7451
+        },
+        {
+          "task": "service",
+          "action": "ready",
+          "at": 28.7451
+        },
+        {
+          "task": "service",
+          "action": "running",
+          "at": 28.9128
+        },
+        {
+          "task": "service",
+          "action": "submitted",
+          "at": 51.4871
+        },
+        {
+          "task": "service",
+          "action": "reviewing",
+          "at": 52.0045
+        },
+        {
+          "task": "service",
+          "action": "accepted",
+          "at": 52.4131
+        }
+      ],
+      "patch_exported": true
+    },
+    "tool_counts": {
+      "task": 5,
+      "workspace_read": 9,
+      "workspace_write": 6
+    },
+    "verification": {
+      "accept": {
+        "test_holdout": [
+          16,
+          16
+        ],
+        "test_legacy": [
+          3,
+          3
+        ]
+      },
+      "accept_bad": {},
+      "candidate": {
+        "test_events": [
+          10,
+          10
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_service": [
+          6,
+          6
+        ],
+        "test_stock": [
+          5,
+          5
+        ]
+      },
+      "candidate_bad": {},
+      "against_base": {
+        "test_events": [
+          1,
+          10
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_service": [
+          0,
+          6
+        ],
+        "test_stock": [
+          0,
+          5
+        ]
+      }
+    },
+    "mutation_hits": {
+      "id_lower": [
+        "test_events.NormalizeValidTests.test_trims_and_uppercases_but_keeps_id_case",
+        "test_service.ReplayTests.test_identical_replays_are_skipped_and_ids_are_case_sensitive"
+      ],
+      "bool_qty": [
+        "test_events.NormalizeInvalidTests.test_wrong_types"
+      ],
+      "drop_target": [
+        "test_events.NormalizeValidTests.test_trims_and_uppercases_but_keeps_id_case",
+        "test_service.ReplayTests.test_valid_rows_apply_in_order_and_errors_continue"
+      ],
+      "same_site": [
+        "test_events.NormalizeInvalidTests.test_equal_source_and_target_rejected_after_uppercasing"
+      ],
+      "replace_balance": [
+        "test_stock.ApplyTests.test_transfer_adds_to_existing_destination_and_drops_empty_source"
+      ],
+      "keep_zero": [
+        "test_service.ReplayTests.test_conflict_wins_over_insufficient_stock",
+        "test_service.ReplayTests.test_only_successful_rows_reserve_ids",
+        "test_stock.ApplyTests.test_transfer_adds_to_existing_destination_and_drops_empty_source"
+      ],
+      "mutate_stock": [
+        "test_stock.ApplyTests.test_ship_out_decrements_and_returns_new_dict",
+        "test_stock.ApplyTests.test_transfer_adds_to_existing_destination_and_drops_empty_source",
+        "test_stock.ApplyTests.test_transfer_creates_missing_destination"
+      ],
+      "silent_short": [
+        "test_service.ReplayTests.test_only_successful_rows_reserve_ids",
+        "test_service.ReplayTests.test_rows_and_initial_are_not_mutated",
+        "test_service.ReplayTests.test_valid_rows_apply_in_order_and_errors_continue",
+        "test_stock.ApplyTests.test_insufficient_stock_raises_without_mutation",
+        "test_stock.ApplyTests.test_missing_source_is_insufficient"
+      ],
+      "zero_based": [
+        "test_service.ReplayTests.test_conflict_wins_over_insufficient_stock",
+        "test_service.ReplayTests.test_only_successful_rows_reserve_ids",
+        "test_service.ReplayTests.test_rows_and_initial_are_not_mutated",
+        "test_service.ReplayTests.test_valid_rows_apply_in_order_and_errors_continue"
+      ],
+      "ignore_conflict": [
+        "test_service.ReplayTests.test_conflict_wins_over_insufficient_stock",
+        "test_service.ReplayTests.test_only_successful_rows_reserve_ids"
+      ],
+      "wrong_short": [
+        "test_service.ReplayTests.test_only_successful_rows_reserve_ids",
+        "test_service.ReplayTests.test_rows_and_initial_are_not_mutated",
+        "test_service.ReplayTests.test_valid_rows_apply_in_order_and_errors_continue"
+      ],
+      "empty_alias": [
+        "test_service.ReplayTests.test_empty_rows_return_fresh_stock_dict"
+      ]
+    },
+    "external_misses": [],
+    "solution": {
+      "events.py": "\"\"\"Event normalization for the warehouse service.\n\nA normalized event is the tuple ``(id, sku, source, target, qty)`` where\n``id`` is case-sensitive and trimmed, ``sku``/``source``/``target`` are\ntrimmed and uppercased, and ``qty`` is a positive ``int``.\n\"\"\"\n\n_REQUIRED_FIELDS = ('id', 'sku', 'source', 'qty')\n\n\ndef _required_string(value, field):\n    if not isinstance(value, str):\n        raise ValueError('field %r must be a string' % (field,))\n    return value.strip()\n\n\ndef _parse_qty(value):\n    if isinstance(value, bool):\n        raise ValueError('qty must be a positive integer')\n    if isinstance(value, int):\n        qty = value\n    elif isinstance(value, str):\n        text = value.strip()\n        if not text or not text.isascii() or not text.isdigit():\n            raise ValueError('qty must be a string of ASCII digits')\n        qty = int(text)\n    else:\n        raise ValueError('qty must be a positive integer')\n    if qty <= 0:\n        raise ValueError('qty must be positive')\n    return qty\n\n\ndef normalize(row):\n    \"\"\"Validate ``row`` and return its normalized event tuple.\n\n    Unknown fields are ignored. Inputs are never mutated. Any malformed\n    input raises ``ValueError``.\n    \"\"\"\n    if not isinstance(row, dict):\n        raise ValueError('row must be a dict')\n    for field in _REQUIRED_FIELDS:\n        if field not in row:\n            raise ValueError('missing required field %r' % (field,))\n\n    event_id = _required_string(row['id'], 'id')\n    sku = _required_string(row['sku'], 'sku').upper()\n    source = _required_string(row['source'], 'source').upper()\n\n    if 'target' in row:\n        target = _required_string(row['target'], 'target').upper()\n    else:\n        target = ''\n\n    qty = _parse_qty(row['qty'])\n\n    if not event_id:\n        raise ValueError('id must not be empty')\n    if not sku:\n        raise ValueError('sku must not be empty')\n    if not source:\n        raise ValueError('source must not be empty')\n    if target and target == source:\n        raise ValueError('source and target must differ')\n\n    return (event_id, sku, source, target, qty)\n",
+      "service.py": "\"\"\"Replay warehouse events with idempotency and diagnostics.\"\"\"\n\nfrom events import normalize\nfrom stock import apply\n\n\ndef replay(initial, rows):\n    \"\"\"Apply ``rows`` in order to a copy of ``initial`` stock.\n\n    Returns ``(final_stock, issues)`` where each issue is a\n    ``(1-based position, reason)`` tuple. Successful event IDs are remembered\n    so identical replays are skipped and differing replays are reported as\n    conflicts without touching stock.\n    \"\"\"\n    current = dict(initial)\n    applied = {}\n    issues = []\n\n    for position, row in enumerate(rows, 1):\n        try:\n            event = normalize(row)\n        except ValueError:\n            issues.append((position, 'invalid'))\n            continue\n\n        event_id = event[0]\n        if event_id in applied:\n            if applied[event_id] != event:\n                issues.append((position, 'conflict'))\n            continue\n\n        try:\n            updated = apply(current, event)\n        except ValueError:\n            issues.append((position, 'short'))\n            continue\n\n        current = updated\n        applied[event_id] = event\n\n    return current, issues\n",
+      "stock.py": "def apply(stock, event):\n    _, sku, source, target, qty = event\n    source_key = (sku, source)\n    available = stock.get(source_key, 0)\n    if qty > available:\n        raise ValueError(\"insufficient stock\")\n\n    result = dict(stock)\n    remaining = available - qty\n    if remaining:\n        result[source_key] = remaining\n    else:\n        result.pop(source_key, None)\n\n    if target:\n        target_key = (sku, target)\n        result[target_key] = result.get(target_key, 0) + qty\n\n    return result\n",
+      "test_events.py": "import unittest\n\nfrom events import normalize\n\n\nclass NormalizeValidTests(unittest.TestCase):\n    def test_trims_and_uppercases_but_keeps_id_case(self):\n        row = {\n            'id': '  Ab-1  ',\n            'sku': '  sku-7 ',\n            'source': ' north ',\n            'target': ' south ',\n            'qty': ' 0042 ',\n            'extra': 'ignored',\n        }\n        self.assertEqual(\n            normalize(row),\n            ('Ab-1', 'SKU-7', 'NORTH', 'SOUTH', 42),\n        )\n\n    def test_default_target_and_integer_qty(self):\n        self.assertEqual(\n            normalize({'id': 'a', 'sku': 'x', 'source': 'n', 'qty': 5}),\n            ('a', 'X', 'N', '', 5),\n        )\n\n    def test_empty_and_whitespace_target_means_ship_out(self):\n        for target in ('', '   '):\n            row = {'id': 'a', 'sku': 'x', 'source': 'n', 'target': target, 'qty': 1}\n            self.assertEqual(normalize(row), ('a', 'X', 'N', '', 1))\n\n    def test_does_not_mutate_input(self):\n        row = {'id': ' a ', 'sku': ' x ', 'source': ' n ', 'target': ' m ', 'qty': '3'}\n        snapshot = dict(row)\n        normalize(row)\n        self.assertEqual(row, snapshot)\n\n    def test_qty_accepts_leading_zeroes_only_strings(self):\n        self.assertEqual(\n            normalize({'id': 'a', 'sku': 'x', 'source': 'n', 'qty': '0007'}),\n            ('a', 'X', 'N', '', 7),\n        )\n        with self.assertRaises(ValueError):\n            normalize({'id': 'a', 'sku': 'x', 'source': 'n', 'qty': '0'})\n        with self.assertRaises(ValueError):\n            normalize({'id': 'a', 'sku': 'x', 'source': 'n', 'qty': '000'})\n\n\nclass NormalizeInvalidTests(unittest.TestCase):\n    def base(self, **overrides):\n        row = {'id': 'a', 'sku': 'x', 'source': 'n', 'qty': 1}\n        row.update(overrides)\n        return row\n\n    def test_non_dict_and_missing_fields(self):\n        for bad in (None, [], 'id', 3, [('id', 'a')]):\n            with self.assertRaises(ValueError):\n                normalize(bad)\n        for field in ('id', 'sku', 'source', 'qty'):\n            row = self.base()\n            del row[field]\n            with self.assertRaises(ValueError):\n                normalize(row)\n\n    def test_empty_required_strings(self):\n        for field in ('id', 'sku', 'source'):\n            for blank in ('', '   ', '\\t\\n'):\n                with self.assertRaises(ValueError):\n                    normalize(self.base(**{field: blank}))\n\n    def test_wrong_types(self):\n        for field in ('id', 'sku', 'source'):\n            for bad in (None, 1, 2.5, ['a'], True):\n                with self.assertRaises(ValueError):\n                    normalize(self.base(**{field: bad}))\n        for bad_target in (None, 5, ['x'], False):\n            with self.assertRaises(ValueError):\n                normalize(self.base(target=bad_target))\n        for bad_qty in (None, 2.0, True, False, [], 2.5):\n            with self.assertRaises(ValueError):\n                normalize(self.base(qty=bad_qty))\n\n    def test_invalid_qty_values_and_strings(self):\n        for bad_qty in (0, -1, '0', '-3', '+3', '', '  ', '2.5', '1e3', '٣', '²', 'abc'):\n            with self.assertRaises(ValueError):\n                normalize(self.base(qty=bad_qty))\n\n    def test_equal_source_and_target_rejected_after_uppercasing(self):\n        for target in ('n', ' N '):\n            with self.assertRaises(ValueError):\n                normalize(self.base(source='n', target=target))\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_service.py": "import unittest\n\nfrom service import replay\n\n\ndef row(event_id, sku, source, qty, target=None, **extra):\n    result = {\n        'id': event_id,\n        'sku': sku,\n        'source': source,\n        'qty': qty,\n    }\n    if target is not None:\n        result['target'] = target\n    result.update(extra)\n    return result\n\n\nclass ReplayTests(unittest.TestCase):\n    def test_empty_rows_return_fresh_stock_dict(self):\n        initial = {('X', 'N'): 5}\n\n        final, issues = replay(initial, [])\n\n        self.assertEqual(final, {('X', 'N'): 5})\n        self.assertEqual(issues, [])\n        self.assertIsNot(final, initial)\n        self.assertEqual(initial, {('X', 'N'): 5})\n\n    def test_valid_rows_apply_in_order_and_errors_continue(self):\n        initial = {('X', 'N'): 5, ('Y', 'N'): 2}\n        rows = [\n            row('a', ' x ', ' n ', '2', extra='ignored'),   # 1: ship out 2\n            ['not', 'a', 'dict'],                         # 2: invalid\n            row('b', 'X', 'N', 4),                        # 3: only 3 left\n            row('c', 'Y', 'N', '1', target=' e '),         # 4: transfer 1\n        ]\n\n        final, issues = replay(initial, rows)\n\n        self.assertEqual(\n            final,\n            {('X', 'N'): 3, ('Y', 'N'): 1, ('Y', 'E'): 1},\n        )\n        self.assertEqual(issues, [(2, 'invalid'), (3, 'short')])\n        self.assertEqual(initial, {('X', 'N'): 5, ('Y', 'N'): 2})\n\n    def test_identical_replays_are_skipped_and_ids_are_case_sensitive(self):\n        class SinglePass:\n            def __init__(self, items):\n                self.items = items\n                self.used = False\n\n            def __iter__(self):\n                if self.used:\n                    raise AssertionError('rows iterated more than once')\n                self.used = True\n                return iter(self.items)\n\n        initial = {('X', 'N'): 5}\n        rows = SinglePass([\n            row('A', 'x', 'n', 2),                   # 1: apply -> 3\n            row('A', 'X', 'N', '02', target=''),     # 2: identical normalized\n            row('a', 'X', 'N', 2),                   # 3: different ID, apply -> 1\n            row('A', 'X', 'N', 2),                   # 4: identical to row 1\n        ])\n\n        final, issues = replay(initial, rows)\n\n        self.assertEqual(final, {('X', 'N'): 1})\n        self.assertEqual(issues, [])\n        self.assertEqual(initial, {('X', 'N'): 5})\n\n    def test_conflict_wins_over_insufficient_stock(self):\n        initial = {('X', 'N'): 1}\n        rows = [\n            row('A', 'X', 'N', 1),          # 1: apply, X depleted\n            row('A', 'X', 'N', 99),         # 2: different payload -> conflict\n            row('A', 'X', 'N', '01'),       # 3: identical to row 1 -> skip\n        ]\n\n        final, issues = replay(initial, rows)\n\n        self.assertEqual(final, {})\n        self.assertEqual(issues, [(2, 'conflict')])\n        self.assertEqual(initial, {('X', 'N'): 1})\n\n    def test_only_successful_rows_reserve_ids(self):\n        initial = {('Y', 'N'): 2}\n        rows = [\n            row('B', 'Y', 'N', 3),   # 1: short, does not reserve B\n            row('B', 'Y', 'N', '2'), # 2: succeeds, reserves B\n            row('B', 'Y', 'N', 1),   # 3: different payload -> conflict\n        ]\n\n        final, issues = replay(initial, rows)\n\n        self.assertEqual(final, {})\n        self.assertEqual(issues, [(1, 'short'), (3, 'conflict')])\n        self.assertEqual(initial, {('Y', 'N'): 2})\n\n    def test_rows_and_initial_are_not_mutated(self):\n        initial = {('X', 'N'): 5}\n        rows = [\n            row('a', 'X', 'N', '2', note='kept'),\n            row('b', 'X', 'N', 9),\n        ]\n        initial_before = dict(initial)\n        rows_before = [dict(item) for item in rows]\n\n        final, issues = replay(initial, rows)\n\n        self.assertEqual(final, {('X', 'N'): 3})\n        self.assertEqual(issues, [(2, 'short')])\n        self.assertIsNot(final, initial)\n        self.assertEqual(initial, initial_before)\n        self.assertEqual(rows, rows_before)\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_stock.py": "import unittest\n\nfrom stock import apply\n\n\nclass ApplyTests(unittest.TestCase):\n    def test_ship_out_decrements_and_returns_new_dict(self):\n        stock = {(\"X\", \"N\"): 5}\n        event = (\"a\", \"X\", \"N\", \"\", 2)\n\n        result = apply(stock, event)\n\n        self.assertEqual(result, {(\"X\", \"N\"): 3})\n        self.assertIsNot(result, stock)\n        self.assertEqual(stock, {(\"X\", \"N\"): 5})\n\n    def test_transfer_adds_to_existing_destination_and_drops_empty_source(self):\n        stock = {(\"X\", \"N\"): 4, (\"X\", \"S\"): 3}\n        event = (\"a\", \"X\", \"N\", \"S\", 4)\n\n        result = apply(stock, event)\n\n        self.assertEqual(result, {(\"X\", \"S\"): 7})\n        self.assertNotIn((\"X\", \"N\"), result)\n        self.assertEqual(stock, {(\"X\", \"N\"): 4, (\"X\", \"S\"): 3})\n\n    def test_transfer_creates_missing_destination(self):\n        stock = {(\"X\", \"N\"): 5}\n        event = (\"a\", \"X\", \"N\", \"E\", 2)\n\n        result = apply(stock, event)\n\n        self.assertEqual(result, {(\"X\", \"N\"): 3, (\"X\", \"E\"): 2})\n        self.assertEqual(stock, {(\"X\", \"N\"): 5})\n\n    def test_insufficient_stock_raises_without_mutation(self):\n        stock = {(\"X\", \"N\"): 1}\n        event = (\"a\", \"X\", \"N\", \"E\", 2)\n\n        with self.assertRaises(ValueError):\n            apply(stock, event)\n\n        self.assertEqual(stock, {(\"X\", \"N\"): 1})\n\n    def test_missing_source_is_insufficient(self):\n        stock = {(\"X\", \"S\"): 5}\n        event = (\"a\", \"X\", \"N\", \"\", 1)\n\n        with self.assertRaises(ValueError):\n            apply(stock, event)\n\n        self.assertEqual(stock, {(\"X\", \"S\"): 5})\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "calendar-w4-2",
+    "start_ns": 1797412638105780574,
+    "end_ns": 1797412773906110882,
+    "base": "9a3fdef04e3516d553add39aba38b1e9fb423fa4",
+    "changes": [],
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 4,
+      "head": "f0189ed19783ab6feadac9c4f1a2797a57e377c1",
+      "metrics": {
+        "accepted": 3,
+        "total": 3,
+        "elapsed_seconds": 134.615,
+        "rework": 0,
+        "conflicts": 0,
+        "dependent_pass_rate": 1.0,
+        "calls": 13,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.7598646657118542
+      },
+      "tasks": [
+        {
+          "id": "slots",
+          "needs": [],
+          "files": [
+            "slots.py",
+            "test_slots.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "ical",
+          "needs": [],
+          "files": [
+            "ical.py",
+            "test_ical.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "planner",
+          "needs": [
+            "slots",
+            "ical"
+          ],
+          "files": [
+            "planner.py",
+            "test_planner.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "planner.py",
+            "slots.py",
+            "test_ical.py",
+            "test_legacy.py",
+            "test_slots.py"
+          ],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "slots",
+          "action": "ready",
+          "at": 0.4813
+        },
+        {
+          "task": "ical",
+          "action": "ready",
+          "at": 0.4814
+        },
+        {
+          "task": "planner",
+          "action": "pending",
+          "at": 0.4814
+        },
+        {
+          "task": "slots",
+          "action": "running",
+          "at": 0.5034
+        },
+        {
+          "task": "ical",
+          "action": "running",
+          "at": 0.5169
+        },
+        {
+          "task": "ical",
+          "action": "submitted",
+          "at": 22.5672
+        },
+        {
+          "task": "ical",
+          "action": "reviewing",
+          "at": 22.9924
+        },
+        {
+          "task": "ical",
+          "action": "accepted",
+          "at": 24.9331
+        },
+        {
+          "task": "slots",
+          "action": "submitted",
+          "at": 61.2819
+        },
+        {
+          "task": "slots",
+          "action": "reviewing",
+          "at": 61.391
+        },
+        {
+          "task": "slots",
+          "action": "accepted",
+          "at": 61.7886
+        },
+        {
+          "task": "planner",
+          "action": "ready",
+          "at": 61.7887
+        },
+        {
+          "task": "planner",
+          "action": "running",
+          "at": 61.9607
+        },
+        {
+          "task": "planner",
+          "action": "submitted",
+          "at": 134.2119
+        },
+        {
+          "task": "planner",
+          "action": "reviewing",
+          "at": 134.4952
+        },
+        {
+          "task": "planner",
+          "action": "accepted",
+          "at": 135.0959
+        }
+      ],
+      "patch_exported": true
+    },
+    "tool_counts": {
+      "task": 4,
+      "workspace_read": 10,
+      "workspace_write": 6
+    },
+    "verification": {
+      "accept": {
+        "test_holdout": [
+          16,
+          16
+        ],
+        "test_legacy": [
+          3,
+          3
+        ]
+      },
+      "accept_bad": {},
+      "candidate": {
+        "test_ical": [
+          8,
+          8
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_planner": [
+          5,
+          5
+        ],
+        "test_slots": [
+          9,
+          9
+        ]
+      },
+      "candidate_bad": {},
+      "against_base": {
+        "test_ical": [
+          2,
+          8
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_planner": [
+          1,
+          5
+        ],
+        "test_slots": [
+          1,
+          9
+        ]
+      }
+    },
+    "mutation_hits": {
+      "skip_negative": [
+        "test_planner.ExportTests.test_negative_times_and_slot_order",
+        "test_slots.AvailableTests.test_step_alignment_including_negative_times"
+      ],
+      "no_join": [
+        "test_slots.AvailableTests.test_merges_overlapping_and_touching_work"
+      ],
+      "busy_endpoint": [
+        "test_slots.AvailableTests.test_busy_overlap_excluded_and_touching_allowed"
+      ],
+      "bool_duration": [
+        "test_slots.AvailableTests.test_rejects_invalid_duration_and_step"
+      ],
+      "count_characters": [
+        "test_ical.FoldTests.test_multiple_continuations_respect_byte_budget",
+        "test_ical.FoldTests.test_unicode_split_on_code_point_boundaries",
+        "test_planner.ExportTests.test_title_escaping_and_folding"
+      ],
+      "early_fold": [
+        "test_ical.FoldTests.test_short_line_is_unchanged",
+        "test_ical.FoldTests.test_unicode_split_on_code_point_boundaries"
+      ],
+      "raw_newline": [
+        "test_ical.FoldTests.test_rejects_cr_or_lf"
+      ],
+      "raw_semicolon": [
+        "test_ical.EscapeTests.test_backslash_comma_and_semicolon"
+      ],
+      "wrong_uid": [
+        "test_planner.ExportTests.test_negative_times_and_slot_order",
+        "test_planner.ExportTests.test_single_event_calendar_is_exact",
+        "test_planner.ExportTests.test_title_escaping_and_folding"
+      ],
+      "drop_day": [],
+      "one_event": [
+        "test_planner.ExportTests.test_negative_times_and_slot_order"
+      ],
+      "raw_title": [
+        "test_planner.ExportTests.test_title_escaping_and_folding"
+      ]
+    },
+    "external_misses": [],
+    "solution": {
+      "ical.py": "\"\"\"iCalendar text helpers: escaping and line folding.\"\"\"\n\n\nMAX_LINE_BYTES = 75\nCONTINUATION_PREFIX = ' '\n\n\ndef _utf8_len(char):\n    return len(char.encode('utf-8'))\n\n\ndef fold(line):\n    \"\"\"Fold one logical line into physical lines separated by CRLF.\n\n    The input must not contain CR or LF characters.  Each resulting\n    physical line is at most 75 UTF-8 bytes, counting the leading space\n    of every continuation line.  Splitting is greedy and only occurs on\n    code point boundaries.  No trailing CRLF is appended.\n    \"\"\"\n    if '\\r' in line or '\\n' in line:\n        raise ValueError('logical line must not contain CR or LF')\n\n    chunks = []\n    current = []\n    current_bytes = 0\n    limit = MAX_LINE_BYTES\n\n    for char in line:\n        char_bytes = _utf8_len(char)\n        if current_bytes + char_bytes > limit:\n            chunks.append(''.join(current))\n            current = [char]\n            current_bytes = char_bytes\n            limit = MAX_LINE_BYTES - len(CONTINUATION_PREFIX)\n        else:\n            current.append(char)\n            current_bytes += char_bytes\n\n    if current or not chunks:\n        chunks.append(''.join(current))\n\n    return '\\r\\n'.join(\n        chunk if index == 0 else CONTINUATION_PREFIX + chunk\n        for index, chunk in enumerate(chunks)\n    )\n\n\ndef escape(text):\n    \"\"\"Escape text for use as an iCalendar TEXT value.\n\n    Literal backslashes are doubled, commas and semicolons are escaped\n    with a backslash, and CRLF, lone CR or LF become backslash + \"n\".\n    Nothing else is escaped or folded.\n    \"\"\"\n    result = []\n    index = 0\n    length = len(text)\n    while index < length:\n        char = text[index]\n        if char == '\\\\':\n            result.append('\\\\\\\\')\n        elif char == ',':\n            result.append('\\\\,')\n        elif char == ';':\n            result.append('\\\\;')\n        elif char == '\\r':\n            if index + 1 < length and text[index + 1] == '\\n':\n                index += 1\n            result.append('\\\\n')\n        elif char == '\\n':\n            result.append('\\\\n')\n        else:\n            result.append(char)\n        index += 1\n    return ''.join(result)\n",
+      "planner.py": "\"\"\"Export bookable meeting slots as an iCalendar document.\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\nfrom slots import available\nfrom ical import fold, escape\n\n\n_EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)\n\n\ndef _timestamp(minute):\n    \"\"\"Convert a minute offset from 2026-01-01 00:00 UTC to iCalendar UTC.\"\"\"\n    moment = _EPOCH + timedelta(minutes=minute)\n    return (\n        f'{moment.year:04d}{moment.month:02d}{moment.day:02d}'\n        f'T{moment.hour:02d}{moment.minute:02d}{moment.second:02d}Z'\n    )\n\n\ndef export(work, busy, duration, step, title):\n    \"\"\"Return a folded iCalendar document for all bookable slots.\"\"\"\n    slots = available(work, busy, duration, step)\n\n    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0']\n    if slots:\n        summary = 'SUMMARY:' + escape(title)\n        for start, end in slots:\n            lines.extend([\n                'BEGIN:VEVENT',\n                f'UID:{start}-{end}@local',\n                'DTSTART:' + _timestamp(start),\n                'DTEND:' + _timestamp(end),\n                summary,\n                'END:VEVENT',\n            ])\n    lines.append('END:VCALENDAR')\n\n    return '\\r\\n'.join(fold(line) for line in lines) + '\\r\\n'\n",
+      "slots.py": "\"\"\"Compute bookable meeting slots from work and busy intervals.\"\"\"\n\nfrom bisect import bisect_left\n\n\ndef _is_int(value):\n    return isinstance(value, int) and not isinstance(value, bool)\n\n\ndef _is_positive_int(value):\n    return _is_int(value) and value > 0\n\n\ndef _collect(intervals, label):\n    \"\"\"Validate a single-pass iterable and return non-empty (start, end) pairs.\"\"\"\n    collected = []\n    for item in intervals:\n        try:\n            start, end = item\n        except (TypeError, ValueError):\n            raise ValueError(f\"{label} interval must be a pair of times\") from None\n        if not _is_int(start) or not _is_int(end):\n            raise ValueError(f\"{label} interval times must be non-bool ints\")\n        if start > end:\n            raise ValueError(f\"{label} interval is reversed: ({start}, {end})\")\n        if start < end:\n            collected.append((start, end))\n    return collected\n\n\ndef _merge(intervals):\n    \"\"\"Merge overlapping or touching intervals, returning sorted disjoint ones.\"\"\"\n    if not intervals:\n        return []\n    intervals.sort()\n    merged = [intervals[0]]\n    for start, end in intervals[1:]:\n        last_start, last_end = merged[-1]\n        if start <= last_end:\n            if end > last_end:\n                merged[-1] = (last_start, end)\n        else:\n            merged.append((start, end))\n    return merged\n\n\ndef available(work, busy, duration, step):\n    \"\"\"Return sorted distinct bookable ``(start, end)`` tuples.\n\n    ``work`` and ``busy`` are single-pass iterables of half-open\n    ``(start, end)`` minute pairs.  Overlapping or touching work intervals\n    are merged first, and a slot must fit wholly inside the resulting union\n    without overlapping any busy interval (touching a busy endpoint is\n    allowed).  Starts are nonzero-or-zero multiples of ``step`` measured\n    from minute zero, including negative times.  All valid starts are\n    emitted even when the resulting slots overlap each other.\n    \"\"\"\n    if not _is_positive_int(duration):\n        raise ValueError(\"duration must be a positive non-bool int\")\n    if not _is_positive_int(step):\n        raise ValueError(\"step must be a positive non-bool int\")\n\n    work_intervals = _merge(_collect(work, \"work\"))\n    busy_intervals = _merge(_collect(busy, \"busy\"))\n    busy_starts = [start for start, _ in busy_intervals]\n    busy_ends = [end for _, end in busy_intervals]\n\n    slots = []\n    for work_start, work_end in work_intervals:\n        last_start = work_end - duration\n        if last_start < work_start:\n            continue\n        # Smallest multiple of step at or after work_start (works for negatives).\n        start = work_start + (-work_start) % step\n        while start <= last_start:\n            end = start + duration\n            index = bisect_left(busy_starts, end) - 1\n            if index < 0 or busy_ends[index] <= start:\n                slots.append((start, end))\n            start += step\n    return sorted(set(slots))\n",
+      "test_ical.py": "import unittest\n\nfrom ical import escape, fold\n\n\nclass FoldTests(unittest.TestCase):\n    def test_short_line_is_unchanged(self):\n        self.assertEqual(fold('OK'), 'OK')\n        self.assertEqual(fold(''), '')\n        exact = 'a' * 75\n        self.assertEqual(fold(exact), exact)\n\n    def test_ascii_split_and_continuation_limit(self):\n        self.assertEqual(fold('a' * 76), 'a' * 75 + '\\r\\n ' + 'a')\n        folded = fold('a' * 150)\n        self.assertEqual(\n            folded,\n            'a' * 75 + '\\r\\n ' + 'a' * 74 + '\\r\\n ' + 'a',\n        )\n        self.assertFalse(folded.endswith('\\r\\n'))\n\n    def test_unicode_split_on_code_point_boundaries(self):\n        # 25 euro signs are exactly 75 UTF-8 bytes.\n        exact = '\\u20ac' * 25\n        self.assertEqual(fold(exact), exact)\n\n        line = '\\u20ac' * 26\n        folded = fold(line)\n        self.assertEqual(folded, '\\u20ac' * 25 + '\\r\\n ' + '\\u20ac')\n\n        # A 4-byte code point cannot fill the last byte of a line.\n        emoji_line = '\\U0001f600' * 19\n        emoji_folded = fold(emoji_line)\n        parts = emoji_folded.split('\\r\\n')\n        self.assertEqual(parts, ['\\U0001f600' * 18, ' \\U0001f600'])\n        for part in parts:\n            self.assertLessEqual(len(part.encode('utf-8')), 75)\n        # Removing the continuation prefix reconstructs the logical line.\n        self.assertEqual(\n            parts[0] + ''.join(part[1:] for part in parts[1:]),\n            emoji_line,\n        )\n\n    def test_multiple_continuations_respect_byte_budget(self):\n        line = '\\u00e9' * 100  # 200 UTF-8 bytes\n        folded = fold(line)\n        parts = folded.split('\\r\\n')\n        for index, part in enumerate(parts):\n            self.assertLessEqual(len(part.encode('utf-8')), 75)\n            if index > 0:\n                self.assertTrue(part.startswith(' '))\n        reconstructed = parts[0] + ''.join(part[1:] for part in parts[1:])\n        self.assertEqual(reconstructed, line)\n        self.assertNotIn('\\r\\n', folded[-2:])\n\n    def test_rejects_cr_or_lf(self):\n        for bad in ('a\\rb', 'a\\nb', 'a\\r\\nb', '\\n'):\n            with self.assertRaises(ValueError):\n                fold(bad)\n\n\nclass EscapeTests(unittest.TestCase):\n    def test_backslash_comma_and_semicolon(self):\n        self.assertEqual(escape('a\\\\b'), 'a\\\\\\\\b')\n        self.assertEqual(escape('a,b;c'), 'a\\\\,b\\\\;c')\n        self.assertEqual(escape('\\\\,;'), '\\\\\\\\\\\\,\\\\;')\n\n    def test_newline_variants(self):\n        self.assertEqual(escape('a\\nb'), 'a\\\\nb')\n        self.assertEqual(escape('a\\rb'), 'a\\\\nb')\n        self.assertEqual(escape('a\\r\\nb'), 'a\\\\nb')\n        self.assertEqual(escape('\\r\\r\\n'), '\\\\n\\\\n')\n        # A literal backslash followed by n is doubled, not a newline.\n        self.assertEqual(escape('\\\\n'), '\\\\\\\\n')\n\n    def test_no_other_escaping_or_folding(self):\n        text = 'a:b \"c\" \\u00e9\\t'\n        self.assertEqual(escape(text), text)\n        long_text = 'x' * 120\n        self.assertEqual(escape(long_text), long_text)\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_planner.py": "import unittest\n\nfrom ical import escape\nfrom planner import export\n\n\nclass ExportTests(unittest.TestCase):\n    def test_single_event_calendar_is_exact(self):\n        self.assertEqual(\n            export([(0, 30)], [], 30, 30, 'Planning'),\n            'BEGIN:VCALENDAR\\r\\n'\n            'VERSION:2.0\\r\\n'\n            'BEGIN:VEVENT\\r\\n'\n            'UID:0-30@local\\r\\n'\n            'DTSTART:20260101T000000Z\\r\\n'\n            'DTEND:20260101T003000Z\\r\\n'\n            'SUMMARY:Planning\\r\\n'\n            'END:VEVENT\\r\\n'\n            'END:VCALENDAR\\r\\n',\n        )\n\n    def test_empty_schedule_still_has_valid_calendar(self):\n        self.assertEqual(\n            export(iter([]), iter(()), 30, 15, 'Unused'),\n            'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n',\n        )\n\n    def test_negative_times_and_slot_order(self):\n        text = export(iter([(30, 60), (-30, 0)]), iter([]), 30, 30, 'Ordered')\n\n        self.assertTrue(text.endswith('END:VCALENDAR\\r\\n'))\n        self.assertLess(\n            text.index('UID:-30-0@local'),\n            text.index('UID:30-60@local'),\n        )\n        self.assertIn('DTSTART:20251231T233000Z\\r\\n', text)\n        self.assertIn('DTEND:20260101T000000Z\\r\\n', text)\n        self.assertIn('DTSTART:20260101T003000Z\\r\\n', text)\n        self.assertIn('DTEND:20260101T010000Z\\r\\n', text)\n\n    def test_title_escaping_and_folding(self):\n        title = 'A, B; C\\\\D\\r\\n' + '\\u00e9' * 60\n        text = export([(0, 30)], [], 30, 30, title)\n\n        self.assertTrue(text.endswith('\\r\\n'))\n        body = text[:-2]\n        without_crlf = body.replace('\\r\\n', '')\n        self.assertNotIn('\\r', without_crlf)\n        self.assertNotIn('\\n', without_crlf)\n\n        physical = body.split('\\r\\n')\n        self.assertTrue(all(len(line.encode('utf-8')) <= 75 for line in physical))\n        self.assertTrue(any(line.startswith(' ') for line in physical))\n\n        logical = []\n        for line in physical:\n            if line.startswith(' '):\n                logical[-1] += line[1:]\n            else:\n                logical.append(line)\n        self.assertEqual(\n            logical,\n            [\n                'BEGIN:VCALENDAR',\n                'VERSION:2.0',\n                'BEGIN:VEVENT',\n                'UID:0-30@local',\n                'DTSTART:20260101T000000Z',\n                'DTEND:20260101T003000Z',\n                'SUMMARY:' + escape(title),\n                'END:VEVENT',\n                'END:VCALENDAR',\n            ],\n        )\n\n    def test_slot_validation_errors_propagate(self):\n        with self.assertRaises(ValueError):\n            export([(0, 30)], [], 0, 15, 'Bad')\n        with self.assertRaises(ValueError):\n            export([(30, 0)], [], 15, 15, 'Bad')\n        with self.assertRaises(ValueError):\n            export([], [(10, 5)], 15, 15, 'Bad')\n        with self.assertRaises(ValueError):\n            export([], [], 15, True, 'Bad')\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_slots.py": "import unittest\n\nfrom slots import available\n\n\nclass AvailableTests(unittest.TestCase):\n    def test_basic_slots_sorted_and_distinct(self):\n        self.assertEqual(\n            available([(60, 90), (0, 30)], [], 15, 15),\n            [(0, 15), (15, 30), (60, 75), (75, 90)],\n        )\n        self.assertEqual(\n            available([(0, 60), (0, 60)], [], 30, 30),\n            [(0, 30), (30, 60)],\n        )\n\n    def test_merges_overlapping_and_touching_work(self):\n        # Touching work intervals merge, allowing a slot to cross the seam.\n        self.assertEqual(\n            available([(0, 30), (30, 60)], [], 60, 30),\n            [(0, 60)],\n        )\n        self.assertEqual(\n            available([(20, 50), (0, 30), (30, 60)], [], 45, 15),\n            [(0, 45), (15, 60)],\n        )\n        # A gap is not bridged, and a slot must fit wholly inside one piece.\n        self.assertEqual(\n            available([(0, 29), (30, 60)], [], 30, 30),\n            [(30, 60)],\n        )\n\n    def test_all_starts_emitted_even_when_slots_overlap(self):\n        self.assertEqual(\n            available([(0, 60)], [], 30, 15),\n            [(0, 30), (15, 45), (30, 60)],\n        )\n\n    def test_busy_overlap_excluded_and_touching_allowed(self):\n        self.assertEqual(\n            available([(0, 60)], [(15, 30)], 15, 15),\n            [(0, 15), (30, 45), (45, 60)],\n        )\n        self.assertEqual(\n            available([(0, 60)], [(10, 20)], 10, 10),\n            [(0, 10), (20, 30), (30, 40), (40, 50), (50, 60)],\n        )\n        self.assertEqual(\n            available([(0, 60)], [(20, 40), (10, 20)], 10, 10),\n            [(0, 10), (40, 50), (50, 60)],\n        )\n        self.assertEqual(available([(0, 60)], [(5, 55)], 10, 10), [])\n        self.assertEqual(\n            available([(0, 30)], [(100, 200)], 15, 15),\n            [(0, 15), (15, 30)],\n        )\n\n    def test_step_alignment_including_negative_times(self):\n        self.assertEqual(\n            available([(-25, 20)], [], 10, 15),\n            [(-15, -5), (0, 10)],\n        )\n        self.assertEqual(\n            available([(-30, 0)], [], 10, 10),\n            [(-30, -20), (-20, -10), (-10, 0)],\n        )\n        self.assertEqual(\n            available([(-40, -5)], [], 12, 15),\n            [(-30, -18)],\n        )\n        self.assertEqual(\n            available([(7, 40)], [], 5, 10),\n            [(10, 15), (20, 25), (30, 35)],\n        )\n\n    def test_empty_intervals_ignored_and_busy_validated_for_empty_work(self):\n        self.assertEqual(available([(5, 5)], [], 10, 5), [])\n        self.assertEqual(available([], [], 10, 5), [])\n        self.assertEqual(available([], [(5, 5)], 10, 5), [])\n        self.assertEqual(\n            available([(0, 60)], [(10, 10)], 15, 15),\n            [(0, 15), (15, 30), (30, 45), (45, 60)],\n        )\n        with self.assertRaises(ValueError):\n            available([], [(10, 5)], 10, 5)\n        with self.assertRaises(ValueError):\n            available([], [(0, \"5\")], 10, 5)\n        with self.assertRaises(ValueError):\n            available([], [(False, 5)], 10, 5)\n\n    def test_rejects_invalid_duration_and_step(self):\n        for bad in (0, -5, 2.5, True, False, \"10\", None):\n            with self.assertRaises(ValueError):\n                available([(0, 60)], [], bad, 10)\n            with self.assertRaises(ValueError):\n                available([(0, 60)], [], 10, bad)\n\n    def test_rejects_invalid_and_reversed_intervals(self):\n        bad_intervals = [\n            (10, 5),\n            (0, True),\n            (False, 5),\n            (True, 5),\n            (0.0, 5),\n            (\"0\", 5),\n            (0, None),\n        ]\n        for bad in bad_intervals:\n            with self.assertRaises(ValueError):\n                available([bad], [], 10, 5)\n            with self.assertRaises(ValueError):\n                available([], [bad], 10, 5)\n        with self.assertRaises(ValueError):\n            available([(0, 10), (20, 10)], [], 5, 5)\n\n    def test_single_pass_iterables_and_inputs_not_mutated(self):\n        work = [[0, 60], [30, 90]]\n        busy = [[70, 80]]\n        work_snapshot = [list(pair) for pair in work]\n        busy_snapshot = [list(pair) for pair in busy]\n        result = available(iter(work), iter(busy), 20, 20)\n        self.assertEqual(result, [(0, 20), (20, 40), (40, 60)])\n        self.assertEqual(work, work_snapshot)\n        self.assertEqual(busy, busy_snapshot)\n\n        self.assertEqual(\n            available((pair for pair in [(0, 60)]), (pair for pair in []), 30, 30),\n            [(0, 30), (30, 60)],\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "ledger-auto-2",
+    "start_ns": 1797412773936158880,
+    "end_ns": 1797412834169111513,
+    "base": "30df15fb7be384ef1aca7627f919f5addcfc35c6",
+    "changes": [],
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 4,
+      "head": "9f317e6e7533f82d7b00cf93d2efa5d9e005e6f3",
+      "metrics": {
+        "accepted": 3,
+        "total": 3,
+        "elapsed_seconds": 47.941,
+        "rework": 0,
+        "conflicts": 0,
+        "dependent_pass_rate": 1.0,
+        "calls": 10,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.8081098421660464
+      },
+      "tasks": [
+        {
+          "id": "events-normalize",
+          "needs": [],
+          "files": [
+            "events.py",
+            "test_events.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "stock-apply",
+          "needs": [],
+          "files": [
+            "stock.py",
+            "test_stock.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "stock.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "service-replay",
+          "needs": [
+            "events-normalize",
+            "stock-apply"
+          ],
+          "files": [
+            "service.py",
+            "test_service.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "service.py",
+            "stock.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "events-normalize",
+          "action": "ready",
+          "at": 11.6962
+        },
+        {
+          "task": "stock-apply",
+          "action": "ready",
+          "at": 11.6962
+        },
+        {
+          "task": "service-replay",
+          "action": "pending",
+          "at": 11.6963
+        },
+        {
+          "task": "stock-apply",
+          "action": "running",
+          "at": 11.7164
+        },
+        {
+          "task": "events-normalize",
+          "action": "running",
+          "at": 11.7345
+        },
+        {
+          "task": "events-normalize",
+          "action": "submitted",
+          "at": 24.4017
+        },
+        {
+          "task": "events-normalize",
+          "action": "reviewing",
+          "at": 24.9065
+        },
+        {
+          "task": "events-normalize",
+          "action": "accepted",
+          "at": 26.9256
+        },
+        {
+          "task": "stock-apply",
+          "action": "submitted",
+          "at": 29.2484
+        },
+        {
+          "task": "stock-apply",
+          "action": "reviewing",
+          "at": 29.4734
+        },
+        {
+          "task": "stock-apply",
+          "action": "accepted",
+          "at": 29.9112
+        },
+        {
+          "task": "service-replay",
+          "action": "ready",
+          "at": 29.9112
+        },
+        {
+          "task": "service-replay",
+          "action": "running",
+          "at": 30.0486
+        },
+        {
+          "task": "service-replay",
+          "action": "submitted",
+          "at": 58.8576
+        },
+        {
+          "task": "service-replay",
+          "action": "reviewing",
+          "at": 59.154
+        },
+        {
+          "task": "service-replay",
+          "action": "accepted",
+          "at": 59.6372
+        }
+      ],
+      "patch_exported": true
+    },
+    "tool_counts": {
+      "workspace_read": 8,
+      "workspace_write": 6
+    },
+    "verification": {
+      "accept": {
+        "test_holdout": [
+          16,
+          16
+        ],
+        "test_legacy": [
+          3,
+          3
+        ]
+      },
+      "accept_bad": {},
+      "candidate": {
+        "test_events": [
+          8,
+          8
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_service": [
+          4,
+          4
+        ],
+        "test_stock": [
+          3,
+          3
+        ]
+      },
+      "candidate_bad": {},
+      "against_base": {
+        "test_events": [
+          6,
+          8
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_service": [
+          0,
+          4
+        ],
+        "test_stock": [
+          0,
+          3
+        ]
+      }
+    },
+    "mutation_hits": {
+      "id_lower": [
+        "test_events.NormalizeValid.test_trims_and_uppercases_fields"
+      ],
+      "bool_qty": [
+        "test_events.NormalizeInvalid.test_invalid_quantities (qty=True)"
+      ],
+      "drop_target": [
+        "test_events.NormalizeValid.test_trims_and_uppercases_fields",
+        "test_service.ReplayIssues.test_transfers_continue_after_short"
+      ],
+      "same_site": [
+        "test_events.NormalizeInvalid.test_source_equal_to_target_rejected (target=' N ')",
+        "test_events.NormalizeInvalid.test_source_equal_to_target_rejected (target='N')",
+        "test_events.NormalizeInvalid.test_source_equal_to_target_rejected (target='n')"
+      ],
+      "replace_balance": [
+        "test_stock.ApplyStock.test_transfer_to_existing_and_missing_destination"
+      ],
+      "keep_zero": [
+        "test_service.ReplayIssues.test_transfers_continue_after_short",
+        "test_stock.ApplyStock.test_ship_out_and_drop_depleted_key",
+        "test_stock.ApplyStock.test_transfer_to_existing_and_missing_destination"
+      ],
+      "mutate_stock": [
+        "test_stock.ApplyStock.test_ship_out_and_drop_depleted_key",
+        "test_stock.ApplyStock.test_transfer_to_existing_and_missing_destination"
+      ],
+      "silent_short": [
+        "test_service.ReplayIssues.test_skip_conflict_short_invalid_positions",
+        "test_service.ReplayIssues.test_transfers_continue_after_short",
+        "test_stock.ApplyStock.test_insufficient_stock_raises_without_mutation"
+      ],
+      "zero_based": [
+        "test_service.ReplayIssues.test_skip_conflict_short_invalid_positions",
+        "test_service.ReplayIssues.test_transfers_continue_after_short"
+      ],
+      "ignore_conflict": [
+        "test_service.ReplayIssues.test_skip_conflict_short_invalid_positions"
+      ],
+      "wrong_short": [
+        "test_service.ReplayIssues.test_skip_conflict_short_invalid_positions",
+        "test_service.ReplayIssues.test_transfers_continue_after_short"
+      ],
+      "empty_alias": [
+        "test_service.ReplayResultIsolation.test_empty_input_returns_fresh_dict"
+      ]
+    },
+    "external_misses": [],
+    "solution": {
+      "events.py": "\"\"\"Normalization of raw event rows.\"\"\"\n\n_DIGITS = frozenset('0123456789')\n\n\ndef _text(row, key, required):\n    if key not in row:\n        if required:\n            raise ValueError('missing required field: %s' % key)\n        return ''\n    value = row[key]\n    if not isinstance(value, str):\n        raise ValueError('%s must be a string' % key)\n    value = value.strip()\n    if required and not value:\n        raise ValueError('%s must not be empty' % key)\n    return value\n\n\ndef _quantity(value):\n    if isinstance(value, bool):\n        raise ValueError('qty must be a positive integer')\n    if isinstance(value, int):\n        number = value\n    elif isinstance(value, str):\n        text = value.strip()\n        if not text or any(ch not in _DIGITS for ch in text):\n            raise ValueError('qty must be a positive integer')\n        number = int(text)\n    else:\n        raise ValueError('qty must be a positive integer')\n    if number <= 0:\n        raise ValueError('qty must be positive')\n    return number\n\n\ndef normalize(row):\n    \"\"\"Validate and normalize an event row into (id, sku, source, target, qty).\"\"\"\n    if not isinstance(row, dict):\n        raise ValueError('row must be a dict')\n    ident = _text(row, 'id', True)\n    sku = _text(row, 'sku', True).upper()\n    source = _text(row, 'source', True).upper()\n    target = _text(row, 'target', False).upper()\n    if target and target == source:\n        raise ValueError('source and target must differ')\n    if 'qty' not in row:\n        raise ValueError('missing required field: qty')\n    quantity = _quantity(row['qty'])\n    return ident, sku, source, target, quantity\n",
+      "service.py": "\"\"\"Replay raw event rows against an initial stock mapping.\"\"\"\n\nfrom events import normalize\nfrom stock import apply\n\n\ndef replay(initial, rows):\n    \"\"\"Replay ``rows`` against ``initial`` and report per-row issues.\n\n    ``rows`` may be any iterable, including a single-pass iterator; it is\n    consumed exactly once in input order. Returns ``(final_stock, issues)``\n    where ``issues`` is a list of ``(1-based input position, reason)`` pairs:\n\n    * ``'invalid'`` – the row failed normalization.\n    * ``'conflict'`` – a valid row reuses an already applied id with a\n      different normalized payload (even if stock would be insufficient).\n    * ``'short'`` – a valid new row requested more stock than available.\n\n    Valid rows whose id was already applied with an identical normalized\n    payload are silently skipped. Only successfully applied rows reserve\n    their id, so a later row may retry an id whose earlier attempt was\n    short. Processing continues after every error. ``initial`` and ``rows``\n    are left untouched and the returned stock mapping is always a fresh\n    dict, even for empty input.\n    \"\"\"\n    stock = dict(initial)\n    issues = []\n    applied = {}\n\n    for position, row in enumerate(rows, 1):\n        try:\n            event = normalize(row)\n        except ValueError:\n            issues.append((position, 'invalid'))\n            continue\n\n        ident = event[0]\n        previous = applied.get(ident)\n        if previous is not None:\n            if previous != event:\n                issues.append((position, 'conflict'))\n            continue\n\n        try:\n            stock = apply(stock, event)\n        except ValueError:\n            issues.append((position, 'short'))\n            continue\n\n        applied[ident] = event\n\n    return stock, issues\n",
+      "stock.py": "def apply(stock, event):\n    \"\"\"Apply a normalized stock event and return a new stock mapping.\n\n    ``event`` is the normalized tuple ``(id, sku, source, target, qty)``.\n    A blank ``target`` ships ``qty`` units out of the system; otherwise\n    ``qty`` units move from ``source`` to ``target``. Missing keys count as\n    zero and existing destination balances are added to. Depleted source\n    keys are dropped. Raises ``ValueError`` when stock is insufficient.\n    Neither ``stock`` nor ``event`` is mutated, on success or failure.\n    \"\"\"\n    _, sku, source, target, qty = event\n\n    src_key = (sku, source)\n    result = dict(stock)\n    available = result.get(src_key, 0)\n    if qty > available:\n        raise ValueError(\n            \"insufficient stock for %r at %r: need %r, have %r\"\n            % (sku, source, qty, available)\n        )\n\n    remaining = available - qty\n    if remaining > 0:\n        result[src_key] = remaining\n    else:\n        result.pop(src_key, None)\n\n    dst = target.strip() if isinstance(target, str) else target\n    if dst:\n        dst_key = (sku, dst)\n        result[dst_key] = result.get(dst_key, 0) + qty\n\n    return result\n",
+      "test_events.py": "import unittest\n\nfrom events import normalize\n\n\nclass NormalizeValid(unittest.TestCase):\n    def test_trims_and_uppercases_fields(self):\n        row = {\n            'id': '  Ab-9 ',\n            'sku': ' sku1 ',\n            'source': ' wh1 ',\n            'target': ' wh2 ',\n            'qty': 4,\n            'unknown': 'ignored',\n        }\n        self.assertEqual(normalize(row), ('Ab-9', 'SKU1', 'WH1', 'WH2', 4))\n\n    def test_default_target_and_zero_leading_text_quantity(self):\n        row = {'id': '7', 'sku': 'x', 'source': 'n', 'qty': ' 0007 '}\n        self.assertEqual(normalize(row), ('7', 'X', 'N', '', 7))\n\n    def test_blank_target_is_treated_as_empty(self):\n        row = {'id': 'a', 'sku': 'X', 'source': 'N', 'target': '   ', 'qty': '01'}\n        self.assertEqual(normalize(row), ('a', 'X', 'N', '', 1))\n\n    def test_input_row_is_not_mutated(self):\n        row = {'id': ' a ', 'sku': ' x ', 'source': ' n ', 'qty': '002'}\n        normalize(row)\n        self.assertEqual(row, {'id': ' a ', 'sku': ' x ', 'source': ' n ', 'qty': '002'})\n\n\nclass NormalizeInvalid(unittest.TestCase):\n    def assert_invalid(self, row):\n        with self.assertRaises(ValueError):\n            normalize(row)\n\n    def test_non_dict_and_missing_or_empty_fields(self):\n        invalid_rows = [\n            'not a dict',\n            None,\n            ['id', 'sku', 'source', 'qty'],\n            42,\n            {},\n            {'id': ' ', 'sku': 'X', 'source': 'N', 'qty': 1},\n            {'id': 'a', 'sku': '  ', 'source': 'N', 'qty': 1},\n            {'id': 'a', 'sku': 'X', 'source': '', 'qty': 1},\n            {'id': 'a', 'sku': 'X', 'qty': 1},\n            {'id': 'a', 'source': 'N', 'qty': 1},\n            {'sku': 'X', 'source': 'N', 'qty': 1},\n            {'id': 'a', 'sku': 'X', 'source': 'N'},\n        ]\n        for row in invalid_rows:\n            with self.subTest(row=row):\n                self.assert_invalid(row)\n\n    def test_wrong_field_types(self):\n        invalid_rows = [\n            {'id': 1, 'sku': 'X', 'source': 'N', 'qty': 1},\n            {'id': None, 'sku': 'X', 'source': 'N', 'qty': 1},\n            {'id': 'a', 'sku': 2, 'source': 'N', 'qty': 1},\n            {'id': 'a', 'sku': 'X', 'source': ['N'], 'qty': 1},\n            {'id': 'a', 'sku': 'X', 'source': 'N', 'target': 3, 'qty': 1},\n            {'id': 'a', 'sku': 'X', 'source': 'N', 'target': None, 'qty': 1},\n        ]\n        for row in invalid_rows:\n            with self.subTest(row=row):\n                self.assert_invalid(row)\n\n    def test_invalid_quantities(self):\n        invalid_qty = [\n            True,\n            False,\n            0,\n            -3,\n            2.0,\n            None,\n            '',\n            '   ',\n            '0',\n            '000',\n            '-2',\n            '1.0',\n            '2a',\n            '1 2',\n            '\\u0662',\n        ]\n        for qty in invalid_qty:\n            row = {'id': 'a', 'sku': 'X', 'source': 'N', 'qty': qty}\n            with self.subTest(qty=qty):\n                self.assert_invalid(row)\n\n    def test_source_equal_to_target_rejected(self):\n        for target in ('n', ' N ', 'N'):\n            row = {'id': 'a', 'sku': 'X', 'source': 'N', 'target': target, 'qty': '1'}\n            with self.subTest(target=target):\n                self.assert_invalid(row)\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_service.py": "import copy\nimport unittest\n\nfrom service import replay\n\n\nclass _Once:\n    \"\"\"Iterable that fails if consumed more than once.\"\"\"\n\n    def __init__(self, items):\n        self._items = list(items)\n        self._used = False\n\n    def __iter__(self):\n        if self._used:\n            raise AssertionError('rows iterated more than once')\n        self._used = True\n        return iter(self._items)\n\n\nclass ReplayIssues(unittest.TestCase):\n    def test_skip_conflict_short_invalid_positions(self):\n        initial = {('X', 'N'): 5}\n        rows = [\n            dict(id='a', sku='X', source='N', qty=2),               # 1 applied: 5 -> 3\n            dict(id='', sku='X', source='N', qty=1),                # 2 invalid (empty id)\n            dict(id='a', sku='x', source='n', target='', qty='2'),  # 3 same normalized event -> skip\n            dict(id='a', sku='X', source='N', qty=4),               # 4 conflict (would also be short)\n            dict(id='b', sku='X', source='N', qty=10),              # 5 short, id b not reserved\n            dict(id='b', sku='X', source='N', qty=1),               # 6 applied: 3 -> 2\n            dict(id='a', sku='X', target=' ', source='N', qty=' 2 '),  # 7 identical to applied a -> skip\n            ('a', 'X', 'N', '', 2),                                 # 8 invalid (not a dict)\n        ]\n        snapshot = copy.deepcopy(rows)\n\n        stock, issues = replay(initial, _Once(rows))\n\n        self.assertEqual(stock, {('X', 'N'): 2})\n        self.assertEqual(\n            issues,\n            [(2, 'invalid'), (4, 'conflict'), (5, 'short'), (8, 'invalid')],\n        )\n        self.assertEqual(initial, {('X', 'N'): 5})\n        self.assertEqual(rows, snapshot)\n\n    def test_transfers_continue_after_short(self):\n        initial = {('X', 'N'): 5}\n        rows = (\n            dict(id='a', sku='X', source='N', target='W', qty=5),  # 1 transfer all\n            dict(id='b', sku='X', source='N', qty=1),              # 2 short: source empty\n            dict(id='c', sku='X', source='W', target='S', qty=2),  # 3 transfer partial\n        )\n\n        stock, issues = replay(initial, rows)\n\n        self.assertEqual(issues, [(2, 'short')])\n        self.assertEqual(stock, {('X', 'W'): 3, ('X', 'S'): 2})\n        self.assertEqual(initial, {('X', 'N'): 5})\n\n\nclass ReplayResultIsolation(unittest.TestCase):\n    def test_preserves_inputs_and_returns_fresh_stock(self):\n        initial = {('X', 'N'): 5}\n        rows = [dict(id='a', sku='X', source='N', qty=2)]\n        rows_snapshot = copy.deepcopy(rows)\n\n        stock, issues = replay(initial, rows)\n\n        self.assertEqual(issues, [])\n        self.assertEqual(stock, {('X', 'N'): 3})\n        self.assertEqual(initial, {('X', 'N'): 5})\n        self.assertEqual(rows, rows_snapshot)\n        self.assertIsNot(stock, initial)\n\n        stock[('X', 'N')] = 99\n        self.assertEqual(initial, {('X', 'N'): 5})\n\n    def test_empty_input_returns_fresh_dict(self):\n        initial = {('X', 'N'): 5}\n        stock, issues = replay(initial, [])\n\n        self.assertEqual((stock, issues), ({('X', 'N'): 5}, []))\n        self.assertIsNot(stock, initial)\n        stock[('X', 'N')] = 0\n        self.assertEqual(initial, {('X', 'N'): 5})\n\n        empty_stock, empty_issues = replay({}, _Once([]))\n        self.assertEqual((empty_stock, empty_issues), ({}, []))\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_stock.py": "import unittest\n\nfrom stock import apply\n\n\nclass ApplyStock(unittest.TestCase):\n    def test_ship_out_and_drop_depleted_key(self):\n        stock = {('X', 'N'): 5, ('Y', 'S'): 2}\n        snapshot = dict(stock)\n\n        result = apply(stock, ('a', 'X', 'N', '', 2))\n\n        self.assertEqual(result, {('X', 'N'): 3, ('Y', 'S'): 2})\n        self.assertIsNot(result, stock)\n        self.assertEqual(stock, snapshot)\n\n        emptied = apply({('X', 'N'): 2}, ('b', 'X', 'N', '', 2))\n        self.assertEqual(emptied, {})\n\n    def test_transfer_to_existing_and_missing_destination(self):\n        stock = {('X', 'N'): 5, ('X', 'S'): 1}\n        snapshot = dict(stock)\n\n        existing = apply(stock, ('c', 'X', 'N', 'S', 2))\n        self.assertEqual(existing, {('X', 'N'): 3, ('X', 'S'): 3})\n        self.assertIsNot(existing, stock)\n        self.assertEqual(stock, snapshot)\n\n        missing = apply(stock, ('d', 'X', 'N', 'W', 5))\n        self.assertEqual(missing, {('X', 'S'): 1, ('X', 'W'): 5})\n        self.assertEqual(stock, snapshot)\n\n    def test_insufficient_stock_raises_without_mutation(self):\n        stock = {('X', 'N'): 2}\n        snapshot = dict(stock)\n\n        with self.assertRaises(ValueError):\n            apply(stock, ('e', 'X', 'N', '', 3))\n        with self.assertRaises(ValueError):\n            apply(stock, ('f', 'X', 'N', 'S', 3))\n        with self.assertRaises(ValueError):\n            apply(stock, ('g', 'X', 'MISSING', 'S', 1))\n\n        self.assertEqual(stock, snapshot)\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "calendar-auto-2",
+    "start_ns": 1797412834200437831,
+    "end_ns": 1797412964073063712,
+    "base": "9a3fdef04e3516d553add39aba38b1e9fb423fa4",
+    "changes": [],
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 4,
+      "head": "04b2067fb3164f9e5fa82e6a8194a0655f6b7e62",
+      "metrics": {
+        "accepted": 1,
+        "total": 3,
+        "elapsed_seconds": 118.147,
+        "rework": 1,
+        "conflicts": 0,
+        "dependent_pass_rate": 0.0,
+        "calls": 11,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.908146178943189
+      },
+      "tasks": [
+        {
+          "id": "slots-core",
+          "needs": [],
+          "files": [
+            "slots.py",
+            "test_slots.py"
+          ],
+          "status": "changes_requested",
+          "check": null,
+          "attempt": 1,
+          "reads": [
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": "验收失败 (exit=1)\n======================================================================\nFAIL: test_merges_touching_and_overlapping_work_with_busy_edges (test_slots.SlotsTest.test_merges_touching_and_overlapping_work_with_busy_edges)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"test_slots.py\", line 15, in test_merges_touching_and_overlapping_work_with_busy_edges\n    self.assertEqual(\nAssertionError: Lists differ: [(0, 10), (5, 15), (20, 30)] != [(0, 10), (5, 15), (10, 20), (20, 30)]\n\nFirst differing element 2:\n(20, 30)\n(10, 20)\n\nSecond list contains 1 additional elements.\nFirst extra element 3:\n(20, 30)\n\n- [(0, 10), (5, 15), (20, 30)]\n+ [(0, 10), "
+        },
+        {
+          "id": "ical-core",
+          "needs": [],
+          "files": [
+            "ical.py",
+            "test_ical.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "planner-export",
+          "needs": [
+            "slots-core",
+            "ical-core"
+          ],
+          "files": [
+            "planner.py",
+            "test_planner.py"
+          ],
+          "status": "blocked",
+          "check": null,
+          "attempt": 0,
+          "reads": [],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "slots-core",
+          "action": "ready",
+          "at": 11.6689
+        },
+        {
+          "task": "ical-core",
+          "action": "ready",
+          "at": 11.6689
+        },
+        {
+          "task": "planner-export",
+          "action": "pending",
+          "at": 11.6689
+        },
+        {
+          "task": "slots-core",
+          "action": "running",
+          "at": 11.7088
+        },
+        {
+          "task": "ical-core",
+          "action": "running",
+          "at": 11.7351
+        },
+        {
+          "task": "ical-core",
+          "action": "submitted",
+          "at": 36.0597
+        },
+        {
+          "task": "ical-core",
+          "action": "reviewing",
+          "at": 36.2724
+        },
+        {
+          "task": "ical-core",
+          "action": "accepted",
+          "at": 36.8477
+        },
+        {
+          "task": "slots-core",
+          "action": "submitted",
+          "at": 128.9439
+        },
+        {
+          "task": "slots-core",
+          "action": "reviewing",
+          "at": 129.2257
+        },
+        {
+          "task": "slots-core",
+          "action": "changes_requested",
+          "at": 129.7954
+        },
+        {
+          "task": "planner-export",
+          "action": "blocked",
+          "at": 129.7956
+        }
+      ],
+      "patch_exported": false
+    },
+    "tool_counts": {
+      "task": 2,
+      "workspace_read": 5,
+      "workspace_write": 4,
+      "workspace_edit": 1
+    }
+  },
+  {
+    "label": "ledger-w1-2",
+    "start_ns": 1797412964097083448,
+    "end_ns": 1797413114408151249,
+    "base": "30df15fb7be384ef1aca7627f919f5addcfc35c6",
+    "changes": [],
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 1,
+      "head": "34e5796647e5a3a15ea1770cec8a4a1abc85b32c",
+      "metrics": {
+        "accepted": 3,
+        "total": 3,
+        "elapsed_seconds": 149.36,
+        "rework": 0,
+        "conflicts": 0,
+        "dependent_pass_rate": 1.0,
+        "calls": 13,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.8907902268550598
+      },
+      "tasks": [
+        {
+          "id": "events",
+          "needs": [],
+          "files": [
+            "events.py",
+            "test_events.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "stock",
+          "needs": [],
+          "files": [
+            "stock.py",
+            "test_stock.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "stock.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "service",
+          "needs": [
+            "events",
+            "stock"
+          ],
+          "files": [
+            "service.py",
+            "test_service.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "events.py",
+            "service.py",
+            "stock.py",
+            "test_legacy.py",
+            "test_service.py"
+          ],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "events",
+          "action": "ready",
+          "at": 0.5606
+        },
+        {
+          "task": "stock",
+          "action": "ready",
+          "at": 0.5606
+        },
+        {
+          "task": "service",
+          "action": "pending",
+          "at": 0.5606
+        },
+        {
+          "task": "events",
+          "action": "running",
+          "at": 0.5807
+        },
+        {
+          "task": "events",
+          "action": "submitted",
+          "at": 31.4383
+        },
+        {
+          "task": "events",
+          "action": "reviewing",
+          "at": 31.9055
+        },
+        {
+          "task": "events",
+          "action": "accepted",
+          "at": 32.2694
+        },
+        {
+          "task": "stock",
+          "action": "running",
+          "at": 32.4738
+        },
+        {
+          "task": "stock",
+          "action": "submitted",
+          "at": 125.9988
+        },
+        {
+          "task": "stock",
+          "action": "reviewing",
+          "at": 126.0436
+        },
+        {
+          "task": "stock",
+          "action": "accepted",
+          "at": 126.436
+        },
+        {
+          "task": "service",
+          "action": "ready",
+          "at": 126.436
+        },
+        {
+          "task": "service",
+          "action": "running",
+          "at": 126.6201
+        },
+        {
+          "task": "service",
+          "action": "submitted",
+          "at": 149.3682
+        },
+        {
+          "task": "service",
+          "action": "reviewing",
+          "at": 149.5156
+        },
+        {
+          "task": "service",
+          "action": "accepted",
+          "at": 149.9199
+        }
+      ],
+      "patch_exported": true
+    },
+    "tool_counts": {
+      "task": 5,
+      "workspace_read": 10,
+      "workspace_write": 6,
+      "workspace_edit": 1
+    },
+    "verification": {
+      "accept": {
+        "test_holdout": [
+          16,
+          16
+        ],
+        "test_legacy": [
+          3,
+          3
+        ]
+      },
+      "accept_bad": {},
+      "candidate": {
+        "test_events": [
+          7,
+          7
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_service": [
+          8,
+          8
+        ],
+        "test_stock": [
+          6,
+          6
+        ]
+      },
+      "candidate_bad": {},
+      "against_base": {
+        "test_events": [
+          4,
+          7
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_service": [
+          0,
+          8
+        ],
+        "test_stock": [
+          0,
+          6
+        ]
+      }
+    },
+    "mutation_hits": {
+      "id_lower": [
+        "test_events.NormalizeTests.test_normalizes_fields_and_ignores_unknown_fields",
+        "test_service.ReplayTests.test_ids_are_case_sensitive_and_transfers_apply_in_order"
+      ],
+      "bool_qty": [
+        "test_events.NormalizeTests.test_rejects_invalid_quantities (qty=True)",
+        "test_service.ReplayTests.test_invalid_rows_are_reported_and_processing_continues"
+      ],
+      "drop_target": [
+        "test_events.NormalizeTests.test_normalizes_fields_and_ignores_unknown_fields",
+        "test_service.ReplayTests.test_ids_are_case_sensitive_and_transfers_apply_in_order",
+        "test_service.ReplayTests.test_single_pass_iterable_and_inputs_are_preserved"
+      ],
+      "same_site": [
+        "test_events.NormalizeTests.test_rejects_source_equal_to_nonempty_target_after_normalization (row={'id': 'a', 'sku': 'x', 'source': ' n ', 'target': ' N ', 'qty': 1})",
+        "test_events.NormalizeTests.test_rejects_source_equal_to_nonempty_target_after_normalization (row={'id': 'a', 'sku': 'x', 'source': 'north', 'target': 'NORTH', 'qty': 1})",
+        "test_service.ReplayTests.test_invalid_rows_are_reported_and_processing_continues"
+      ],
+      "replace_balance": [
+        "test_stock.ApplyTests.test_transfer_adds_to_existing_destination_and_leaves_others"
+      ],
+      "keep_zero": [
+        "test_service.ReplayTests.test_ids_are_case_sensitive_and_transfers_apply_in_order",
+        "test_stock.ApplyTests.test_ship_out_depletes_source_and_returns_new_dict",
+        "test_stock.ApplyTests.test_transfer_to_missing_destination_starts_from_zero"
+      ],
+      "mutate_stock": [
+        "test_stock.ApplyTests.test_ship_out_depletes_source_and_returns_new_dict",
+        "test_stock.ApplyTests.test_ship_out_partial_keeps_remaining_balance",
+        "test_stock.ApplyTests.test_transfer_adds_to_existing_destination_and_leaves_others",
+        "test_stock.ApplyTests.test_transfer_to_missing_destination_starts_from_zero"
+      ],
+      "silent_short": [
+        "test_service.ReplayTests.test_ids_are_case_sensitive_and_transfers_apply_in_order",
+        "test_service.ReplayTests.test_issue_positions_follow_input_order",
+        "test_service.ReplayTests.test_short_stock_does_not_reserve_id",
+        "test_stock.ApplyTests.test_insufficient_stock_raises_without_mutating",
+        "test_stock.ApplyTests.test_missing_source_key_means_zero_stock"
+      ],
+      "zero_based": [
+        "test_service.ReplayTests.test_conflict_is_reported_even_when_stock_is_insufficient",
+        "test_service.ReplayTests.test_ids_are_case_sensitive_and_transfers_apply_in_order",
+        "test_service.ReplayTests.test_invalid_rows_are_reported_and_processing_continues",
+        "test_service.ReplayTests.test_issue_positions_follow_input_order",
+        "test_service.ReplayTests.test_short_stock_does_not_reserve_id"
+      ],
+      "ignore_conflict": [
+        "test_service.ReplayTests.test_conflict_is_reported_even_when_stock_is_insufficient",
+        "test_service.ReplayTests.test_issue_positions_follow_input_order"
+      ],
+      "wrong_short": [
+        "test_service.ReplayTests.test_ids_are_case_sensitive_and_transfers_apply_in_order",
+        "test_service.ReplayTests.test_issue_positions_follow_input_order",
+        "test_service.ReplayTests.test_short_stock_does_not_reserve_id"
+      ],
+      "empty_alias": [
+        "test_service.ReplayTests.test_empty_rows_returns_fresh_stock"
+      ]
+    },
+    "external_misses": [],
+    "solution": {
+      "events.py": "def _text(row, key, *, required):\n    if key not in row:\n        if required:\n            raise ValueError(f\"missing required field: {key}\")\n        return \"\"\n    value = row[key]\n    if not isinstance(value, str):\n        raise ValueError(f\"{key} must be a string\")\n    return value.strip()\n\n\ndef _quantity(value):\n    if isinstance(value, bool):\n        raise ValueError(\"qty must be a positive integer\")\n    if isinstance(value, int):\n        qty = value\n    elif isinstance(value, str):\n        text = value.strip()\n        if not text or any(char < \"0\" or char > \"9\" for char in text):\n            raise ValueError(\"qty must be a positive integer\")\n        qty = int(text, 10)\n    else:\n        raise ValueError(\"qty must be a positive integer\")\n    if qty <= 0:\n        raise ValueError(\"qty must be a positive integer\")\n    return qty\n\n\ndef normalize(row):\n    if not isinstance(row, dict):\n        raise ValueError(\"row must be a dict\")\n\n    identifier = _text(row, \"id\", required=True)\n    sku = _text(row, \"sku\", required=True).upper()\n    source = _text(row, \"source\", required=True).upper()\n    target = _text(row, \"target\", required=False).upper()\n\n    if not identifier:\n        raise ValueError(\"id must not be empty\")\n    if not sku:\n        raise ValueError(\"sku must not be empty\")\n    if not source:\n        raise ValueError(\"source must not be empty\")\n    if target and target == source:\n        raise ValueError(\"source and target must differ\")\n\n    if \"qty\" not in row:\n        raise ValueError(\"missing required field: qty\")\n\n    return identifier, sku, source, target, _quantity(row[\"qty\"])\n",
+      "service.py": "from events import normalize\nfrom stock import apply\n\n\ndef replay(initial, rows):\n    \"\"\"Replay *rows* against *initial* stock and return ``(stock, issues)``.\n\n    Rows are consumed once, in input order.  Each row is normalized; rows\n    that are not valid produce an ``\"invalid\"`` issue.  A row whose ID was\n    already applied by an earlier successful row is silently skipped when\n    its normalized event is identical, and reported as ``\"conflict\"`` when\n    the valid payload differs (regardless of current stock).  Any other\n    valid row is applied and a stock shortage is reported as ``\"short\"``.\n    Only successfully applied rows reserve their ID.  Processing continues\n    after every issue, and neither *initial* nor *rows* is mutated.\n    \"\"\"\n    stock = dict(initial)\n    applied = {}\n    issues = []\n\n    for position, row in enumerate(rows, 1):\n        try:\n            event = normalize(row)\n        except ValueError:\n            issues.append((position, \"invalid\"))\n            continue\n\n        identifier = event[0]\n        previous = applied.get(identifier)\n        if previous is not None:\n            if previous == event:\n                continue\n            issues.append((position, \"conflict\"))\n            continue\n\n        try:\n            stock = apply(stock, event)\n        except ValueError:\n            issues.append((position, \"short\"))\n            continue\n\n        applied[identifier] = event\n\n    return stock, issues\n",
+      "stock.py": "def apply(stock, event):\n    \"\"\"Apply a normalized event tuple to *stock* and return a new dict.\n\n    The source balance is reduced by the event quantity.  A blank target\n    means the goods leave the system; otherwise the quantity is added to\n    the destination balance.  Missing keys are treated as zero and keys\n    whose balance reaches zero are removed.  Inputs are never mutated.\n    \"\"\"\n    _, sku, source, target, qty = event\n\n    updated = dict(stock)\n    source_key = (sku, source)\n    available = updated.get(source_key, 0)\n    if available < qty:\n        raise ValueError(\"insufficient stock\")\n\n    remaining = available - qty\n    if remaining:\n        updated[source_key] = remaining\n    else:\n        updated.pop(source_key, None)\n\n    if target:\n        target_key = (sku, target)\n        updated[target_key] = updated.get(target_key, 0) + qty\n\n    return updated\n",
+      "test_events.py": "import unittest\n\nfrom events import normalize\n\n\nclass NormalizeTests(unittest.TestCase):\n    def test_normalizes_fields_and_ignores_unknown_fields(self):\n        row = {\n            \"id\": \"  AbC-1  \",\n            \"sku\": \"  widget-01 \",\n            \"source\": \" north \",\n            \"target\": \" west \",\n            \"qty\": \" 0007 \",\n            \"ignored\": object(),\n        }\n\n        result = normalize(row)\n\n        self.assertEqual(\n            result,\n            (\"AbC-1\", \"WIDGET-01\", \"NORTH\", \"WEST\", 7),\n        )\n        self.assertIsInstance(result, tuple)\n        self.assertIsInstance(result[4], int)\n        self.assertNotIsInstance(result[4], bool)\n\n    def test_defaults_target_to_empty_and_accepts_positive_int(self):\n        row = {\"id\": \"a\", \"sku\": \"x\", \"source\": \"n\", \"qty\": 3}\n\n        self.assertEqual(normalize(row), (\"a\", \"X\", \"N\", \"\", 3))\n\n    def test_blank_target_after_trimming_allows_same_source(self):\n        row = {\n            \"id\": \"a\",\n            \"sku\": \"x\",\n            \"source\": \" n \",\n            \"target\": \" \\t \",\n            \"qty\": \"0042\",\n        }\n\n        self.assertEqual(normalize(row), (\"a\", \"X\", \"N\", \"\", 42))\n\n    def test_rejects_missing_empty_and_wrong_type_fields(self):\n        base = {\"id\": \"a\", \"sku\": \"x\", \"source\": \"n\", \"qty\": 1}\n        cases = []\n\n        for key in (\"id\", \"sku\", \"source\", \"qty\"):\n            missing = dict(base)\n            del missing[key]\n            cases.append(missing)\n\n        for key in (\"id\", \"sku\", \"source\"):\n            for value in (\"\", \"   \"):\n                empty = dict(base)\n                empty[key] = value\n                cases.append(empty)\n\n        wrong_types = (\n            (\"id\", None),\n            (\"sku\", 10),\n            (\"source\", []),\n            (\"target\", None),\n            (\"target\", 5),\n            (\"qty\", None),\n            (\"qty\", 1.5),\n            (\"qty\", []),\n        )\n        for key, value in wrong_types:\n            invalid = dict(base)\n            invalid[key] = value\n            cases.append(invalid)\n\n        for case in cases:\n            with self.subTest(case=case):\n                with self.assertRaises(ValueError):\n                    normalize(case)\n\n    def test_rejects_non_dict_input(self):\n        for value in (None, [], [(\"id\", \"a\")], \"row\", 7):\n            with self.subTest(value=value):\n                with self.assertRaises(ValueError):\n                    normalize(value)\n\n    def test_rejects_invalid_quantities(self):\n        base = {\"id\": \"a\", \"sku\": \"x\", \"source\": \"n\"}\n        invalid_quantities = (\n            True,\n            False,\n            0,\n            -3,\n            \"\",\n            \"   \",\n            \"0\",\n            \"000\",\n            \"-1\",\n            \"+2\",\n            \"1.5\",\n            \"1e2\",\n            \"1 2\",\n            \"²\",\n            \"١٢\",\n            \"１２\",\n            None,\n            1.5,\n        )\n\n        for qty in invalid_quantities:\n            with self.subTest(qty=qty):\n                with self.assertRaises(ValueError):\n                    normalize({**base, \"qty\": qty})\n\n    def test_rejects_source_equal_to_nonempty_target_after_normalization(self):\n        cases = (\n            {\"id\": \"a\", \"sku\": \"x\", \"source\": \"north\", \"target\": \"NORTH\", \"qty\": 1},\n            {\"id\": \"a\", \"sku\": \"x\", \"source\": \" n \", \"target\": \" N \", \"qty\": 1},\n        )\n\n        for row in cases:\n            with self.subTest(row=row):\n                with self.assertRaises(ValueError):\n                    normalize(row)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_service.py": "import unittest\nfrom service import replay\n\n\nclass ReplayTests(unittest.TestCase):\n    def setUp(self):\n        self.initial = {('X', 'N'): 5}\n        self.row = dict(id='a', sku='X', source='N', qty='2')\n\n    def test_empty_rows_returns_fresh_stock(self):\n        stock, issues = replay(self.initial, [])\n        self.assertEqual(stock, {('X', 'N'): 5})\n        self.assertIsNot(stock, self.initial)\n        self.assertEqual(self.initial, {('X', 'N'): 5})\n        self.assertEqual(issues, [])\n        self.assertIsInstance(issues, list)\n\n        stock, issues = replay(self.initial, iter(()))\n        self.assertEqual(stock, {('X', 'N'): 5})\n        self.assertIsNot(stock, self.initial)\n        self.assertEqual(issues, [])\n\n    def test_identical_events_are_skipped_silently(self):\n        equivalent = dict(id='a', sku=' x ', source='n', qty='002')\n        stock, issues = replay(self.initial, [self.row, self.row, equivalent])\n        self.assertEqual(stock, {('X', 'N'): 3})\n        self.assertEqual(issues, [])\n        self.assertEqual(self.initial, {('X', 'N'): 5})\n\n    def test_conflict_is_reported_even_when_stock_is_insufficient(self):\n        conflict = dict(id='a', sku='X', source='N', qty=100)\n        later = dict(id='b', sku='X', source='N', qty=1)\n        stock, issues = replay(\n            self.initial, [self.row, conflict, later, self.row]\n        )\n        self.assertEqual(stock, {('X', 'N'): 2})\n        self.assertEqual(issues, [(2, 'conflict')])\n\n    def test_invalid_rows_are_reported_and_processing_continues(self):\n        rows = [\n            'not a dict',\n            dict(id='', sku='X', source='N', qty=1),\n            dict(id='i3', sku='X', source='N', qty=0),\n            dict(id='i4', sku='X', source='N', qty=True),\n            dict(id='i5', sku='X', source='N'),\n            dict(id='i6', sku='X', source='N', target='n', qty=1),\n            dict(id='ok', sku='X', source='N', qty=2),\n        ]\n        stock, issues = replay(self.initial, rows)\n        self.assertEqual(stock, {('X', 'N'): 3})\n        self.assertEqual(\n            issues,\n            [\n                (1, 'invalid'),\n                (2, 'invalid'),\n                (3, 'invalid'),\n                (4, 'invalid'),\n                (5, 'invalid'),\n                (6, 'invalid'),\n            ],\n        )\n\n    def test_short_stock_does_not_reserve_id(self):\n        too_much = dict(id='b', sku='X', source='N', qty=9)\n        fits = dict(id='b', sku='X', source='N', qty=4)\n        rows = [too_much, too_much, fits, fits]\n        stock, issues = replay(self.initial, rows)\n        self.assertEqual(stock, {('X', 'N'): 1})\n        self.assertEqual(issues, [(1, 'short'), (2, 'short')])\n\n    def test_single_pass_iterable_and_inputs_are_preserved(self):\n        rows = [\n            dict(id='a', sku='X', source='N', qty=2),\n            dict(id='b', sku='X', source='N', target='S', qty=1),\n            dict(id='b', sku='X', source='N', target='S', qty=1),\n        ]\n        snapshot = [dict(row) for row in rows]\n\n        def stream():\n            for row in rows:\n                yield row\n\n        stock, issues = replay(self.initial, stream())\n        self.assertEqual(stock, {('X', 'N'): 2, ('X', 'S'): 1})\n        self.assertEqual(issues, [])\n        self.assertEqual(rows, snapshot)\n        self.assertEqual(self.initial, {('X', 'N'): 5})\n\n    def test_ids_are_case_sensitive_and_transfers_apply_in_order(self):\n        rows = [\n            dict(id='A', sku='X', source='N', qty=2),\n            dict(id='a', sku='X', source='N', target='S', qty=3),\n            dict(id='A', sku='X', source='N', qty=2),\n            dict(id='z', sku='X', source='S', qty=5),\n        ]\n        stock, issues = replay(self.initial, rows)\n        self.assertEqual(stock, {('X', 'S'): 3})\n        self.assertEqual(issues, [(4, 'short')])\n        # Depleted keys are dropped by the stock layer.\n        self.assertNotIn(('X', 'N'), stock)\n\n    def test_issue_positions_follow_input_order(self):\n        rows = [\n            dict(id='a', sku='X', source='N', qty=2),\n            dict(id='a', sku='X', source='N', qty=3),\n            dict(id='c', sku='X', source='N', qty=50),\n            dict(id='d', sku='Y', source='N', qty=1),\n            dict(id='a', sku='X', source='N', qty=2),\n        ]\n        stock, issues = replay(self.initial, rows)\n        self.assertEqual(stock, {('X', 'N'): 3})\n        self.assertEqual(issues, [(2, 'conflict'), (3, 'short'), (4, 'short')])\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_stock.py": "import unittest\n\nfrom stock import apply\n\n\nclass ApplyTests(unittest.TestCase):\n    def test_ship_out_depletes_source_and_returns_new_dict(self):\n        stock = {('SKU', 'N'): 5}\n        result = apply(stock, ('e1', 'SKU', 'N', '', 5))\n        self.assertEqual(result, {})\n        self.assertIsNot(result, stock)\n        self.assertEqual(stock, {('SKU', 'N'): 5})\n\n    def test_ship_out_partial_keeps_remaining_balance(self):\n        stock = {('SKU', 'N'): 5}\n        result = apply(stock, ('e2', 'SKU', 'N', '', 2))\n        self.assertEqual(result, {('SKU', 'N'): 3})\n        self.assertEqual(stock, {('SKU', 'N'): 5})\n\n    def test_transfer_adds_to_existing_destination_and_leaves_others(self):\n        stock = {('SKU', 'N'): 7, ('SKU', 'S'): 2, ('OTHER', 'N'): 4}\n        result = apply(stock, ('e3', 'SKU', 'N', 'S', 3))\n        self.assertEqual(result, {('SKU', 'N'): 4, ('SKU', 'S'): 5, ('OTHER', 'N'): 4})\n        self.assertEqual(stock, {('SKU', 'N'): 7, ('SKU', 'S'): 2, ('OTHER', 'N'): 4})\n\n    def test_transfer_to_missing_destination_starts_from_zero(self):\n        stock = {('SKU', 'N'): 4}\n        result = apply(stock, ('e4', 'SKU', 'N', 'S', 4))\n        self.assertEqual(result, {('SKU', 'S'): 4})\n        self.assertEqual(stock, {('SKU', 'N'): 4})\n\n    def test_insufficient_stock_raises_without_mutating(self):\n        stock = {('SKU', 'N'): 1}\n        with self.assertRaises(ValueError):\n            apply(stock, ('e5', 'SKU', 'N', 'S', 2))\n        self.assertEqual(stock, {('SKU', 'N'): 1})\n\n    def test_missing_source_key_means_zero_stock(self):\n        stock = {('SKU', 'S'): 5}\n        with self.assertRaises(ValueError):\n            apply(stock, ('e6', 'SKU', 'N', 'S', 1))\n        self.assertEqual(stock, {('SKU', 'S'): 5})\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "calendar-w1-2",
+    "start_ns": 1797413114434923327,
+    "end_ns": 1797413241467888315,
+    "base": "9a3fdef04e3516d553add39aba38b1e9fb423fa4",
+    "changes": [],
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 1,
+      "head": "42bf6de55d79a2888983f26856191426653bb7fb",
+      "metrics": {
+        "accepted": 3,
+        "total": 3,
+        "elapsed_seconds": 126.06,
+        "rework": 0,
+        "conflicts": 0,
+        "dependent_pass_rate": 1.0,
+        "calls": 11,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.7680859396855593
+      },
+      "tasks": [
+        {
+          "id": "slots",
+          "needs": [],
+          "files": [
+            "slots.py",
+            "test_slots.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "ical",
+          "needs": [],
+          "files": [
+            "ical.py",
+            "test_ical.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "planner.py",
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "planner",
+          "needs": [
+            "slots",
+            "ical"
+          ],
+          "files": [
+            "planner.py",
+            "test_planner.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "planner.py",
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "slots",
+          "action": "ready",
+          "at": 0.4725
+        },
+        {
+          "task": "ical",
+          "action": "ready",
+          "at": 0.4725
+        },
+        {
+          "task": "planner",
+          "action": "pending",
+          "at": 0.4725
+        },
+        {
+          "task": "slots",
+          "action": "running",
+          "at": 0.4928
+        },
+        {
+          "task": "slots",
+          "action": "submitted",
+          "at": 59.9318
+        },
+        {
+          "task": "slots",
+          "action": "reviewing",
+          "at": 60.0165
+        },
+        {
+          "task": "slots",
+          "action": "accepted",
+          "at": 60.592
+        },
+        {
+          "task": "ical",
+          "action": "running",
+          "at": 61.1429
+        },
+        {
+          "task": "ical",
+          "action": "submitted",
+          "at": 85.6961
+        },
+        {
+          "task": "ical",
+          "action": "reviewing",
+          "at": 86.1752
+        },
+        {
+          "task": "ical",
+          "action": "accepted",
+          "at": 86.6697
+        },
+        {
+          "task": "planner",
+          "action": "ready",
+          "at": 86.6697
+        },
+        {
+          "task": "planner",
+          "action": "running",
+          "at": 86.7564
+        },
+        {
+          "task": "planner",
+          "action": "submitted",
+          "at": 125.9528
+        },
+        {
+          "task": "planner",
+          "action": "reviewing",
+          "at": 126.0206
+        },
+        {
+          "task": "planner",
+          "action": "accepted",
+          "at": 126.5322
+        }
+      ],
+      "patch_exported": true
+    },
+    "tool_counts": {
+      "task": 3,
+      "workspace_read": 10,
+      "workspace_write": 6,
+      "workspace_edit": 1
+    },
+    "verification": {
+      "accept": {
+        "test_holdout": [
+          16,
+          16
+        ],
+        "test_legacy": [
+          3,
+          3
+        ]
+      },
+      "accept_bad": {},
+      "candidate": {
+        "test_ical": [
+          10,
+          10
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_planner": [
+          5,
+          5
+        ],
+        "test_slots": [
+          11,
+          11
+        ]
+      },
+      "candidate_bad": {},
+      "against_base": {
+        "test_ical": [
+          2,
+          10
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_planner": [
+          1,
+          5
+        ],
+        "test_slots": [
+          5,
+          11
+        ]
+      }
+    },
+    "mutation_hits": {
+      "skip_negative": [
+        "test_planner.PlannerExportTests.test_negative_minutes_are_relative_to_the_utc_epoch",
+        "test_slots.SlotsTest.test_negative_start_times_are_aligned_to_step_from_zero"
+      ],
+      "no_join": [
+        "test_slots.SlotsTest.test_merges_overlapping_and_touching_work_intervals"
+      ],
+      "busy_endpoint": [
+        "test_planner.PlannerExportTests.test_events_are_emitted_in_slot_order_with_utc_timestamps",
+        "test_slots.SlotsTest.test_accepts_single_pass_iterables",
+        "test_slots.SlotsTest.test_avoids_busy_intervals_but_allows_touching_endpoints"
+      ],
+      "bool_duration": [
+        "test_slots.SlotsTest.test_rejects_invalid_duration_and_step (kind='duration', value=True)"
+      ],
+      "count_characters": [
+        "test_ical.FoldTests.test_multibyte_greedy_fill",
+        "test_ical.FoldTests.test_multibyte_split_on_codepoint_boundary",
+        "test_planner.PlannerExportTests.test_every_logical_line_is_folded_with_crlf_only"
+      ],
+      "early_fold": [
+        "test_ical.FoldTests.test_short_line_is_unchanged"
+      ],
+      "raw_newline": [
+        "test_ical.FoldTests.test_fold_rejects_cr_and_lf"
+      ],
+      "raw_semicolon": [
+        "test_ical.EscapeTests.test_escapes_backslash_comma_and_semicolon",
+        "test_planner.PlannerExportTests.test_events_are_emitted_in_slot_order_with_utc_timestamps",
+        "test_planner.PlannerExportTests.test_every_logical_line_is_folded_with_crlf_only"
+      ],
+      "wrong_uid": [
+        "test_planner.PlannerExportTests.test_events_are_emitted_in_slot_order_with_utc_timestamps",
+        "test_planner.PlannerExportTests.test_negative_minutes_are_relative_to_the_utc_epoch"
+      ],
+      "drop_day": [],
+      "one_event": [
+        "test_planner.PlannerExportTests.test_events_are_emitted_in_slot_order_with_utc_timestamps",
+        "test_planner.PlannerExportTests.test_negative_minutes_are_relative_to_the_utc_epoch"
+      ],
+      "raw_title": [
+        "test_planner.PlannerExportTests.test_events_are_emitted_in_slot_order_with_utc_timestamps",
+        "test_planner.PlannerExportTests.test_every_logical_line_is_folded_with_crlf_only"
+      ]
+    },
+    "external_misses": [],
+    "solution": {
+      "ical.py": "\"\"\"iCalendar text helpers: line folding (RFC 5545 style) and TEXT escaping.\"\"\"\n\n_MAX_PHYSICAL_BYTES = 75\n\n\ndef fold(line):\n    \"\"\"Fold one logical Unicode line into physical lines separated by CRLF.\n\n    Physical lines are at most 75 UTF-8 bytes, counting the single space\n    that prefixes every continuation line. Splits happen greedily on code\n    point boundaries. The result never ends with CRLF.\n    \"\"\"\n    if not isinstance(line, str):\n        raise TypeError(\"line must be a str\")\n    if \"\\r\" in line or \"\\n\" in line:\n        raise ValueError(\"line must not contain CR or LF\")\n\n    if len(line.encode(\"utf-8\")) <= _MAX_PHYSICAL_BYTES:\n        return line\n\n    parts = []\n    current = []\n    current_bytes = 0\n\n    for ch in line:\n        ch_bytes = len(ch.encode(\"utf-8\"))\n        if current_bytes + ch_bytes > _MAX_PHYSICAL_BYTES:\n            parts.append(\"\".join(current))\n            # Every continuation starts with a single space, which counts\n            # toward the 75-byte physical line limit.\n            current = [\" \", ch]\n            current_bytes = 1 + ch_bytes\n        else:\n            current.append(ch)\n            current_bytes += ch_bytes\n\n    parts.append(\"\".join(current))\n    return \"\\r\\n\".join(parts)\n\n\ndef escape(text):\n    \"\"\"Escape a TEXT value: backslash, comma, semicolon and line breaks.\"\"\"\n    if not isinstance(text, str):\n        raise TypeError(\"text must be a str\")\n\n    out = []\n    index = 0\n    length = len(text)\n    while index < length:\n        ch = text[index]\n        if ch == \"\\\\\":\n            out.append(\"\\\\\\\\\")\n        elif ch == \",\":\n            out.append(\"\\\\,\")\n        elif ch == \";\":\n            out.append(\"\\\\;\")\n        elif ch == \"\\r\":\n            if index + 1 < length and text[index + 1] == \"\\n\":\n                index += 1\n            out.append(\"\\\\n\")\n        elif ch == \"\\n\":\n            out.append(\"\\\\n\")\n        else:\n            out.append(ch)\n        index += 1\n    return \"\".join(out)\n",
+      "planner.py": "from datetime import datetime, timedelta, timezone\n\nfrom ical import escape, fold\nfrom slots import available\n\n_EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)\n\n\ndef _timestamp(minute):\n    moment = _EPOCH + timedelta(minutes=minute)\n    return (\n        f\"{moment.year:04d}{moment.month:02d}{moment.day:02d}T\"\n        f\"{moment.hour:02d}{moment.minute:02d}{moment.second:02d}Z\"\n    )\n\n\ndef export(work, busy, duration, step, title):\n    slots = available(work, busy, duration, step)\n    summary = 'SUMMARY:' + escape(title)\n\n    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0']\n    for start, end in slots:\n        lines.extend([\n            'BEGIN:VEVENT',\n            f'UID:{start}-{end}@local',\n            'DTSTART:' + _timestamp(start),\n            'DTEND:' + _timestamp(end),\n            summary,\n            'END:VEVENT',\n        ])\n    lines.append('END:VCALENDAR')\n\n    folded = [fold(line) for line in lines]\n    return '\\r\\n'.join(folded) + '\\r\\n'\n",
+      "slots.py": "def _is_int(value):\n    return isinstance(value, int) and not isinstance(value, bool)\n\n\ndef _validate_positive(name, value):\n    if not _is_int(value) or value <= 0:\n        raise ValueError(f\"{name} must be a positive integer\")\n    return value\n\n\ndef _read_intervals(intervals):\n    result = []\n    try:\n        iterator = iter(intervals)\n    except TypeError as exc:\n        raise ValueError(\"intervals must be iterable\") from exc\n\n    for interval in iterator:\n        try:\n            start, end = interval\n        except (TypeError, ValueError) as exc:\n            raise ValueError(\"each interval must be a (start, end) pair\") from exc\n        if not _is_int(start) or not _is_int(end):\n            raise ValueError(\"interval times must be integers\")\n        if start > end:\n            raise ValueError(\"interval start must not exceed its end\")\n        if start < end:\n            result.append((start, end))\n    return result\n\n\ndef _merge(intervals):\n    merged = []\n    for start, end in sorted(intervals):\n        if merged and start <= merged[-1][1]:\n            if end > merged[-1][1]:\n                merged[-1] = (merged[-1][0], end)\n        else:\n            merged.append((start, end))\n    return merged\n\n\ndef available(work, busy, duration, step):\n    duration = _validate_positive(\"duration\", duration)\n    step = _validate_positive(\"step\", step)\n\n    work_intervals = _merge(_read_intervals(work))\n    busy_intervals = _merge(_read_intervals(busy))\n    slots = []\n\n    for work_start, work_end in work_intervals:\n        first_start = work_start + ((-work_start) % step)\n        latest_start = work_end - duration\n        if first_start > latest_start:\n            continue\n\n        for start in range(first_start, latest_start + 1, step):\n            end = start + duration\n            if any(\n                start < busy_end and busy_start < end\n                for busy_start, busy_end in busy_intervals\n            ):\n                continue\n            slots.append((start, end))\n\n    return sorted(set(slots))\n",
+      "test_ical.py": "import unittest\n\nfrom ical import escape, fold\n\n\nclass FoldTests(unittest.TestCase):\n    def test_short_line_is_unchanged(self):\n        self.assertEqual(fold(\"\"), \"\")\n        self.assertEqual(fold(\"OK\"), \"OK\")\n        self.assertEqual(fold(\"a\" * 75), \"a\" * 75)\n\n    def test_long_ascii_line_folds_at_75_bytes(self):\n        folded = fold(\"a\" * 76)\n        self.assertEqual(folded, \"a\" * 75 + \"\\r\\n a\")\n        self.assertFalse(folded.endswith(\"\\r\\n\"))\n        for part in folded.split(\"\\r\\n\"):\n            self.assertLessEqual(len(part.encode(\"utf-8\")), 75)\n\n    def test_greedy_continuations_with_leading_space(self):\n        line = \"b\" * 150\n        parts = fold(line).split(\"\\r\\n\")\n        self.assertEqual(parts, [\"b\" * 75, \" \" + \"b\" * 74, \" \" + \"b\"])\n        unrolled = parts[0] + \"\".join(part[1:] for part in parts[1:])\n        self.assertEqual(unrolled, line)\n\n    def test_multibyte_split_on_codepoint_boundary(self):\n        # 74 ASCII bytes plus a 2-byte character does not fit in 75 bytes.\n        line = \"a\" * 74 + \"\\u00e9\" + \"b\"\n        parts = fold(line).split(\"\\r\\n\")\n        self.assertEqual(parts, [\"a\" * 74, \" \\u00e9b\"])\n        for part in parts:\n            self.assertLessEqual(len(part.encode(\"utf-8\")), 75)\n            part.encode(\"utf-8\").decode(\"utf-8\")\n\n    def test_multibyte_greedy_fill(self):\n        # 37 two-byte characters = 74 bytes; one more does not fit.\n        line = \"\\u00e9\" * 38\n        parts = fold(line).split(\"\\r\\n\")\n        self.assertEqual(parts, [\"\\u00e9\" * 37, \" \\u00e9\"])\n        for part in parts:\n            self.assertLessEqual(len(part.encode(\"utf-8\")), 75)\n\n    def test_fold_rejects_cr_and_lf(self):\n        for bad in (\"a\\rb\", \"a\\nb\", \"\\r\\n\", \"end\\r\", \"end\\n\"):\n            with self.assertRaises(ValueError):\n                fold(bad)\n\n\nclass EscapeTests(unittest.TestCase):\n    def test_escapes_backslash_comma_and_semicolon(self):\n        self.assertEqual(escape(\"a\\\\b,c;d\"), \"a\\\\\\\\b\\\\,c\\\\;d\")\n\n    def test_literal_backslash_n_is_not_a_newline(self):\n        self.assertEqual(escape(\"\\\\n\"), \"\\\\\\\\n\")\n\n    def test_newline_variants_become_backslash_n(self):\n        self.assertEqual(escape(\"a\\r\\nb\"), \"a\\\\nb\")\n        self.assertEqual(escape(\"a\\rb\"), \"a\\\\nb\")\n        self.assertEqual(escape(\"a\\nb\"), \"a\\\\nb\")\n        self.assertEqual(escape(\"a\\n\\nb\"), \"a\\\\n\\\\nb\")\n        self.assertEqual(escape(\"a\\r\\r\\nb\"), \"a\\\\n\\\\nb\")\n\n    def test_no_other_escaping_or_folding(self):\n        long_line = \"x\" * 100\n        self.assertEqual(escape(long_line), long_line)\n        self.assertEqual(escape(\"a:b / \\u00e9\"), \"a:b / \\u00e9\")\n        self.assertEqual(escape(\"\"), \"\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_planner.py": "import unittest\n\nfrom planner import export\n\n\nclass PlannerExportTests(unittest.TestCase):\n    def test_empty_schedule_is_a_valid_calendar(self):\n        result = export([], [], 30, 15, 'Title')\n        self.assertEqual(\n            result,\n            'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n',\n        )\n\n    def test_events_are_emitted_in_slot_order_with_utc_timestamps(self):\n        result = export(\n            [(0, 90)],\n            [(30, 60)],\n            30,\n            15,\n            'Planning, review; Q1\\\\path',\n        )\n        expected_lines = [\n            'BEGIN:VCALENDAR',\n            'VERSION:2.0',\n            'BEGIN:VEVENT',\n            'UID:0-30@local',\n            'DTSTART:20260101T000000Z',\n            'DTEND:20260101T003000Z',\n            'SUMMARY:Planning\\\\, review\\\\; Q1\\\\\\\\path',\n            'END:VEVENT',\n            'BEGIN:VEVENT',\n            'UID:60-90@local',\n            'DTSTART:20260101T010000Z',\n            'DTEND:20260101T013000Z',\n            'SUMMARY:Planning\\\\, review\\\\; Q1\\\\\\\\path',\n            'END:VEVENT',\n            'END:VCALENDAR',\n        ]\n        self.assertEqual(result, '\\r\\n'.join(expected_lines) + '\\r\\n')\n\n    def test_negative_minutes_are_relative_to_the_utc_epoch(self):\n        result = export([(-60, 30)], [], 30, 30, 'New Year')\n        self.assertIn(\n            '\\r\\n'.join([\n                'BEGIN:VEVENT',\n                'UID:-60--30@local',\n                'DTSTART:20251231T230000Z',\n                'DTEND:20251231T233000Z',\n                'SUMMARY:New Year',\n                'END:VEVENT',\n            ]),\n            result,\n        )\n        self.assertIn(\n            '\\r\\n'.join([\n                'BEGIN:VEVENT',\n                'UID:-30-0@local',\n                'DTSTART:20251231T233000Z',\n                'DTEND:20260101T000000Z',\n                'SUMMARY:New Year',\n                'END:VEVENT',\n            ]),\n            result,\n        )\n        self.assertIn(\n            '\\r\\n'.join([\n                'BEGIN:VEVENT',\n                'UID:0-30@local',\n                'DTSTART:20260101T000000Z',\n                'DTEND:20260101T003000Z',\n                'SUMMARY:New Year',\n                'END:VEVENT',\n            ]),\n            result,\n        )\n\n    def test_every_logical_line_is_folded_with_crlf_only(self):\n        title = 'A' * 80 + ',;\\\\' + 'é' * 30 + '\\nend'\n        expected_summary = (\n            'SUMMARY:' + ('A' * 80) + '\\\\,' + '\\\\;' + '\\\\\\\\'\n            + ('é' * 30) + '\\\\nend'\n        )\n        result = export([(0, 30)], [], 30, 30, title)\n\n        self.assertTrue(result.endswith('\\r\\n'))\n        stripped = result[:-2].replace('\\r\\n', '')\n        self.assertNotIn('\\r', stripped)\n        self.assertNotIn('\\n', stripped)\n\n        physical_lines = result[:-2].split('\\r\\n')\n        for line in physical_lines:\n            self.assertLessEqual(len(line.encode('utf-8')), 75)\n\n        summary_index = next(\n            index\n            for index, line in enumerate(physical_lines)\n            if line.startswith('SUMMARY:')\n        )\n        summary_parts = [physical_lines[summary_index]]\n        index = summary_index + 1\n        while index < len(physical_lines) and physical_lines[index].startswith(' '):\n            summary_parts.append(physical_lines[index])\n            index += 1\n\n        unfolded_summary = summary_parts[0] + ''.join(\n            part[1:] for part in summary_parts[1:]\n        )\n        self.assertGreater(len(summary_parts), 1)\n        self.assertEqual(unfolded_summary, expected_summary)\n\n    def test_validation_errors_from_slot_scheduling_propagate(self):\n        with self.assertRaises(ValueError):\n            export([(10, 0)], [], 30, 15, 'Title')\n        with self.assertRaises(ValueError):\n            export([], [(0, True)], 30, 15, 'Title')\n        with self.assertRaises(ValueError):\n            export([], [], 0, 15, 'Title')\n        with self.assertRaises(ValueError):\n            export([], [], 30, 0, 'Title')\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_slots.py": "import unittest\n\nfrom slots import available\n\n\nclass SlotsTest(unittest.TestCase):\n    def test_merges_overlapping_and_touching_work_intervals(self):\n        self.assertEqual(\n            available([(30, 60), (0, 30)], [], 45, 15),\n            [(0, 45), (15, 60)],\n        )\n        self.assertEqual(\n            available([(0, 40), (20, 60)], [], 20, 20),\n            [(0, 20), (20, 40), (40, 60)],\n        )\n\n    def test_avoids_busy_intervals_but_allows_touching_endpoints(self):\n        self.assertEqual(\n            available([(0, 60)], [(20, 40)], 20, 10),\n            [(0, 20), (40, 60)],\n        )\n\n    def test_negative_start_times_are_aligned_to_step_from_zero(self):\n        self.assertEqual(\n            available([(-10, 3)], [], 3, 4),\n            [(-8, -5), (-4, -1), (0, 3)],\n        )\n\n    def test_emits_all_starts_even_when_slots_overlap(self):\n        self.assertEqual(\n            available([(0, 10)], [], 4, 2),\n            [(0, 4), (2, 6), (4, 8), (6, 10)],\n        )\n\n    def test_returns_distinct_slots_and_ignores_empty_intervals(self):\n        self.assertEqual(\n            available(\n                [(0, 60), (0, 60), (10, 20), (5, 5)],\n                [(30, 30)],\n                30,\n                30,\n            ),\n            [(0, 30), (30, 60)],\n        )\n        self.assertEqual(available([(5, 5)], [], 10, 5), [])\n        self.assertEqual(available([], [(5, 5)], 10, 5), [])\n\n    def test_does_not_bridge_a_gap_between_work_intervals(self):\n        self.assertEqual(\n            available([(0, 2), (3, 5)], [], 2, 1),\n            [(0, 2), (3, 5)],\n        )\n\n    def test_rejects_invalid_duration_and_step(self):\n        for invalid in (0, -1, True, False, 1.0, \"1\", None):\n            with self.subTest(kind=\"duration\", value=invalid):\n                with self.assertRaises(ValueError):\n                    available([], [], invalid, 5)\n            with self.subTest(kind=\"step\", value=invalid):\n                with self.assertRaises(ValueError):\n                    available([], [], 5, invalid)\n\n    def test_rejects_reversed_or_non_integer_endpoints(self):\n        bad_intervals = (\n            (5, 4),\n            (True, 5),\n            (0, False),\n            (0, 1.0),\n            (\"0\", 2),\n            (0, None),\n        )\n        for interval in bad_intervals:\n            with self.subTest(kind=\"work\", interval=interval):\n                with self.assertRaises(ValueError):\n                    available([interval], [], 10, 5)\n            with self.subTest(kind=\"busy\", interval=interval):\n                with self.assertRaises(ValueError):\n                    available([], [interval], 10, 5)\n\n    def test_validates_busy_even_when_work_is_empty(self):\n        with self.assertRaises(ValueError):\n            available([], [(0, 10), (20, 15)], 10, 5)\n\n    def test_accepts_single_pass_iterables(self):\n        work = iter([(30, 60), (0, 30)])\n        busy = iter([(10, 20)])\n        self.assertEqual(\n            available(work, busy, 10, 10),\n            [(0, 10), (20, 30), (30, 40), (40, 50), (50, 60)],\n        )\n\n    def test_does_not_mutate_input_lists(self):\n        work = [(30, 60), (0, 30)]\n        busy = [(10, 20)]\n        work_before = list(work)\n        busy_before = list(busy)\n\n        available(work, busy, 10, 10)\n\n        self.assertEqual(work, work_before)\n        self.assertEqual(busy, busy_before)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "calendar-auto-3",
+    "start_ns": 1797413241626496199,
+    "end_ns": 1797413339982484167,
+    "base": "9a3fdef04e3516d553add39aba38b1e9fb423fa4",
+    "changes": [],
+    "resumed_from": "calendar-auto-2",
+    "invalid_calls": [],
+    "team": {
+      "mode": "team",
+      "workers": 4,
+      "head": "03070e2fe6504cee2b2fe2a8b0d34b940ab5eaf2",
+      "metrics": {
+        "accepted": 3,
+        "total": 3,
+        "elapsed_seconds": 493.444,
+        "rework": 1,
+        "conflicts": 0,
+        "dependent_pass_rate": 1.0,
+        "calls": 21,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.9182184352155152
+      },
+      "tasks": [
+        {
+          "id": "slots-core",
+          "needs": [],
+          "files": [
+            "slots.py",
+            "test_slots.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 2,
+          "reads": [
+            "planner.py",
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "ical-core",
+          "needs": [],
+          "files": [
+            "ical.py",
+            "test_ical.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        },
+        {
+          "id": "planner-export",
+          "needs": [
+            "slots-core",
+            "ical-core"
+          ],
+          "files": [
+            "planner.py",
+            "test_planner.py"
+          ],
+          "status": "accepted",
+          "check": 0,
+          "attempt": 1,
+          "reads": [
+            "ical.py",
+            "planner.py",
+            "slots.py",
+            "test_legacy.py"
+          ],
+          "feedback": ""
+        }
+      ],
+      "events": [
+        {
+          "task": "slots-core",
+          "action": "pending",
+          "at": 0.4609
+        },
+        {
+          "task": "slots-core",
+          "action": "ready",
+          "at": 0.4609
+        },
+        {
+          "task": "planner-export",
+          "action": "pending",
+          "at": 0.461
+        },
+        {
+          "task": "slots-core",
+          "action": "running",
+          "at": 0.4863
+        },
+        {
+          "task": "slots-core",
+          "action": "submitted",
+          "at": 44.6985
+        },
+        {
+          "task": "slots-core",
+          "action": "reviewing",
+          "at": 44.9792
+        },
+        {
+          "task": "slots-core",
+          "action": "accepted",
+          "at": 45.4052
+        },
+        {
+          "task": "planner-export",
+          "action": "ready",
+          "at": 45.4053
+        },
+        {
+          "task": "planner-export",
+          "action": "running",
+          "at": 45.5617
+        },
+        {
+          "task": "planner-export",
+          "action": "submitted",
+          "at": 96.9647
+        },
+        {
+          "task": "planner-export",
+          "action": "reviewing",
+          "at": 97.2431
+        },
+        {
+          "task": "planner-export",
+          "action": "accepted",
+          "at": 97.6867
+        }
+      ],
+      "patch_exported": true
+    },
+    "tool_counts": {
+      "workspace_read": 9,
+      "task": 2,
+      "workspace_write": 4
+    },
+    "verification": {
+      "accept": {
+        "test_holdout": [
+          16,
+          16
+        ],
+        "test_legacy": [
+          3,
+          3
+        ]
+      },
+      "accept_bad": {},
+      "candidate": {
+        "test_ical": [
+          7,
+          7
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_planner": [
+          8,
+          8
+        ],
+        "test_slots": [
+          6,
+          6
+        ]
+      },
+      "candidate_bad": {},
+      "against_base": {
+        "test_ical": [
+          2,
+          7
+        ],
+        "test_legacy": [
+          3,
+          3
+        ],
+        "test_planner": [
+          2,
+          8
+        ],
+        "test_slots": [
+          0,
+          6
+        ]
+      }
+    },
+    "mutation_hits": {
+      "skip_negative": [
+        "test_planner.PlannerExportTests.test_negative_minutes_are_before_reference_instant",
+        "test_slots.SlotsTest.test_negative_step_multiples_relative_to_zero"
+      ],
+      "no_join": [
+        "test_slots.SlotsTest.test_merges_touching_and_overlapping_work_with_busy_edges"
+      ],
+      "busy_endpoint": [
+        "test_planner.PlannerExportTests.test_slot_order_uid_and_utc_timestamps",
+        "test_slots.SlotsTest.test_merges_touching_and_overlapping_work_with_busy_edges"
+      ],
+      "bool_duration": [
+        "test_planner.PlannerExportTests.test_validation_errors_propagate_unchanged",
+        "test_slots.SlotsTest.test_rejects_invalid_duration_and_step"
+      ],
+      "count_characters": [
+        "test_ical.FoldTest.test_multibyte_utf8_splits_only_on_code_point_boundaries"
+      ],
+      "early_fold": [
+        "test_ical.FoldTest.test_folds_on_75_byte_boundary_with_crlf"
+      ],
+      "raw_newline": [
+        "test_ical.FoldTest.test_rejects_cr_and_lf"
+      ],
+      "raw_semicolon": [
+        "test_ical.EscapeTest.test_backslash_comma_and_semicolon",
+        "test_planner.PlannerExportTests.test_title_is_escaped_in_summary"
+      ],
+      "wrong_uid": [
+        "test_planner.PlannerExportTests.test_negative_minutes_are_before_reference_instant",
+        "test_planner.PlannerExportTests.test_slot_order_uid_and_utc_timestamps"
+      ],
+      "drop_day": [],
+      "one_event": [
+        "test_planner.PlannerExportTests.test_negative_minutes_are_before_reference_instant",
+        "test_planner.PlannerExportTests.test_slot_order_uid_and_utc_timestamps"
+      ],
+      "raw_title": [
+        "test_planner.PlannerExportTests.test_title_is_escaped_in_summary"
+      ]
+    },
+    "external_misses": [],
+    "solution": {
+      "ical.py": "\"\"\"iCalendar text helpers: line folding and TEXT value escaping.\n\nOnly the standard library is used.\n\"\"\"\n\nCRLF = \"\\r\\n\"\nMAX_LINE_BYTES = 75\nCONTINUATION_PREFIX = \" \"\n\n\ndef fold(line):\n    \"\"\"Fold one logical line into physical lines separated by CRLF.\n\n    The input must not contain CR or LF characters; callers are expected to\n    run ``escape`` first.  Each returned physical line (including the single\n    leading space of a continuation line) is at most 75 UTF-8 bytes long.\n    Splits only happen on code point boundaries and are greedy: a line takes\n    as many code points as fit.  The result never ends with CRLF.\n    \"\"\"\n    if \"\\r\" in line or \"\\n\" in line:\n        raise ValueError(\"fold() expects a single line without CR or LF\")\n\n    segments = []\n    current = []\n    current_bytes = 0\n    # The first physical line has no prefix, continuation lines do.\n    limit = MAX_LINE_BYTES\n\n    for char in line:\n        size = len(char.encode(\"utf-8\"))\n        if current and current_bytes + size > limit:\n            segments.append(\"\".join(current))\n            current = []\n            current_bytes = 0\n            limit = MAX_LINE_BYTES - len(CONTINUATION_PREFIX)\n        current.append(char)\n        current_bytes += size\n\n    segments.append(\"\".join(current))\n\n    physical = [segments[0]]\n    physical.extend(CONTINUATION_PREFIX + segment for segment in segments[1:])\n    return CRLF.join(physical)\n\n\ndef escape(text):\n    \"\"\"Escape a TEXT value.\n\n    A literal backslash is doubled, commas and semicolons are prefixed with a\n    backslash, and CRLF, lone CR and lone LF are each replaced by the two\n    characters ``\\\\n``.  Nothing else is escaped and no folding is performed.\n    The backslash introduced by the newline replacement is never doubled\n    again because the text is processed in a single pass.\n    \"\"\"\n    out = []\n    index = 0\n    length = len(text)\n    while index < length:\n        char = text[index]\n        if char == \"\\r\":\n            if index + 1 < length and text[index + 1] == \"\\n\":\n                index += 1  # consume CRLF as one line break\n            out.append(\"\\\\n\")\n        elif char == \"\\n\":\n            out.append(\"\\\\n\")\n        elif char == \"\\\\\":\n            out.append(\"\\\\\\\\\")\n        elif char == \",\" or char == \";\":\n            out.append(\"\\\\\" + char)\n        else:\n            out.append(char)\n        index += 1\n    return \"\".join(out)\n",
+      "planner.py": "\"\"\"Render available time slots as an iCalendar (ICS) document.\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\nfrom slots import available\nfrom ical import fold, escape\n\n_CRLF = \"\\r\\n\"\n_REFERENCE = datetime(2026, 1, 1, tzinfo=timezone.utc)\n\n\ndef _timestamp(minutes):\n    \"\"\"Convert minutes since 2026-01-01 00:00 UTC to YYYYMMDDTHHMMSSZ.\"\"\"\n    moment = _REFERENCE + timedelta(minutes=minutes)\n    return (\n        f\"{moment.year:04d}{moment.month:02d}{moment.day:02d}\"\n        f\"T{moment.hour:02d}{moment.minute:02d}{moment.second:02d}Z\"\n    )\n\n\ndef export(work, busy, duration, step, title):\n    \"\"\"Return a folded iCalendar document with one VEVENT per slot.\"\"\"\n    slots = available(work, busy, duration, step)\n    lines = [\"BEGIN:VCALENDAR\", \"VERSION:2.0\"]\n    if slots:\n        summary = \"SUMMARY:\" + escape(title)\n        for start, end in slots:\n            lines.extend((\n                \"BEGIN:VEVENT\",\n                f\"UID:{start}-{end}@local\",\n                f\"DTSTART:{_timestamp(start)}\",\n                f\"DTEND:{_timestamp(end)}\",\n                summary,\n                \"END:VEVENT\",\n            ))\n    lines.append(\"END:VCALENDAR\")\n    return _CRLF.join(fold(line) for line in lines) + _CRLF\n",
+      "slots.py": "\"\"\"Find concrete time slots inside available work windows.\"\"\"\n\nfrom bisect import bisect_left\n\n\ndef _is_int(value):\n    \"\"\"Return True for real ints, rejecting bools and other types.\"\"\"\n    return isinstance(value, int) and not isinstance(value, bool)\n\n\ndef _normalize_interval(item):\n    \"\"\"Validate a single half-open interval and return its endpoints.\"\"\"\n    try:\n        start, end = item\n    except (TypeError, ValueError) as exc:\n        raise ValueError(\"interval must be a (start, end) pair\") from exc\n    if not _is_int(start) or not _is_int(end):\n        raise ValueError(\"interval endpoints must be int (not bool)\")\n    if end < start:\n        raise ValueError(\"interval end must not be before its start\")\n    return start, end\n\n\ndef _collect(intervals):\n    \"\"\"Validate every interval in a single pass and drop empty ones.\"\"\"\n    collected = []\n    for item in intervals:\n        start, end = _normalize_interval(item)\n        if start != end:\n            collected.append((start, end))\n    return collected\n\n\ndef _merge(intervals):\n    \"\"\"Merge overlapping or touching half-open intervals.\"\"\"\n    merged = []\n    for start, end in sorted(intervals):\n        if merged and start <= merged[-1][1]:\n            if end > merged[-1][1]:\n                merged[-1] = (merged[-1][0], end)\n        else:\n            merged.append((start, end))\n    return merged\n\n\ndef available(work, busy, duration, step):\n    \"\"\"Return sorted, de-duplicated (start, end) slots of length ``duration``.\n\n    A slot lies completely inside the union of ``work`` intervals, starts on an\n    integer multiple of ``step`` relative to zero (negative values included),\n    and does not overlap any ``busy`` interval (touching endpoints is allowed).\n    Each input iterable is consumed exactly once and never modified.\n    \"\"\"\n    if not _is_int(duration) or duration <= 0:\n        raise ValueError(\"duration must be a positive int\")\n    if not _is_int(step) or step <= 0:\n        raise ValueError(\"step must be a positive int\")\n\n    work_intervals = _collect(work)\n    # ``busy`` is validated in full even when ``work`` is empty.\n    busy_intervals = _collect(busy)\n\n    merged_work = _merge(work_intervals)\n    merged_busy = _merge(busy_intervals)\n    busy_starts = [start for start, _ in merged_busy]\n\n    slots = set()\n    for work_start, work_end in merged_work:\n        latest = work_end - duration\n        if latest < work_start:\n            continue\n        # First multiple of ``step`` that is >= work_start.\n        start = -(-work_start // step) * step\n        while start <= latest:\n            end = start + duration\n            idx = bisect_left(busy_starts, end) - 1\n            if idx < 0 or merged_busy[idx][1] <= start:\n                slots.add((start, end))\n            start += step\n\n    return sorted(slots)\n",
+      "test_ical.py": "import unittest\n\nfrom ical import fold, escape\n\n\nclass FoldTest(unittest.TestCase):\n    def assert_physical_lines(self, folded):\n        \"\"\"Every physical line must fit in 75 UTF-8 bytes, continuations\n        start with a single space, and CRLF is the only line separator.\"\"\"\n        self.assertNotIn(\"\\n\", folded.replace(\"\\r\\n\", \"\"))\n        self.assertNotIn(\"\\r\", folded.replace(\"\\r\\n\", \"\"))\n        self.assertFalse(folded.endswith(\"\\r\\n\"))\n        physical = folded.split(\"\\r\\n\")\n        for index, line in enumerate(physical):\n            self.assertLessEqual(len(line.encode(\"utf-8\")), 75, line)\n            if index:\n                self.assertTrue(line.startswith(\" \"), repr(line))\n                self.assertFalse(line.startswith(\"  \"), repr(line))\n        return physical\n\n    def test_rejects_cr_and_lf(self):\n        for bad in (\"a\\rb\", \"a\\nb\", \"a\\r\\nb\", \"\\r\", \"\\n\"):\n            with self.assertRaises(ValueError):\n                fold(bad)\n\n    def test_short_line_is_unchanged(self):\n        self.assertEqual(fold(\"OK\"), \"OK\")\n        self.assertEqual(fold(\"\"), \"\")\n\n    def test_folds_on_75_byte_boundary_with_crlf(self):\n        self.assertEqual(fold(\"A\" * 75), \"A\" * 75)\n        self.assertEqual(fold(\"A\" * 76), \"A\" * 75 + \"\\r\\n A\")\n        self.assertEqual(fold(\"A\" * 150),\n                         \"A\" * 75 + \"\\r\\n \" + \"A\" * 74 + \"\\r\\n \" + \"A\")\n\n    def test_multibyte_utf8_splits_only_on_code_point_boundaries(self):\n        # 30 x 3-byte chars = 90 bytes: 25 chars (75 bytes) then 5 chars.\n        folded = fold(\"\\u6f22\" * 30)\n        self.assertEqual(folded, \"\\u6f22\" * 25 + \"\\r\\n \" + \"\\u6f22\" * 5)\n        physical = self.assert_physical_lines(folded)\n        self.assertEqual(\"\".join(line[1:] if i else line\n                                 for i, line in enumerate(physical)),\n                         \"\\u6f22\" * 30)\n\n        # 73 'A' bytes + a 3-byte char: the char cannot be split, it moves\n        # to the continuation line as a whole.\n        folded = fold(\"A\" * 73 + \"\\u6f22\")\n        self.assertEqual(folded, \"A\" * 73 + \"\\r\\n \\u6f22\")\n        self.assert_physical_lines(folded)\n\n        # Continuation lines only get 74 content bytes (1 byte is the space).\n        folded = fold(\"A\" * 75 + \"\\u6f22\" * 30)\n        physical = self.assert_physical_lines(folded)\n        self.assertEqual(physical,\n                         [\"A\" * 75, \" \" + \"\\u6f22\" * 24, \" \" + \"\\u6f22\" * 6])\n        self.assertLessEqual(len(physical[1].encode(\"utf-8\")), 75)\n\n        # 4-byte code points mixed in.\n        folded = fold(\"\\U0001f600\" * 20)  # 80 bytes\n        self.assertEqual(folded, \"\\U0001f600\" * 18 + \"\\r\\n \" +\n                         \"\\U0001f600\" * 2)\n        self.assert_physical_lines(folded)\n\n\nclass EscapeTest(unittest.TestCase):\n    def test_newline_variants_become_backslash_n(self):\n        self.assertEqual(escape(\"a\\nb\"), \"a\\\\nb\")\n        self.assertEqual(escape(\"a\\r\\nb\"), \"a\\\\nb\")\n        self.assertEqual(escape(\"a\\rb\"), \"a\\\\nb\")\n        self.assertEqual(escape(\"a\\r\\n\\r\\nb\\n\\rc\"), \"a\\\\n\\\\nb\\\\n\\\\nc\")\n        # The backslash added for a newline is never doubled again.\n        self.assertEqual(escape(\"\\n\"), \"\\\\n\")\n        self.assertEqual(escape(\"\\r\\n\"), \"\\\\n\")\n\n    def test_backslash_comma_and_semicolon(self):\n        self.assertEqual(escape(\"a\\\\b\"), \"a\\\\\\\\b\")\n        self.assertEqual(escape(\"a,b;c\"), \"a\\\\,b\\\\;c\")\n        self.assertEqual(escape(\"\\\\n\"), \"\\\\\\\\n\")\n        self.assertEqual(escape(\"a\\\\,b;\\r\\nc\"),\n                         \"a\\\\\\\\\\\\,b\\\\;\\\\nc\")\n        self.assertEqual(escape(\"\"), \"\")\n\n    def test_no_other_escaping_and_no_folding(self):\n        text = \"x\" * 200\n        self.assertEqual(escape(text), text)\n        self.assertEqual(escape(\"a:b c\\td\\\"e\"), \"a:b c\\td\\\"e\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_planner.py": "import unittest\n\nfrom planner import export\nfrom slots import available\n\n\nclass PlannerExportTests(unittest.TestCase):\n    def test_empty_schedule_is_valid_calendar(self):\n        result = export([], [], 30, 15, \"Title\")\n        self.assertEqual(\n            result,\n            \"BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n\",\n        )\n\n    def test_slot_order_uid_and_utc_timestamps(self):\n        # Busy [15, 30) blocks 15-30 but touches both remaining slots.\n        result = export([(0, 45)], [(15, 30)], 15, 15, \"Meeting\")\n        expected = \"\\r\\n\".join([\n            \"BEGIN:VCALENDAR\",\n            \"VERSION:2.0\",\n            \"BEGIN:VEVENT\",\n            \"UID:0-15@local\",\n            \"DTSTART:20260101T000000Z\",\n            \"DTEND:20260101T001500Z\",\n            \"SUMMARY:Meeting\",\n            \"END:VEVENT\",\n            \"BEGIN:VEVENT\",\n            \"UID:30-45@local\",\n            \"DTSTART:20260101T003000Z\",\n            \"DTEND:20260101T004500Z\",\n            \"SUMMARY:Meeting\",\n            \"END:VEVENT\",\n            \"END:VCALENDAR\",\n        ]) + \"\\r\\n\"\n        self.assertEqual(result, expected)\n\n    def test_negative_minutes_are_before_reference_instant(self):\n        result = export([(-30, 30)], [], 30, 30, \"T\")\n        expected = \"\\r\\n\".join([\n            \"BEGIN:VCALENDAR\",\n            \"VERSION:2.0\",\n            \"BEGIN:VEVENT\",\n            \"UID:-30-0@local\",\n            \"DTSTART:20251231T233000Z\",\n            \"DTEND:20260101T000000Z\",\n            \"SUMMARY:T\",\n            \"END:VEVENT\",\n            \"BEGIN:VEVENT\",\n            \"UID:0-30@local\",\n            \"DTSTART:20260101T000000Z\",\n            \"DTEND:20260101T003000Z\",\n            \"SUMMARY:T\",\n            \"END:VEVENT\",\n            \"END:VCALENDAR\",\n        ]) + \"\\r\\n\"\n        self.assertEqual(result, expected)\n\n    def test_title_is_escaped_in_summary(self):\n        title = \"a,b;c\\\\d\\r\\ne\\nf\\rg\"\n        escaped = \"a\\\\,b\\\\;c\\\\\\\\d\\\\ne\\\\nf\\\\ng\"\n        result = export([(0, 30)], [], 30, 30, title)\n        self.assertIn(\"SUMMARY:\" + escaped + \"\\r\\n\", result)\n        self.assertEqual(result.split(\"\\r\\n\").count(\"SUMMARY:\" + escaped), 1)\n\n    def test_long_title_is_folded(self):\n        title = \"x\" * 100\n        result = export([(0, 30)], [], 30, 30, title)\n        # 8 bytes for \"SUMMARY:\" leaves 67 'x' on the first physical line.\n        folded = \"SUMMARY:\" + \"x\" * 67 + \"\\r\\n\" + \" \" + \"x\" * 33\n        self.assertIn(folded + \"\\r\\n\", result)\n        for line in result.split(\"\\r\\n\"):\n            self.assertLessEqual(len(line.encode(\"utf-8\")), 75)\n\n    def test_only_crlf_and_final_crlf(self):\n        result = export([(0, 60)], [], 30, 30, \"x\" * 90)\n        self.assertTrue(result.endswith(\"\\r\\n\"))\n        self.assertEqual(result.count(\"\\r\\n\"), result.count(\"\\r\"))\n        self.assertEqual(result.count(\"\\r\\n\"), result.count(\"\\n\"))\n        stripped = result.replace(\"\\r\\n\", \"\")\n        self.assertNotIn(\"\\r\", stripped)\n        self.assertNotIn(\"\\n\", stripped)\n\n    def test_validation_errors_propagate_unchanged(self):\n        cases = [\n            ([], [(10, 5)], 30, 15),          # busy invalid, work empty\n            ([], [(0, \"bad\")], 30, 15),       # busy endpoint invalid\n            ([(0,)], [], 30, 15),             # work shape invalid\n            ([(0, 60)], [], 0, 15),           # duration invalid\n            ([(0, 60)], [], 30, 0),           # step invalid\n            ([(0, 60)], [], True, 15),        # bool duration rejected\n            ([(0, 60)], [], 30, False),       # bool step rejected\n        ]\n        for work, busy, duration, step in cases:\n            with self.assertRaises(ValueError) as expected:\n                available(work, busy, duration, step)\n            with self.assertRaises(ValueError) as actual:\n                export(work, busy, duration, step, \"Title\")\n            self.assertEqual(str(actual.exception), str(expected.exception))\n\n    def test_busy_iteration_error_propagates_unchanged(self):\n        class Boom(Exception):\n            pass\n\n        class Exploding:\n            def __iter__(self):\n                raise Boom(\"busy failed\")\n\n        with self.assertRaises(Boom) as actual:\n            export([], Exploding(), 30, 15, \"Title\")\n        self.assertEqual(str(actual.exception), \"busy failed\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_slots.py": "import unittest\n\nfrom slots import available\n\n\nclass SlotsTest(unittest.TestCase):\n    def test_merges_touching_and_overlapping_work_with_busy_edges(self):\n        work = [(0, 10), (10, 20), (5, 15), (20, 30)]\n        busy = [(10, 15)]\n        self.assertEqual(\n            available(work, busy, 10, 5),\n            [(0, 10), (15, 25), (20, 30)],\n        )\n        # Inputs are left untouched.\n        self.assertEqual(work, [(0, 10), (10, 20), (5, 15), (20, 30)])\n        self.assertEqual(busy, [(10, 15)])\n\n    def test_negative_step_multiples_relative_to_zero(self):\n        self.assertEqual(\n            available([(-14, 1)], [], 4, 6),\n            [(-12, -8), (-6, -2)],\n        )\n        self.assertEqual(\n            available([(-7, 8), (0, 3)], [], 5, 5),\n            [(-5, 0), (0, 5)],\n        )\n\n    def test_output_sorted_deduped_and_slots_may_overlap(self):\n        work = [(20, 30), (0, 15), (10, 25), (0, 15)]\n        busy = [(5, 10)]\n        self.assertEqual(\n            available(work, busy, 10, 5),\n            [(10, 20), (15, 25), (20, 30)],\n        )\n\n    def test_empty_intervals_ignored_and_busy_always_validated(self):\n        self.assertEqual(available([(5, 5)], [(3, 3)], 5, 5), [])\n        self.assertEqual(available([], [(0, 100)], 5, 5), [])\n        self.assertEqual(\n            available([(0, 10)], [(2, 2), (0, 0)], 5, 5),\n            [(0, 5), (5, 10)],\n        )\n        with self.assertRaises(ValueError):\n            available([], [(0, \"x\")], 5, 5)\n        with self.assertRaises(ValueError):\n            available([], [(5, 1)], 5, 5)\n        with self.assertRaises(ValueError):\n            available([], [(True, 5)], 5, 5)\n\n    def test_rejects_invalid_duration_and_step(self):\n        bad_values = [0, -5, True, False, 1.0, \"5\", None]\n        for bad in bad_values:\n            with self.assertRaises(ValueError):\n                available([(0, 10)], [], bad, 1)\n            with self.assertRaises(ValueError):\n                available([(0, 10)], [], 1, bad)\n\n    def test_validates_intervals_and_accepts_single_pass_iterables(self):\n        slots = available(\n            iter([(10, 20), (0, 10)]),\n            iter([(15, 15)]),\n            5,\n            5,\n        )\n        self.assertEqual(slots, [(0, 5), (5, 10), (10, 15), (15, 20)])\n        slots = available(\n            (item for item in [(0, 15)]),\n            (item for item in []),\n            10,\n            5,\n        )\n        self.assertEqual(slots, [(0, 10), (5, 15)])\n        with self.assertRaises(ValueError):\n            available([(0, \"10\")], [], 5, 5)\n        with self.assertRaises(ValueError):\n            available([], [(0, 1.5)], 5, 5)\n        with self.assertRaises(ValueError):\n            available([(10, 5)], [], 5, 5)\n        with self.assertRaises(ValueError):\n            available([(0, 5, 6)], [], 5, 5)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  }
+]

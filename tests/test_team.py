@@ -353,6 +353,7 @@ class TeamIntegrationTests(unittest.TestCase):
         board = self.team.board
         board.create([writer("a", files=["base.py"]), writer("b")], self.base, check=self.check)
         a, b = board.claim(), board.claim()
+        self.assertEqual(board.context(b)["parallel_files"], {"a": ["base.py"]})
         self.replay(action('"id": "a"', "edit", path="base.py", old="a = 1", new="a = 2"),
                     step('"id": "a"', summary="修改基线"),
                     action('"id": "b"', "read", path="base.py"), *write_steps("b", "y = 1\n"))
@@ -368,6 +369,17 @@ class TeamIntegrationTests(unittest.TestCase):
         self.assertEqual(state["head"], head)
         self.assertEqual(state["tasks"][1]["status"], "changes_requested")
         self.assertTrue(state["events"][-1]["data"]["conflict"])
+        # 原补丁不直接晋升。调度器再次取任务时必须使用新租约和已验收的基线。
+        fresh = board.claim()
+        self.assertEqual((fresh["id"], fresh["attempt"], fresh["base"]), ("b", 2, head))
+        self.assertNotEqual(fresh["owner"], b["owner"])
+        with self.assertRaises(StaleClaim):
+            board.renew(b)
+        self.team._execute(fresh, self.check, False, True)
+        self.team._execute(board.claim(), self.check, False, True)
+        after = board.snapshot()
+        self.assertTrue(after["finished"])
+        self.assertEqual(sum(e["data"].get("reason") == "retry_stale" for e in after["events"]), 1)
         self.assert_clean()
 
     def test_changed_patch_and_negative_independent_review_are_rejected(self):
@@ -383,4 +395,5 @@ class TeamIntegrationTests(unittest.TestCase):
         self.assertEqual(final["head"], self.base)
         self.assertIn("缺少用例", final["tasks"][0]["feedback"])
         self.assertNotIn("patch", final)
+        self.assertIsNone(board.claim())
         self.assert_clean()

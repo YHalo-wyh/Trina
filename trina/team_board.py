@@ -122,6 +122,14 @@ class TeamBoard:
             if len(busy) >= run["workers"]:
                 return None
             reserved = [t for t in tasks.values() if t["status"] in (*ACTIVE, "submitted")]
+            # 等正在集成的补丁落定。过期补丁仍被拒绝，重新签发写任务并从新基线生成。
+            if not reserved and not any(t["status"] == "ready" for t in tasks.values()):
+                stale = next((t for t in tasks.values()
+                              if t["status"] == "changes_requested" and t.get("retry_stale")), None)
+                if stale:
+                    stale["retry_stale"] = False
+                    self._save(db, stale, "pending", reason="retry_stale", base=run["head"])
+                    self._refresh(db, tasks)
             for task in sorted(tasks.values(), key=lambda t: (t["status"] != "submitted", -t["priority"])):
                 if task["status"] not in ("submitted", "ready"):
                     continue
@@ -212,6 +220,9 @@ class TeamBoard:
         with self._tx() as db:
             task = self._owned(db, claim)
             task["feedback"] = reason
+            task["retry_stale"] = bool(detail.get("conflict") and task["role"] == "review"
+                                       and task["kind"] == "write" and task["attempt"] == 1
+                                       and task["base"] != task["candidate_base"])
             if detail.get("receipt"):
                 task["last_failure"] = detail["receipt"]
             self._save(db, task, "failed" if failed else "changes_requested", reason=reason, **detail)
@@ -265,15 +276,20 @@ class TeamBoard:
         """只传依赖摘要和同伴进度，避免重复载入事件、其他任务的产物和审计。"""
         with self._tx(read=True) as db:
             task = self._owned(db, claim)
-            peers = dict(db.execute("SELECT name,json_extract(data,'$.status') FROM tasks WHERE run=?",
-                                    (self.run_id,)))
+            peers, parallel = {}, {}
+            for name, status, files in db.execute(
+                    "SELECT name,json_extract(data,'$.status'),json_extract(data,'$.files') FROM tasks WHERE run=?",
+                    (self.run_id,)):
+                peers[name] = status
+                if name != task["id"] and status in ("ready", "running", "submitted", "reviewing"):
+                    parallel[name] = json.loads(files)[:32]
             deps = {}
             for name in task["needs"]:
                 row = db.execute("""SELECT rev, json_extract(data,'$.result.summary') AS summary,
                                  json_extract(data,'$.integrated') AS revision FROM tasks WHERE run=? AND name=?""",
                                  (self.run_id, name)).fetchone()
                 deps[name] = {"summary": row["summary"], "rev": row["rev"], "commit": row["revision"]}
-            return {"peers": peers, "dependencies": deps}
+            return {"peers": peers, "dependencies": deps, "parallel_files": parallel}
 
     def snapshot(self, after: int = 0) -> dict:
         with self._tx(read=True) as db:

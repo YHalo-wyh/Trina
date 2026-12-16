@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.45</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.46</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -78,6 +78,14 @@ trina team run --goal "让分页函数支持迭代器并补测试" --review --ch
 [架构与模块契约](docs/ARCHITECTURE.md) · [架构图矢量源文件](docs/assets/trina-architecture.svg) · [编程工具设计](docs/TOOL_STACK/TOOL_STACK.md#编程工具设计)
 
 ## 本地评测
+
+### 跨模块编程
+
+在库存流水和日程导出两道题上，Trina 0.6.45 与 Oh My Pi 19.5.1 的单 Agent 各通过 4/4。Trina 在线团队在 0.6.45 首轮交付 0/6，升级到 0.6.46 后首轮交付 **5/6**。日程题的新增测试有一处错误，显式重试该模块后，六份补丁均通过外部验收。
+
+[跨模块对照与失败记录](评测/2026-12-16_Trina_OMP_复杂编程/评测报告.md) · [多 Worker 复测与恢复过程](评测/2026-12-16_Trina_OMP_复杂编程/v0.6.46/复测报告.md)
+
+### 小型单 Agent 任务
 
 2026 年 12 月 16 日，在同一台机器上用 `deepseek-flash` 测了三道 Python 小题。只读追踪、单文件修复、双文件修改各跑两轮。耗时从进程启动计到退出，包含模型服务等待时间。
 
