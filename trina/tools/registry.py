@@ -400,6 +400,8 @@ class ToolContext:
         self.extra["binary_sessions"] = BinarySessions(self)
         from ..browser.sessions import BrowserSessions
         self.extra["browser_sessions"] = BrowserSessions(self)
+        from ..kernels import KernelSessions
+        self.extra["kernel_sessions"] = KernelSessions(self)
         from ..traffic import TrafficStore
         self.extra["traffic"] = TrafficStore(self.workspace)
         self.state.artifacts["traffic_path"] = str(self.extra["traffic"].path)

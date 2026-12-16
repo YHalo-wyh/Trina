@@ -41,6 +41,18 @@ Node 低于20时从官方发行包安装固定 Node 22.21.1并校验 SHA-256；P
 | `get_finding_retest_context` | 取得完整发现、关联流量、历史复测和证据版本token |
 | `record_finding_retest_result` | 登记 reproduced/fixed/inconclusive，检查新证据、一次性token、版本、环境和正常对照 |
 
+`terminal_exec`（公开名 `shell`）与 `bash` 返回稳定 `evidence_id`，原始命令结果保存为 JSON，并记录 SHA-256；修改工件后不能沿用旧证明。
+
+## 运行时与扩展工具
+
+| 工具 | 行为 |
+|---|---|
+| `bash` | `bash -lc` 前台命令；POSIX 优先 PTY，Windows 回退到已安装的 bash，经 `run_external` 与审计链 |
+| `ssh` | paramiko 远程命令、SFTP 上传/下载；`action=mount/unmount` 走 sshfs/fusermount（外部依赖） |
+| `eval` | 持久化 IPython 与 Bun 内核；`call_tool`/`callTool` 回调 Agent 工具，递归 `eval` 被拒绝 |
+
+公开基础工具为 `read`、`write`、`edit`、`bash`。Web 任务默认加载真实浏览器工具；网络取证使用原始文件、浏览器流量与 HTTP 流量库；轻量 HTTP 抓取工具 `web_fetch` 已移除。详见 [运行时工具](../RUNTIME_TOOLS.md)。
+
 `terminal_exec` 返回稳定 `evidence_id`，原始命令结果保存为 JSON，并记录 SHA-256；修改工件后不能沿用旧证明。
 后台命令使用 `terminal_start`；指定 job_id 查询 `terminal_status` 时，仅在进程及输出流收尾后归档稳定 `evidence_id`。工件包含真实终态、退出码和每路最多 16000 字符的输出尾部，明确标记 `output_is_tail`，完整输出事件仍在任务事件库。重复查询复用证据；运行中不生成完成证据，失败/超时/取消工件不能作为成功证明。
 证据必须存在于当前任务，不能用任意路径或模型自造编号代替。浏览器证据使用 `evidence_ref`，HTTP 使用 `traffic_id`。

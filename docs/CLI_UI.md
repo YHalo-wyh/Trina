@@ -289,9 +289,9 @@ F2 可暂时关闭鼠标接管，使用终端自带的选取与复制，再按 F
 
 拿到 job_id 后，Agent 可以继续读文件、分析已有证据、调用独立工具或派发 Worker；依赖该输出的步骤要等真实结果。同步工具执行期间不会同时进行下一次模型决策；同一状态上的批内调用仍顺序执行。有其他工作时避免忙轮询，依赖结果时再查询或有界等待；收尾前检查终态、退出码和证据。
 
-前台编码任务使用 `shell`，Bash 命令以 `argv=["bash", "-lc", "..."]` 调用；代码检索使用 `workspace_search`，优先执行真实 ripgrep 并在缺失时有界降级。文件操作使用 `read`、`write` 和 `workspace_edit`。它们均注册在 `ToolRegistry`：命令经 `run_external`，文件路径经工作区检查，写入采用原子替换，精确编辑匹配失败时不修改原文件。该组工具由通用 Worker 始终获得，不会因只选择 Web 或 Binary 能力而丢失命令行写代码能力。
+前台编码任务优先使用 `bash` 直接执行 shell 命令（POSIX 优先 PTY，Windows 走已安装的 bash）；需要严格 argv 且不经 shell 时继续用 `shell`。代码检索使用 `workspace_search`，优先执行真实 ripgrep 并在缺失时有界降级。文件操作使用 `read`、`write` 和 `edit`。它们均注册在 `ToolRegistry`：命令经 `run_external`，文件路径经工作区检查，写入采用原子替换，精确编辑匹配失败时不修改原文件。该组工具由通用 Worker 始终获得，不会因只选择 Web 或 Binary 能力而丢失命令行写代码能力。
 
-工具清单和界面显示 `read`、`write`、`shell`，工具执行失败显示 `Error`。旧会话和调用仍可使用 `workspace_read`、`workspace_write`、`terminal_exec`，权限规则和审计沿用原标识。
+工具清单和界面显示 `read`、`write`、`edit`、`bash`、`shell`，工具执行失败显示 `Error`。旧会话和调用仍可使用 `workspace_read`、`workspace_write`、`workspace_edit`、`terminal_exec`，权限规则和审计沿用原标识。
 
 `/tools` 或 `Alt+T` 打开工具控制中心。左侧按当前可见、按需隐藏、不可用、类别和来源筛选。Tab 切换筛选，↑↓ 浏览结果。搜索覆盖公开与内部名称、说明、参数和来源，列表中用 `●` 标记可见工具，`○` 标记隐藏工具，`!` 标记不可用工具。宽屏在列表右侧显示详情预览，较小的窗口在列表下方显示摘要。按 Enter 把完整参数、可见性解析和会话统计写到主会话。`/tools --all --json` 等显式 CLI 形式继续可用于脚本。
 

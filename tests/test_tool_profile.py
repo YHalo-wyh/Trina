@@ -33,7 +33,7 @@ class ToolProfileTests(unittest.TestCase):
         visible = visible_tool_names(registry, "ctf")
         self.assertEqual(
             visible,
-            {"terminal_exec", "workspace_read", "workspace_read_many", "workspace_search", "workspace_write", "workspace_edit", "workspace_edit_many", "todo"},
+            {"terminal_exec", "bash", "eval", "workspace_read", "workspace_read_many", "workspace_search", "workspace_write", "workspace_edit", "workspace_edit_many", "todo"},
         )
 
     def test_schema_export_uses_same_allowlist(self):
@@ -42,7 +42,7 @@ class ToolProfileTests(unittest.TestCase):
         schemas = tool_schemas(registry, include=visible)
         names = {item["function"]["name"] for item in schemas}
         self.assertIn("finish", names)
-        self.assertTrue({"read", "write", "shell"} <= names)
+        self.assertTrue({"read", "write", "edit", "bash"} <= names)
         self.assertTrue({"workspace_read", "workspace_write", "terminal_exec"}.isdisjoint(names))
         self.assertNotIn("port_scan", names)
         self.assertNotIn("binary_open", names)

@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.39`
+当前版本 `v0.6.40`
 
 ```text
     ▄     ▀     ▄
@@ -10,7 +10,7 @@
    ▀█████████████▀      █   █     █  █  █ ▄▀▀▀█
       ▀▀▀▀▀▀▀▀▀         █   █    ▄█▄ █  █ ▀▄▄▄█
    ▀▀▀▀▄▄▄▄▄▄▄▀▀▀▀
-        ▄▄▄▄▄         v0.6.39
+        ▄▄▄▄▄         v0.6.40
 ```
 
 Trina 是面向 CTF 与授权攻防环境的本地自动化 Agent 运行时。它把模型推理、任务调度、工具执行、范围控制、事件流、证据链和报告交付连接成一条可恢复闭环，支持单任务、交互对话和多 Worker Swarm。底层继续使用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
@@ -24,6 +24,7 @@ README 采用“项目定位、文档导航、运行架构、使用说明与能�
 | 文档 | 内容 |
 |---|---|
 | [使用说明](docs/CLI_UI.md) | 控制台、命令、模型、任务与子 Worker 操作 |
+| [运行时工具](docs/RUNTIME_TOOLS.md) | bash、ssh/SSHFS、持久化 IPython 与 Bun 内核 |
 | [产品需求](需求/README.md) | 当前能力、优先级、状态与验收目标 |
 | [行为规约](规约/README.md) · [机器规约](规约/规约.json) | 状态转换、规则 ID、实现路径与验证方法 |
 | [架构决策记录](ADR/README.md) | 按编号查阅 ADR、适用范围和验证入口 |
@@ -202,10 +203,13 @@ scripts/dev.sh play --target 127.0.0.1
 | browser | `browser_open` `browser_snapshot` `browser_interact` `browser_storage` `browser_requests` `browser_screenshot` `browser_close` | detect / verify |
 | exploit | `sqli_test` `cmd_inject_test` `lfi_test` `file_upload_test` `rce_exec` | verify / exploit |
 | creds | `weak_password_brute`（ssh/ftp/mysql/redis/http_basic/http_form） `http_form_login` `flag_hunt` | exploit / verify |
-| utility | `shell`（前台 argv 命令，可调用 `bash -lc`）、`terminal_start` / `terminal_status` / `terminal_stop`（后台程序启动、等待、查询和取消） | exploit / detect |
-| workspace | `workspace_search`（优先 rg）、`read` / `write` / `workspace_edit`（有界检索、读取、原子写入、精确替换），`workspace_git`（状态、Diff、暂存、提交、分支、远端与 worktree） | detect / exploit |
+| runtime | `bash`（前台 bash 命令，POSIX 优先 PTY）、`ssh`（远程命令/SFTP/SSHFS）、`eval`（持久化 IPython/Bun 内核，可回调 Agent 工具）、`shell`（argv 前台命令） | exploit / detect |
+| utility | `terminal_start` / `terminal_status` / `terminal_stop`（后台程序启动、等待、查询和取消） | detect |
+| workspace | `workspace_search`（优先 rg）、`read` / `write` / `edit`（有界检索、读取、原子写入、精确替换），`workspace_git`（状态、Diff、暂存、提交、分支、远端与 worktree） | detect / exploit |
 | coordination | `shared_context` / `shared_trace_search` / `shared_trace_get`（共享待办、双图摘要、其他 Worker 观察与失败留痕） | detect |
 | binary | `binary_open` `binary_overview` `binary_functions` `binary_function` `binary_xrefs` `debug_start` `debug_control` `debug_inspect` `binary_session` `binary_execute` | detect / exploit |
+
+`read` / `write` / `edit` / `bash` 是四个基础公开工具；`bash` 在 POSIX 下优先使用 PTY，Windows 走已安装的 bash。`ssh` 覆盖远程命令、SFTP 与 sshfs 挂载；`eval` 提供持久化 IPython（缺失时退回标准 exec）与 Bun 内核，内核中的 `call_tool`/`callTool` 可回调同一 Agent 的工具。Web 任务默认加载真实浏览器工具，网络取证使用原始文件、浏览器流量和 HTTP 流量库；轻量 HTTP 抓取工具 `web_fetch` 已移除。详见[运行时工具](docs/RUNTIME_TOOLS.md)。
 
 浏览器和 Binary 能力都使用任务内持久会话，恢复后不复活旧进程。用法、依赖、证据和已知限制见[浏览器工具链](docs/BROWSER_TOOLS.md)与[原生二进制工具链](docs/BINARY_TOOLS.md)。
 

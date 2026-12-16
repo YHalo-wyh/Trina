@@ -1,5 +1,13 @@
 # Trina 更新日志
 
+## 0.6.40 · 2026-12-16 · 基础工具与运行时：bash / ssh / 持久化内核
+
+- 公开基础工具补齐 `read`、`write`、`edit`、`bash`：`workspace_edit` 增加公开别名 `edit`，新增 `bash`（`bash -lc`，POSIX 优先 PTY，Windows 走已安装的 bash）。
+- 新增 `ssh`：paramiko 远程命令、SFTP 上传/下载、sshfs 挂载/卸载与本地路径约束，目标经 `ScopeGuard` 检查。
+- 新增 `eval`：持久化 IPython（缺失时退回标准 `exec`）与 Bun 内核，逐行 JSON 协议；内核内 `call_tool`/`callTool` 可回调 Agent 工具，递归 `eval` 被拒绝。
+- 移除轻量 HTTP 抓取工具 `web_fetch`；Web 任务默认加载真实浏览器工具，网络取证使用原始文件、浏览器流量与 HTTP 流量库。
+- 新增 [运行时工具](../RUNTIME_TOOLS.md) 文档，并同步 README、CLI 使用说明与工具栈文档。
+
 ## 0.6.39 · 2026-12-16 · 运行架构补主控—Swarm 总览图
 
 - README「运行架构」新增一张总览图 `docs/assets/arch-commander-mission.png`：Commander 主控大脑 → Swarm 分发与租约调度 → 1→N 分身 → 执行护栏与双图归档 → 事实回流。
