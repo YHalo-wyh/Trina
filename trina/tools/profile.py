@@ -25,7 +25,7 @@ CTF_CORE_TOOLS = frozenset({
     "http_fingerprint", "web_search", "web_fetch", "terminal_exec",
     "workspace_read", "workspace_write", "workspace_edit", "workspace_find", "workspace_search", "workspace_git",
     "record_fact", "report_finding", "prove_goal", "list_goals",
-    "poc_scan", "sqli_test", "lfi_test", "cmd_inject_test", "file_upload_test",
+    "sqli_test", "lfi_test", "cmd_inject_test", "file_upload_test",
     "http_form_login", "weak_password_brute",
     "browser_open", "browser_close", "worker_tasks", "todo", "list_skills", "read_skill", "query_engagement",
 })
@@ -35,7 +35,7 @@ CTF_FILE_TOOLS = frozenset({
 })
 
 CTF_WEB_TOOLS = frozenset({
-    "api_recon_static", "dir_bruteforce", "param_reflect_scan", "web_surface", "nuclei_scan",
+    "api_recon_static", "dir_bruteforce", "param_reflect_scan", "web_surface",
 })
 
 CTF_BROWSER_TOOLS = frozenset({
@@ -47,7 +47,7 @@ CTF_BROWSER_TOOLS = frozenset({
 CTF_BINARY_WEB_TOOLS = frozenset({
     "web_search", "http_fingerprint", "browser_open", "browser_close",
     "api_recon_runtime", "api_recon_static", "api_route_tree", "web_surface",
-    "dir_bruteforce", "param_reflect_scan", "nuclei_scan", "poc_scan",
+    "dir_bruteforce", "param_reflect_scan",
     "sqli_test", "lfi_test", "cmd_inject_test", "file_upload_test",
     "http_form_login", "weak_password_brute", "rce_exec",
     *CTF_WEB_TOOLS, *CTF_BROWSER_TOOLS,

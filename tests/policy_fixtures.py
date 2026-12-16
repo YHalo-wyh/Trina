@@ -17,7 +17,6 @@ def sample_policy():
                 ("lfi_probe", "lfi_test", "verify", {"url": "http://127.0.0.1:9099/lfi?file=hello.txt"}, "lfi"),
                 ("cmd_probe", "cmd_inject_test", "verify", {"url": "http://127.0.0.1:9099/rce?host=127.0.0.1"}, "cmd_injection"),
                 ("dir_enum", "dir_bruteforce", "detect", {"url": "http://127.0.0.1:9099"}, "information_disclosure"),
-                ("poc_scan", "poc_scan", "detect", {"url": "http://127.0.0.1:9099"}, "information_disclosure"),
                 ("flag_read", "flag_hunt", "verify", {"target": "http://127.0.0.1:9099"}, "flag"),
             )]}, Path("test-fixture.yaml"))
     return registry

@@ -133,14 +133,14 @@ class TestFailureAndLoopGuard(unittest.TestCase):
 
     def test_alternatives_for_prefers_same_category_and_lower_level(self):
         registry = build_registry()
-        options = alternatives_for(registry, "poc_scan", tried={"poc_scan"})
+        options = alternatives_for(registry, "http_fingerprint", tried={"http_fingerprint"})
         self.assertTrue(options)
-        category = registry.get("poc_scan").spec.category
+        category = registry.get("http_fingerprint").spec.category
         for name in options:
             spec = registry.get(name).spec
             self.assertEqual(spec.category, category, f"{name} 应属同类能力")
-            self.assertLessEqual(spec.action_level, registry.get("poc_scan").spec.action_level)
-        self.assertNotIn("poc_scan", options)
+            self.assertLessEqual(spec.action_level, registry.get("http_fingerprint").spec.action_level)
+        self.assertNotIn("http_fingerprint", options)
 
     def test_alternatives_empty_for_unknown_tool(self):
         self.assertEqual(alternatives_for(build_registry(), "no_such_tool"), [])
@@ -592,10 +592,10 @@ class TestHypothesisScheduler(unittest.TestCase):
         self.assertEqual(decision.test_id, "sqli_probe")
         self.assertIn("命中任务要求", decision.reason)
 
-        # 目标类没有可绑定假设时，回落到台账优先级（信息泄露类：dir_enum 或 poc_scan 都算正确绑定）
+        # 目标类没有可绑定假设时，回落到台账优先级（信息泄露类由 dir_enum 覆盖）
         fallback = HypothesisScheduler().decide(ledger, self.tests, goal_classes={"xxe"})
         self.assertEqual(fallback.hypothesis_id, info_item.id)
-        self.assertIn(fallback.test_id, {"dir_enum", "poc_scan"})
+        self.assertEqual(fallback.test_id, "dir_enum")
 
     def test_goal_directive_when_no_matching_hypothesis(self):
         """任务要求了某类验证、台账里还没有对应假设 → 直接派该类的注册检查项（目标驱动调度）。"""
@@ -618,7 +618,7 @@ class TestHypothesisScheduler(unittest.TestCase):
         # 该目标类的检查项跑过之后，不再重复派 → 回落到台账优先级
         fallback = scheduler.decide(ledger, self.tests, goal_classes={"lfi"}, executed_tests={"lfi_probe"})
         self.assertEqual(fallback.source, "hypothesis")
-        self.assertIn(fallback.test_id, {"dir_enum", "poc_scan"})
+        self.assertEqual(fallback.test_id, "dir_enum")
 
     def test_compliance_counting_and_escalation(self):
         from trina.brain.scheduler import HypothesisScheduler
@@ -629,7 +629,7 @@ class TestHypothesisScheduler(unittest.TestCase):
         decision = scheduler.decide(ledger, self.tests)
         self.assertFalse(decision.required)
         self.assertIs(scheduler.observe(decision, test_id="dir_enum", tool="dir_bruteforce"), False)
-        self.assertIs(scheduler.observe(decision, tool="poc_scan"), False)
+        self.assertIs(scheduler.observe(decision, tool="dir_bruteforce"), False)
         self.assertEqual(scheduler.missed, 2)
         self.assertEqual(scheduler.consecutive_misses, 2)
         self.assertEqual(scheduler.compliance_rate, 0.0)

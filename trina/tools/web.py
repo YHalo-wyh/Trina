@@ -333,7 +333,7 @@ class DirBruteforceTool(Tool):
             evidence=evidence,
             command=f"aiohttp {','.join(method_list)} x{len(targets)} -> {base}",
             next_hints=(
-                ["对命中路径逐个做 web_surface / poc_scan 深入分析"]
+                ["对命中路径逐个做 web_surface 深入分析"]
                 if results
                 else ["换用更大的字典或调整 extensions/match_status 后重试"]
             ),

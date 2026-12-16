@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.37`
+当前版本 `v0.6.38`
 
 ```text
     ▄     ▀     ▄
@@ -10,7 +10,7 @@
    ▀█████████████▀      █   █     █  █  █ ▄▀▀▀█
       ▀▀▀▀▀▀▀▀▀         █   █    ▄█▄ █  █ ▀▄▄▄█
    ▀▀▀▀▄▄▄▄▄▄▄▀▀▀▀
-        ▄▄▄▄▄         v0.6.37
+        ▄▄▄▄▄         v0.6.38
 ```
 
 Trina 是面向 CTF 与授权攻防环境的本地自动化 Agent 运行时。它把模型推理、任务调度、工具执行、范围控制、事件流、证据链和报告交付连接成一条可恢复闭环，支持单任务、交互对话和多 Worker Swarm。底层继续使用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
@@ -188,7 +188,6 @@ scripts/dev.sh play --target 127.0.0.1
 | recon | `port_scan` `service_probe` `http_fingerprint` `tls_info` | detect |
 | web | `dir_bruteforce` `web_surface` `param_reflect_scan` | detect |
 | browser | `browser_open` `browser_snapshot` `browser_interact` `browser_storage` `browser_requests` `browser_screenshot` `browser_close` | detect / verify |
-| vuln | `poc_scan`（21 个只读 PoC） `nuclei_scan`（缺 nuclei 自动降级内置引擎） | detect |
 | exploit | `sqli_test` `cmd_inject_test` `lfi_test` `file_upload_test` `rce_exec` | verify / exploit |
 | creds | `weak_password_brute`（ssh/ftp/mysql/redis/http_basic/http_form） `http_form_login` `flag_hunt` | exploit / verify |
 | utility | `shell`（前台 argv 命令，可调用 `bash -lc`）、`terminal_start` / `terminal_status` / `terminal_stop`（后台程序启动、等待、查询和取消） | exploit / detect |
@@ -300,7 +299,7 @@ tests/          单元测试（护栏/审计/注册表/大脑/状态/报告/评�
 
 - Python ≥ 3.10，已装：`pyyaml requests paramiko rich`（本机另有 `bs4 aiohttp httpx`）。
   缺失可选依赖时对应能力会**明确降级**而不是崩溃（如无 `pymysql` 则跳过 MySQL 弱口令验证）。
-- 外部工具（nmap / nuclei / sqlmap / hydra / ffuf / nmap 等）**非必需**：存在即优先使用，缺失自动降级到内置引擎并在结果里标注 `engine=builtin`。
+- 外部工具（nmap / sqlmap / hydra / ffuf 等）**非必需**：存在即优先使用，缺失自动降级到内置引擎并在结果里标注 `engine=builtin`。
 - Docker 靶场可选；WSL 需启用 Docker Desktop 集成。自定义适配配置放在 `~/.trina/ranges` 或通过 `--range <YAML路径>` 显式传入。
 
 ## 执行信任模式（详见 `docs/GUARDRAILS.md`）

@@ -127,8 +127,8 @@ class TestParseAction(unittest.TestCase):
         self.assertEqual(action["params"]["target"], "127.0.0.1")
 
     def test_fenced_json(self):
-        text = '```json\n{"thought": "t", "action": "poc_scan", "params": {}}\n```'
-        self.assertEqual(parse_action(text)["action"], "poc_scan")
+        text = '```json\n{"thought": "t", "action": "web_surface", "params": {}}\n```'
+        self.assertEqual(parse_action(text)["action"], "web_surface")
 
     def test_json_after_prose(self):
         text = '我先想想。\n{"thought": "收尾", "final": {"status": "success", "summary": "done"}}\n结束。'
@@ -146,29 +146,29 @@ class TestParseAction(unittest.TestCase):
 
     def test_complete_dsml_tool_call_is_recovered_as_action(self):
         text = (
-            '<｜DSML｜tool_calls><｜DSML｜invoke name="poc_scan">'
+            '<｜DSML｜tool_calls><｜DSML｜invoke name="web_surface">'
             '<｜DSML｜parameter name="params" string="false">'
             '{"url":"https://example.test","hypothesis":{"statement":"验证入口","target":"example.test"}}'
             '</｜DSML｜parameter></｜DSML｜invoke></｜DSML｜tool_calls>'
         )
         action = parse_action(text)
-        self.assertEqual(action["action"], "poc_scan")
+        self.assertEqual(action["action"], "web_surface")
         self.assertEqual(action["params"], {"url": "https://example.test"})
         self.assertEqual(action["hypothesis"]["statement"], "验证入口")
 
     def test_gateway_expanded_dsml_delimiters_are_not_rendered_as_text(self):
         text = (
-            '< | | DSML | | calls>< | | DSML | | invoke name="poc_scan">'
+            '< | | DSML | | calls>< | | DSML | | invoke name="web_surface">'
             '< | | DSML | | parameter name="params" string="false">'
             '{"url":"https://example.test"}'
             '</ | | DSML | | parameter></ | | DSML | | invoke></ | | DSML | | calls>'
         )
         action = parse_action(text)
-        self.assertEqual(action["action"], "poc_scan")
+        self.assertEqual(action["action"], "web_surface")
         self.assertEqual(action["params"], {"url": "https://example.test"})
 
     def test_incomplete_dsml_is_protocol_error_not_plain_answer(self):
-        action = parse_action('<|DSML|invoke name="poc_scan"><|DSML|parameter name="params">{')
+        action = parse_action('<|DSML|invoke name="web_surface"><|DSML|parameter name="params">{')
         self.assertEqual(action.get("protocol"), "dsml")
         self.assertIn("error", action)
 
