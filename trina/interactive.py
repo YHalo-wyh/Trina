@@ -37,7 +37,7 @@ from .session import APPROVAL_MODES, Session
 from .shutdown import Shutdown
 from .tasks import TaskStore, TaskScheduler
 from .terminal import (
-    PHASES, clean_text, render_approval, render_message, render_user_block,
+    clean_text, render_approval, render_message, render_user_block,
     render_panel, render_step, render_answer, render_process, show_home, terminal_width, use_color,
 )
 
@@ -145,6 +145,17 @@ class Console:
     def _emit(self, message: str, prefix: str = "[trina]") -> None:
         self._display(render_message(message, label=prefix, color=self.color, palette=self._output_palette) if message else "")
 
+    def _page(self, title: str, *, rows=(), sections=(), footer: str = "",
+              actions=(), diff: bool = False) -> str | None:
+        """仅在命令处理线程里接管终端。普通输入与重定向始终输出文本。"""
+        if self._enhanced_input is None:
+            self._display(render_panel(title, rows=list(rows), sections=list(sections),
+                                       footer=footer, color=self.color))
+            return None
+        from .console_panels import show_page
+        return show_page(title, rows=rows, sections=sections, footer=footer, actions=actions,
+                         diff=diff, plain=self._plain or not self.color, theme=self.config.ui.output_palette)
+
     def _session_emit(self, message: str) -> None:
         pending = self.session.pending
         if pending is not None and message.startswith("[审批] 请求执行"):
@@ -225,7 +236,13 @@ class Console:
         rows = self._background_rows()
         if action == "list" and not values:
             running = sum(row.status in ACTIVE for row in rows)
-            self._show_background(f"后台任务 · {running} 项运行或排队", rows)
+            title = f"后台任务 · {running} 项运行或排队"
+            if self._enhanced_input is not None:
+                self._page(title, sections=[(row.id, f"{STATUS_LABELS.get(row.status, row.status)} · "
+                                             f"{max(0, row.elapsed):.1f}s  {row.detail}") for row in rows]
+                           or [("", "当前没有可显示的后台任务")], footer="/jobs logs <ID> 查看日志")
+            else:
+                self._show_background(title, rows)
             return
         by_id = {row.id: row for row in rows}
         if action == "wait" and values and values[0] in {"any", "all"}:
@@ -279,8 +296,7 @@ class Console:
         else:
             lines, event_path = self.subworkers.monitor_log(row.owner, task_id, max(20, terminal_width() - 8))
             sections = [("近期记录", "\n".join(line for _, line in lines))] if lines else []
-        self._display(render_panel(row.id, sections=sections or [("日志", "暂无输出")],
-                                   footer=f"事件记录 {event_path}", color=self.color))
+        self._page(row.id, sections=sections or [("日志", "暂无输出")], footer=f"事件记录 {event_path}")
 
     def _agent_log(self, message: str) -> None:
         import re
@@ -385,7 +401,7 @@ class Console:
         snapshot = self._todo_view()
         rows = snapshot.get("tasks", []) if isinstance(snapshot, dict) else []
         if not rows:
-            self._emit("当前没有任务清单；复杂多步任务开始后会自动出现。", prefix="任务")
+            self._page("任务清单", sections=[("", "当前没有任务清单。多步任务开始后，这里会显示进度。")])
             return
         counts = snapshot.get("counts", {})
         summary = (f"{int(counts.get('in_progress', 0) or 0)} 进行中 · "
@@ -405,20 +421,27 @@ class Console:
             prefix = f"{phase} · " if phase else ""
             note = f" — {row.get('note')}" if row.get("note") else ""
             lines.append(f"{markers.get(status, '○')} {row.get('id')}  {prefix}{row.get('text')}  [{labels.get(status, status)}]{note}")
-        self._display(render_panel("任务清单", sections=[("进度", summary), ("任务", "\n".join(lines))],
-                                   footer="清单随会话保存 · /tasks clear 清空", color=self.color))
+        self._page("任务清单", sections=[("进度", summary), ("任务", "\n".join(lines))],
+                   footer="清单随会话保存 · /tasks clear 清空")
 
     def _show_help(self, args: list[str] | None = None) -> None:
+        from .console_ui import COMMANDS, select_option
         name = (args or [""])[0].lstrip("/")
+        if not name and self._enhanced_input is not None:
+            choices = [ChoiceSpec(s.name, f"/{s.name:<13}  {s.description}") for s in COMMANDS]
+            while True:
+                chosen = select_option("命令索引", choices, subtitle="按名称或用途搜索，选择命令查看用法与示例",
+                                       plain=self._plain or not self.color)
+                if not chosen:
+                    return
+                self._show_help([chosen])
         if name:
             spec = find_command(name)
             if spec is None:
                 self._emit(f"没有找到命令 /{name}；输入 /help 查看完整索引。")
                 return
-            self._display(render_panel(
-                f"命令 /{spec.name}", sections=command_detail_sections(spec),
-                footer="在输入框键入 / 可实时筛选；Tab 补全，↑↓ 选择。", color=self.color,
-            ))
+            self._page(f"命令 /{spec.name}", sections=command_detail_sections(spec),
+                       footer="在输入框键入 / 筛选命令 · Tab 补全 · Enter 执行")
             return
         self._display(render_panel(
             "命令索引", sections=command_help_sections(),
@@ -664,7 +687,8 @@ class Console:
         """补全运行时才能知道的历史会话、模型、工具、环境和产物路径。"""
         if command == "branch" and completed_args in ([], ["switch"], ["delete"]):
             return [ChoiceSpec(name, "本地分支") for name in self._git_branches]
-        if command == "repo" and completed_args in (["stage"], ["unstage"], ["diff"]):
+        if ((command == "repo" and completed_args in (["stage"], ["unstage"], ["diff"]))
+                or (command == "diff" and not completed_args)):
             return [ChoiceSpec(name, "最近状态中的文件") for name in self._git_files]
         if command == "team" and self.team.team and completed_args in (["cancel"], ["retry"]):
             try:
@@ -700,7 +724,7 @@ class Console:
         if command == "model" and completed_args == ["context"]:
             return [ChoiceSpec("auto", "按当前模型自动选择"), ChoiceSpec("500K", "500,000 Token"),
                     ChoiceSpec("1M", "1,000,000 Token")]
-        if command == "tool" and not completed_args:
+        if command in ("tools", "tool") and completed_args in ([], ["run"]):
             try:
                 registry = self.registry
                 if registry is None:
@@ -710,6 +734,16 @@ class Console:
                 return [ChoiceSpec(item["name"], item["summary"]) for item in registry.describe()]
             except Exception:  # noqa: BLE001
                 return []
+        if command == "skills" and len(completed_args) <= 1:
+            from .skills import discover_skills
+            now = time.monotonic()
+            if now >= getattr(self, "_skills_refresh", 0):
+                self._skill_choices = discover_skills()
+                self._skills_refresh = now + 5
+            if not completed_args:
+                return [ChoiceSpec(s.name, s.description) for s in self._skill_choices]
+            return [ChoiceSpec(doc, "参考文档") for s in self._skill_choices
+                    if s.name == completed_args[0] for doc in s.docs]
         range_names = []
         try:
             from .adapters import available_range_names
@@ -742,7 +776,8 @@ class Console:
                     else:
                         self._emit(f"原任务已结束，草稿 #{number} 仍可用 /queue send {number} 发送", prefix="队列")
                     return True
-            self._show_status()
+            if self.session.running and self._enhanced_input is None:
+                self._show_status()
             return True
         if line.lstrip("/").strip() in ("quit", "exit", "q"):
             if self.session.running:
@@ -800,6 +835,11 @@ class Console:
                     "model", "thinking", "provider", "settings", "pause", "continue", "stop", "resume",
                 }:
                     self._cmd_subworker(args)
+                elif args[:1] == ["status"] and self._enhanced_input is not None:
+                    while True:
+                        body = self.team.status_text(self.config, args[1:])
+                        if self._page("团队进度", sections=[("", body)], actions=[("refresh", "刷新")]) is None:
+                            break
                 else:
                     self.team.command(self.config, args, busy=self.session.running or self.subworkers.running)
             except (KeyboardInterrupt, EOFError):
@@ -844,9 +884,8 @@ class Console:
             "grant": lambda: self._cmd_revoke(args, False),
             "y": lambda: self._emit("当前没有待审批的动作"),
             "n": lambda: self._emit("当前没有待审批的动作"),
-            "tools": lambda: self._cmd_tools(args),
-            "tool": lambda: self._cmd_tool(args),
-            "skill": lambda: self._cmd_skill(args),
+            "tools": lambda: self._cmd_tools(["run", *args] if argv[0] == "tool" and args
+                                              and not args[0].startswith("-") and args[0] != "run" else args),
             "skills": lambda: self._cmd_skill(args),
             "engagement": lambda: self._cmd_engagement(args),
             "eng": lambda: self._cmd_engagement(args),
@@ -855,6 +894,7 @@ class Console:
             "role": lambda: self._cmd_worker(args),
             "branch": lambda: self._cmd_branch(args),
             "repo": lambda: self._cmd_repo(args),
+            "diff": lambda: self._cmd_repo(["diff", *args]),
             "worktree": lambda: self._cmd_worktree(args),
             "wt": lambda: self._cmd_worktree(args),
             "notify": lambda: self._cmd_notify(args),
@@ -927,6 +967,9 @@ class Console:
             return True
         if command == "board":
             self._cmd_board()
+            return True
+        if command == "usage":
+            self._cmd_usage()
             return True
         if command == "context":
             self._cmd_context()
@@ -1017,8 +1060,8 @@ class Console:
         if action == "list":
             rows = [(f"{status:<9} #{number} · {task or '主会话'}", text)
                     for number, (status, text, task) in self._queue_events.items()]
-            self._display(render_panel("消息队列", rows=rows or [("队列", "暂无消息")],
-                                       footer="/queue add <文本> · /queue send [编号] · /queue drop <编号>", color=self.color))
+            self._page("消息队列", rows=rows or [("队列", "暂无消息")],
+                       footer="/queue add <文本> · /queue send [编号] · /queue drop <编号>")
             return
         if action == "followup":
             payload = " ".join(args[1:]).strip()
@@ -1078,6 +1121,10 @@ class Console:
             review = self._plan_review
             interactive = self._enhanced_input is not None and review is not None and not self._planning
             if not interactive:
+                if self._enhanced_input is not None and (self._planning or review is None):
+                    self._page("计划", sections=[("", "正在澄清任务" if self._planning else "还没有计划")],
+                               footer="/plan <任务> 澄清需求 · /plan split <任务> 预览分工")
+                    return
                 self._show_plan_review()
                 return
             from .console_ui import edit_field
@@ -1210,7 +1257,9 @@ class Console:
         from .board import render_board
 
         if self.session.running and self.session.state is None:
-            self._show_status()
+            step = self._live_step
+            summary = f"第 {step.index} 步 · {step.action} · {step.summary}" if step else "准备中"
+            self._display(render_panel("当前任务", rows=[("进度", summary)], color=self.color))
             return
         state = self._current_state()
         if state is None:
@@ -1360,7 +1409,7 @@ class Console:
 
     def _cmd_history(self, args: list[str]) -> None:
         if self.chat is None or not self.chat.history:
-            self._emit("还没有对话历史（直接输入目标或问题即可开始）")
+            self._page("对话历史", sections=[("", "还没有对话历史（直接输入目标或问题即可开始）")])
             return
         limit = 8
         if args:
@@ -1369,14 +1418,21 @@ class Console:
             except ValueError:
                 pass
         items = self.chat.history[-limit:]
-        self._emit(f"最近 {len(items)} 条对话（共 {len(self.chat.history)} 条）：")
+        title = f"最近 {len(items)} 条对话（共 {len(self.chat.history)} 条）"
+        sections = []
         for item in items:
             role = {"user": "你", "assistant": "Trina"}.get(item.get("role", ""), item.get("role", "?"))
-            text = str(item.get("content", "")).replace("\n", " ")
+            text = str(item.get("content", ""))
             if text.startswith("[工具结果]"):
                 role = "工具"
                 text = text[len("[工具结果]"):].strip()
-            self.output(f"    {role}: {text[:220]}")
+            sections.append((role, text))
+        if self._enhanced_input is not None:
+            self._page(title, sections=sections, footer="/history <条数> 查看更多")
+        else:
+            self._emit(title)
+            for role, text in sections:
+                self.output(f"    {role}: " + text.replace("\n", " ")[:220])
 
     def _cmd_new(self) -> None:
         if self.session.running:
@@ -1395,104 +1451,131 @@ class Console:
         self._emit("已开启新对话会话；上一次对话已保存，可用 /resume 切换。")
 
     def _cmd_setup(self, args: list[str]) -> None:
-        """OMP 风格统一设置入口：单页原地切换，个人偏好即时保存到本机。"""
+        """从分类页、搜索结果或直接参数进入同一组设置。"""
+        import sqlite3
         from .config import _user_data_root
-        from .console_ui import SETUP_SECTIONS, select_option, select_settings
-        from .ui_preferences import PREFERENCES, save_preference
+        from .console_ui import SETUP_SECTIONS, SettingsCursor, SettingsRow, select_option, select_settings
+        from .llm.reasoning import reasoning_support
+        from .ui_preferences import PREFERENCES, TOGGLE, save_preference
 
         interactive = self._input is None and not self._custom_output and enhanced_input_available()
+        labels = {item.value: item.description for item in SETUP_SECTIONS}
+        plain = self._plain or not self.color
+
+        def active(name: str) -> str:
+            pref = PREFERENCES[name]
+            return pref.encode(getattr(getattr(self.config, pref.section), pref.field))
 
         def current(name: str) -> str:
-            preference = PREFERENCES[name]
-            section = getattr(self.config, preference.section)
-            value = preference.encode(getattr(section, preference.field))
-            return dict(preference.choices).get(value, f"{value} 次")
+            llm = self.config.llm
+            if name == "model":
+                return f"{llm.profile or llm.backend} / {llm.model or '未选择'}"
+            if name == "context":
+                return ("" if llm.context_window else "自动 · ") + f"{llm.effective_context_window:,}"
+            if name == "reasoning":
+                return reasoning_support(llm).label(llm.reasoning_effort)
+            value = active(name)
+            return dict(PREFERENCES[name].choices).get(value, f"{value} 次")
 
-        def apply_pref(section: str, value: str) -> str:
-            preference = PREFERENCES[section]
-            settings = getattr(self.config, preference.section)
-            setting = preference.decode(value)
-            save_preference(_user_data_root(), section, value)
-            setattr(settings, preference.field, setting)
-            if section == "theme":
+        def apply_pref(name: str, value: str) -> str:
+            pref = PREFERENCES[name]
+            setting = pref.decode(value)
+            try:
+                save_preference(_user_data_root(), name, pref.encode(setting))
+            except (OSError, sqlite3.Error) as exc:
+                raise ValueError("无法保存设置，请检查偏好目录的写入权限") from exc
+            setattr(getattr(self.config, pref.section), pref.field, setting)
+            if name == "theme":
                 self._refresh_output_palette()
-            return current(section)
+            return current(name)
 
-        def edit(section: str, value: str | None = None) -> None:
-            if section == "model" and value is None:
-                if not self._launch_lock.acquire(blocking=False):
-                    raise ValueError("任务正在启动，空闲时可修改模型")
-                try:
-                    if self.session.running:
-                        raise ValueError("任务运行中，空闲时可修改模型")
-                    self._cmd_model(["settings"])
-                finally:
-                    self._launch_lock.release()
-                return
-            if section not in PREFERENCES:
+        def edit(name: str, value: str | None = None) -> str:
+            if name not in labels or (name == "model" and value is not None):
                 raise ValueError("用法 /setup [项目 [值]]")
-            preference = PREFERENCES[section]
-            settings = getattr(self.config, preference.section)
-            if value is None and not interactive:
-                choices = " / ".join(key for key, _ in preference.choices)
-                self._emit(f"{preference.label} · {current(section)} · /setup {section} {choices}", prefix="设置")
-                return
-            if value is None:
-                active = preference.encode(getattr(settings, preference.field))
-                value = select_option(preference.label,
-                                      [ChoiceSpec(key, ("◆ " if key == active else "○ ") + label)
-                                       for key, label in preference.choices], plain=self._plain or not self.color)
-            if value is None:
-                return
-            updated = apply_pref(section, value)
-            self._emit(f"{preference.label} · {updated} · 已保存", prefix="设置")
+            if name in PREFERENCES:
+                pref = PREFERENCES[name]
+                if value is None:
+                    if not interactive:
+                        choices = " / ".join(key for key, _ in pref.choices)
+                        return f"{pref.label} · {current(name)} · /setup {name} {choices}"
+                    selected = active(name)
+                    value = select_option(pref.label, [
+                        ChoiceSpec(key, ("◆ " if key == selected else "  ") + label)
+                        for key, label in pref.choices
+                    ], active=selected, plain=plain, theme=self.config.ui.output_palette)
+                    if value is None:
+                        return ""
+                return f"已保存 · {pref.label} · {apply_pref(name, value)}"
+
+            if not interactive and value is None and name != "model":
+                return f"{labels[name]} · {current(name)}"
+            if not self._launch_lock.acquire(blocking=False):
+                raise ValueError("任务正在启动，空闲时可修改模型")
+            try:
+                if self.session.running:
+                    raise ValueError("任务运行中，空闲时可修改模型")
+                if name == "model":
+                    self._cmd_model(["settings"])
+                    return ""
+                before = (self.config.llm.context_window, self.config.llm.reasoning_effort)
+                manager = self._model_manager()
+                if name == "context":
+                    if value is None:
+                        manager.choose_context()
+                    else:
+                        manager.set_context_window(value)
+                elif value is None:
+                    manager.choose_reasoning()
+                else:
+                    manager.set_reasoning(value)
+                if before != (self.config.llm.context_window, self.config.llm.reasoning_effort):
+                    return f"已保存 · {labels[name]} · {current(name)}"
+                return ""
+            finally:
+                self._launch_lock.release()
 
         if args:
             if len(args) > 2:
                 raise ValueError("用法 /setup [项目 [值]]")
-            edit(*args)
+            message = edit(*args)
+            if message:
+                self._emit(message, prefix="设置")
             return
         if not interactive:
-            self._display(render_panel("设置", rows=[(item.description, f"/setup {item.value}") for item in SETUP_SECTIONS],
-                                       color=self.color))
+            rows = [(label, f"{current(name)} · /setup {name}") for name, label in labels.items()]
+            self._display(render_panel("设置", rows=rows, color=self.color))
             return
+
+        def make_row(name: str, group: str, detail: str) -> SettingsRow:
+            def toggle():
+                return apply_pref(name, "off" if active(name) == "on" else "on")
+
+            switch = name in PREFERENCES and PREFERENCES[name].choices == TOGGLE
+            return SettingsRow(name, labels[name], group, detail, lambda: current(name), toggle if switch else None)
+
+        rows = [
+            make_row("model", "模型", "切换模型，管理供应商和连接设置。"),
+            make_row("context", "模型", "设置本地 Token 预算，支持自动、500K、1M 或自定义。"),
+            make_row("reasoning", "模型", "选择当前模型支持的思考档位。"),
+            make_row("retries", "模型", "收到响应头之前断开连接时，最多自动重试几次。"),
+            make_row("theme", "界面", "切换终端配色，确认后立即应用并保存。"),
+            make_row("icons", "界面", "在斜杠命令前显示分类图标。"),
+            make_row("footer", "界面", "选择底栏显示的信息量。"),
+            make_row("separator", "界面", "选择分隔底栏各项的符号。"),
+            make_row("context-bar", "界面", "在底栏显示上下文用量指示条。"),
+            make_row("notify", "通知", "对话或后台任务完成时提醒。"),
+            make_row("error-notify", "通知", "任务出错时提醒。"),
+        ]
+        cursor = SettingsCursor()
         while True:
-            rows = []
-            for item in SETUP_SECTIONS:
-                if item.value == "model":
-                    llm = self.config.llm
-                    rows.append((
-                        "model",
-                        item.description,
-                        lambda llm=llm: f"{llm.profile or llm.backend} / {llm.model or '未选择'}",
-                        None,
-                    ))
-                else:
-                    pref_key = item.value
-
-                    def make_cycler(k: str):
-                        pref = PREFERENCES[k]
-                        keys = [choice[0] for choice in pref.choices]
-
-                        def _cycle(delta: int) -> str:
-                            sec = getattr(self.config, pref.section)
-                            cur = pref.encode(getattr(sec, pref.field))
-                            idx = keys.index(cur) if cur in keys else 0
-                            nxt = keys[(idx + delta) % len(keys)]
-                            return apply_pref(k, nxt)
-
-                        return _cycle
-
-                    rows.append((pref_key, item.description, lambda k=pref_key: current(k), make_cycler(pref_key)))
-            selected = select_settings(
-                "◆ 设置",
-                rows,
-                subtitle="偏好修改即时生效并自动保存至本机",
-                plain=self._plain or not self.color,
-            )
+            selected = select_settings("设置", rows, cursor=cursor, plain=plain,
+                                       theme=self.config.ui.output_palette)
             if selected is None:
                 return
-            edit(selected)
+            try:
+                cursor.notice = edit(selected)
+            except (ValueError, OSError) as exc:
+                cursor.notice = clean_text(str(exc))
 
     def _cmd_footer(self, args: list[str]) -> None:
         if args:
@@ -1770,7 +1853,13 @@ class Console:
         if not args and self._input is None and not self._custom_output and enhanced_input_available():
             show_repository(self._execute_repo, branches=self._cmd_branch, worktrees=lambda: show_worktrees(self._execute_repo))
         else:
-            self._execute_repo(parse_repo_args(args))
+            params = parse_repo_args(args)
+            result = self._execute_repo(params)
+            if params["action"] == "diff" and result.ok:
+                title = "暂存区改动" if params["staged"] else "工作区改动"
+                output = result.data.get("output", "")
+                note = "只显示末尾内容，请指定文件缩小范围" if result.data.get("truncated") else ""
+                self._page(title, sections=[("", output or "没有可显示的改动")], diff=True, footer=note)
 
     def _cmd_worktree(self, args: list[str]) -> None:
         from .repo_ui import parse_repo_args, show_worktrees
@@ -1873,7 +1962,7 @@ class Console:
             state=state,
         )
 
-    def _show_tool_detail(self, entry) -> None:
+    def _show_tool_detail(self, entry) -> bool:
         rows = [
             ("公开名称", entry.name),
             ("内部标识", entry.internal_name),
@@ -1891,62 +1980,108 @@ class Console:
             params.append(f"{name}: " + " · ".join(flags))
         p50 = "—" if entry.stats.p50_seconds is None else f"{entry.stats.p50_seconds:.3f}s"
         p95 = "—" if entry.stats.p95_seconds is None else f"{entry.stats.p95_seconds:.3f}s"
-        self._display(render_panel(
-            f"工具 · {entry.name}",
-            rows=rows,
-            sections=[
-                ("用途", entry.spec.summary),
-                ("参数", "\n".join(params) or "无"),
-                ("可见性解析", " → ".join(entry.resolution) + "\n" + entry.visibility_reason),
-                ("当前会话统计", f"{entry.stats.calls} 次调用 · {entry.stats.failed} 次失败 · p50 {p50} · p95 {p95}"),
-            ],
-            footer="只读目录；实际调用仍经过 ToolRegistry、护栏、审计与超时",
-            color=self.color,
-        ))
+        command = f"/tools run {entry.name}"
+        required = next((name for name, spec in entry.spec.params.items() if spec.required), "")
+        draft = command + (f" --param {required}=" if required else " ")
+        action = self._page(f"工具 · {entry.name}", rows=rows, sections=[
+            ("用途", entry.spec.summary),
+            ("参数", "\n".join(params) or "无"),
+            ("可见性", " → ".join(entry.resolution) + "\n" + entry.visibility_reason),
+            ("当前会话统计", f"{entry.stats.calls} 次调用 · {entry.stats.failed} 次失败 · p50 {p50} · p95 {p95}"),
+        ], footer=f"手动调用  {command}" + (" --param 键=值" if params else ""),
+           actions=[("draft", "填入命令，返回编辑")] if entry.available else [])
+        if action == "draft" and self._enhanced_input is not None:
+            self._enhanced_input.fill_command(draft)
+            return True
+        return False
 
     def _cmd_tools(self, args: list[str]) -> None:
-        """空参数打开工具控制中心；显式 CLI 选项保持原兼容行为。"""
-        if args or self._enhanced_input is None:
+        """浏览与执行共用入口。只有显式 run 会进入原有调用链。"""
+        if args[:1] == ["run"]:
+            if len(args) < 2:
+                raise ValueError("用法 /tools run <工具名> [--param 键=值]")
+            self._cmd_tool(args[1:])
+            return
+        if (args and args[0].startswith("-")) or (not args and self._enhanced_input is None):
             self._delegate(["tools", *args])
             return
+        if len(args) > 1:
+            raise ValueError("查看参数用 /tools <工具名>，执行用 /tools run <工具名> [选项]")
+        entries = self._tool_catalog()
+        if args:
+            entry = next((e for e in entries if args[0] in (e.name, e.internal_name)), None)
+            if entry is None:
+                raise ValueError(f"未找到工具 {args[0]}，用 /tools 浏览目录")
+            self._show_tool_detail(entry)
+            return
         from .tool_picker import select_tool
-
-        selected = select_tool(self._tool_catalog(), plain=self._plain or not self.color)
-        if selected is not None:
-            self._show_tool_detail(selected)
+        while True:
+            selected = select_tool(entries, plain=self._plain or not self.color)
+            if selected is None:
+                return
+            if self._show_tool_detail(selected):
+                return
 
     def _cmd_skill(self, args: list[str]) -> None:
-        """查看内置与外部发现的 SKILL.md 领域技能目录或展开指定文档。"""
-        from .skills import discover_skills, load_skill_doc
+        """搜索现成的 SKILL.md。选择参考文档时只读取用户选中的文件。"""
+        from .console_ui import select_option
+        from .skills import discover_skills, read_skill_file
 
-        if not args or args[0] == "list":
-            query = " ".join(args[1:]).strip().casefold() if args and args[0] == "list" else ""
-            entries = [
-                item for item in discover_skills()
-                if not query or query in item.name.casefold() or query in item.description.casefold()
-            ]
-            if not entries:
-                self._emit("未找到匹配的技能。可将 <name>/SKILL.md 放入 .trina/skills 或 ~/.trina/skills。")
-                return
-            lines = [f"可用技能（共 {len(entries)} 项；用 /skill <名称> [子文档] 查看全文）："]
-            for item in entries:
-                brief = item.description.splitlines()[0][:100]
+        listing = not args or args[0] == "list"
+        query = " ".join(args[1:]).strip().casefold() if listing else ""
+        order = {"env": 0, "project": 1, "user": 2, "builtin": 3}
+        sources = {"env": "外部", "project": "项目", "user": "个人", "builtin": "内置"}
+        skills = sorted(discover_skills(), key=lambda s: order.get(s.source, 4))
+        entries = {item.name: item for item in skills
+                   if not query or query in item.name.casefold() or query in item.description.casefold()}
+        if not entries:
+            self._page("技能", sections=[("", "未找到匹配的技能。将 <名称>/SKILL.md 放入 .agents/skills 即可使用。")])
+            return
+        if listing and self._enhanced_input is None:
+            lines = [f"可用技能（共 {len(entries)} 项，用 /skills <名称> [子文档] 查看全文）"]
+            for item in entries.values():
                 docs_note = f" · {len(item.docs)} 篇参考" if item.docs else ""
-                lines.append(f"  {item.name} [{item.source}{docs_note}]  {brief}")
+                lines.append(f"  {item.name} [{item.source}{docs_note}]  {item.description[:100]}")
             self._emit("\n".join(lines))
             return
-        name = args[0]
-        doc = args[1] if len(args) > 1 else ""
-        try:
-            entry, content, truncated = load_skill_doc(name, doc, max_chars=16_000)
-        except ValueError as exc:
-            self._emit(str(exc))
-            return
-        header = f"Skill: {entry.name} / {doc or 'SKILL.md'} [{entry.source}]"
-        footer = ("\n\n（正文已截断）" if truncated else "") + (
-            f"\n可选参考子文档：{', '.join(entry.docs[:12])}" if entry.docs and not doc else ""
-        )
-        self._emit(f"{header}\n\n{content}{footer}")
+        plain = self._plain or not self.color
+        while True:
+            if listing:
+                choices = [ChoiceSpec(e.name, f"{e.name}  ·  {sources.get(e.source, e.source)}  ·  {e.description}") for e in entries.values()]
+                name = select_option("技能", choices, subtitle="输入名称或用途搜索 · Enter 阅读 SKILL.md",
+                                     plain=plain)
+                if name is None:
+                    return
+            else:
+                name = args[0]
+            entry = entries.get(name)
+            if entry is None:
+                raise ValueError(f"未找到技能 {name!r}，用 /skills 浏览目录")
+            doc = "" if listing else " ".join(args[1:])
+            while True:
+                content, truncated = read_skill_file(entry, doc, max_chars=64_000)
+                header = f"Skill: {entry.name} / {doc or 'SKILL.md'} [{entry.source}]"
+                footer = "（正文已截断）" if truncated else ""
+                if self._enhanced_input is None:
+                    if entry.docs and not doc:
+                        footer += "\n可选参考子文档  " + ", ".join(entry.docs[:12])
+                    self._emit(f"{header}\n\n{content}\n{footer}".rstrip())
+                    return
+                actions = [("docs", f"参考文档 ({len(entry.docs)})")] if entry.docs else []
+                if doc:
+                    actions.insert(0, ("main", "返回正文"))
+                action = self._page(header, sections=[("", content)], footer=footer, actions=actions)
+                if action is None:
+                    break
+                if action == "main":
+                    doc = ""
+                else:
+                    chosen = select_option(entry.name, [ChoiceSpec(d) for d in entry.docs],
+                                           subtitle="选择要阅读的参考文档", plain=plain)
+                    if chosen:
+                        doc = chosen
+            if not listing:
+                return
 
     def _cmd_engagement(self, args: list[str]) -> None:
         """查看、切换或清理 ARTEX 风格持久化 Engagement 双图。"""
@@ -2272,13 +2407,13 @@ class Console:
             rows.append(("缓存写入", f"{'≥' if data['missing_cache_write'] else ''}{data['cache_write_tokens']}"))
         if data["cost_reported"]:
             rows.append(("费用", f"{'≥' if data['missing_cost'] else ''}${data['cost_usd']:.6f}"))
-        self._display(render_panel("会话用量", rows=rows, sections=[] if rows else [("", "暂无可显示的用量数据")], color=self.color))
+        self._page("会话用量", rows=rows, sections=[] if rows else [("", "暂无可显示的用量数据")])
 
     def _cmd_context(self) -> None:
-        state = self._current_state()
+        state = self.session.state or (self.chat.state if self.chat is not None else self._last_state)
         data = getattr(state, "context_stats", {})
         if not data:
-            self._emit("当前会话尚无上下文诊断")
+            self._page("上下文与缓存", sections=[("", "当前会话尚无上下文诊断")])
             return
         last = data.get("last_request", {})
         rows = [("输入估算 / 上限", f"{data.get('estimated_input_tokens', 0)} / {data.get('input_budget', 0)}"),
@@ -2301,7 +2436,7 @@ class Console:
                          ("前缀标识", policy.get("stable_prefix_id", ""))])
         if data.get("last_archive"):
             rows.append(("完整历史归档", data["last_archive"]))
-        self._display(render_panel("上下文与缓存", rows=rows, sections=[("计量说明", "本地字节与 Token 估算不能代替服务端缓存判定。")], color=self.color))
+        self._page("上下文与缓存", rows=rows, sections=[("计量说明", "缓存命中以模型服务商的统计为准。")])
 
     def _cmd_compact(self) -> None:
         if self.session.running:
@@ -2370,7 +2505,10 @@ class Console:
                 self.session.update_goal(value)
                 if self._task_config is not None:
                     self._task_title = value or f"扫描 {self._plan.target}"
-        self._display(render_panel("Goal", sections=[("当前目标", self._goal_text or "未设置")], color=self.color))
+            self._emit(self._goal_text or "已清除", prefix="项目目标")
+            return
+        self._page("项目目标", sections=[("当前目标", self._goal_text or "未设置")],
+                   footer="/goal <目标> 设置 · /goal clear 清除")
 
     def _cmd_schedule(self, args: list[str]) -> None:
         command = args[0] if args else "list"
@@ -2395,9 +2533,9 @@ class Console:
             self._emit(f"已取消定时任务 {args[1]}")
         elif command == "list":
             tasks = self.task_store.list()
-            self._display(render_panel("定时任务", sections=[("", "\n".join(
+            self._page("定时任务", sections=[("", "\n".join(
                 f"{task.id} · {task.run_at} · {task.status} · {task.target}" + (f" · {task.outcome}" if task.outcome else "")
-                for task in tasks) or "暂无定时任务")], color=self.color))
+                for task in tasks) or "暂无定时任务")], footer="/schedule add --at +10m --target . --goal 运行回归测试")
         else:
             raise ValueError("用法: /schedule add --at +10m --target <地址>；/schedule list；/schedule cancel <ID>")
 
@@ -2535,28 +2673,59 @@ class Console:
         return True
 
     def _show_status(self) -> None:
-        from .board import render_board
-
-        if self.session.running:
-            step = self._live_step
-            phase = PHASES.get(getattr(step, "phase", ""), "准备 / 等待模型")
-            state = self.session.state
-            if state is not None:
-                phase = PHASES.get(state.phase, state.phase)
-            control = "待审批" if self.session.pending else ("已暂停" if self.session.pause_event.is_set() else ("停止中" if self.session.stop_event.is_set() else "运行中"))
-            rows = [("状态", control), ("阶段", phase),
-                    ("目标", (getattr(state, "target", "") if state is not None else getattr(self._plan, "target", "")) or "未指定"),
-                    ("耗时", f"{max(0, time.monotonic() - self.session.started_at):.0f}s")]
-            if step is not None:
-                rows.append(("最近一步", f"第 {step.index} 步 · {step.action} · {step.summary}"))
-            self._display(render_panel("当前任务", rows=rows, footer="/board 查看 · /queue 草稿 · /hint 立即补充 · /stop 停止", color=self.color))
-            if self.session.pending:
-                self._display(render_approval(self.session.pending, self.session.approval_timeout, color=self.color))
-        elif self._last_state is not None:
-            self._display(render_board(self._last_state, color=self.color))
-        else:
-            # 空行回车不再弹「就绪」状态面板：首页只留标志，不堆状态卡。
-            self._emit("输入问题开始对话，或 /help 查看命令。")
+        """从会话和任务板读取编程快照，打开状态页不创建会话或执行 Git。"""
+        while True:
+            self._branch = self._read_branch()
+            ctx = self._footer_context()
+            rows = [("工作区", ctx.directory), ("Git 分支", ctx.branch or "未检测到 Git 仓库"),
+                    ("会话", ctx.session), ("状态", ctx.status),
+                    ("模型", " · ".join(filter(None, (ctx.model or "未选择", ctx.thinking))))]
+            if self.session.running and self._live_step:
+                step = self._live_step
+                rows.append(("当前任务", f"第 {step.index} 步 · {_TOOL_ACTIVITY.get(step.action, step.action)}"))
+            if ctx.context_window:
+                used = f"{ctx.context_tokens:,}" if ctx.context_tokens is not None else "待估算"
+                rows.append(("上下文", f"{used} / {ctx.context_window:,} Token"))
+            usage = self.view.usage_data()
+            if usage["tokens_reported"]:
+                prefix = "≥" if usage["missing_tokens"] else ""
+                rows.append(("会话用量", f"{prefix}{usage['total_tokens']:,} Token"))
+            if ctx.duration_seconds is not None:
+                rows.append(("本轮耗时", f"{ctx.duration_seconds:.1f}s"))
+            if self._goal_text:
+                rows.append(("项目目标", self._goal_text))
+            todo = self._todo_view()
+            if todo.get("tasks"):
+                done = todo.get("counts", {}).get("completed", 0)
+                rows.append(("任务", f"已完成 {done}/{len(todo['tasks'])}"))
+            active = sum(job.status in ACTIVE for job in self._background_rows())
+            if active:
+                rows.append(("后台", f"{active} 项运行或排队"))
+            team = self.team.team
+            if team:
+                try:
+                    state = team.status()
+                    tasks = state["tasks"]
+                    count = sum(t["status"] == "accepted" for t in tasks)
+                    rows.append(("团队", f"{state['run_id']} · 已通过 {count}/{len(tasks)}"))
+                    if state.get("patch"):
+                        rows.append(("补丁", state["patch"]))
+                except ValueError:
+                    rows.append(("团队", "正在生成计划" if self.team.running else "暂无任务记录"))
+            elif self.team.enabled:
+                rows.append(("团队", "已开启 · 已设置验收" if self.team.check else "已开启 · 只读"))
+            actions = [("refresh", "刷新"), ("tasks", "任务"), ("jobs", "后台"),
+                       ("usage", "用量"), ("context", "上下文")]
+            if team:
+                actions.insert(1, ("team", "团队进度"))
+            if ctx.branch and not self.session.running:
+                actions.insert(1, ("diff", "看改动"))
+            selected = self._page("编程状态", rows=rows, actions=actions,
+                                  footer="" if self._enhanced_input else "/tasks 任务 · /jobs 后台 · /usage 用量")
+            if not selected:
+                return
+            if selected != "refresh":
+                self.handle("/team status" if selected == "team" else "/" + selected)
 
     def _cmd_approve(self, args: list[str]) -> None:
         mode = (args[0] if args else "").strip().lower()
@@ -2605,7 +2774,10 @@ class Console:
                 with contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
                     code = cli.main(argv)
             finally:
-                self._display(stream.getvalue())
+                if argv[:1] == ["tools"]:
+                    self._page("工具目录", sections=[("", stream.getvalue())])
+                else:
+                    self._display(stream.getvalue())
         else:
             code = cli.main(argv)
         if code not in (0, None):

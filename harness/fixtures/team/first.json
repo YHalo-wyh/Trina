@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {
+      "match": "\"id\": \"inspect\", \"role\": \"explore\"",
+      "response": "{\"tool\":\"read\",\"params\":{\"path\":\"base.py\"}}"
+    },
+    {
+      "match": "\"id\": \"inspect\", \"role\": \"explore\"",
+      "response": "{\"summary\":\"在 base.py 中确认默认值为 1\",\"partial\":false}"
+    },
+    {
+      "match": "\"id\": \"core\", \"role\": \"write\"",
+      "response": "{\"tool\":\"write\",\"params\":{\"path\":\"core.py\",\"content\":\"def default(): return 0\\n\"}}"
+    },
+    {
+      "match": "\"id\": \"core\", \"role\": \"write\"",
+      "response": "{\"summary\":\"新增默认值函数\",\"partial\":false}"
+    },
+    {
+      "match": "\"role\": \"review\"",
+      "response": "{\"approved\":true,\"summary\":\"复核通过\"}"
+    }
+  ]
+}

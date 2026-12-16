@@ -1,30 +1,90 @@
 # 项目级 Harness
 
-从这里查找 Trina 的工程规则、验收和恢复流程。
+维护 Trina 时，从这里选择要改的模块、失败时应保留的状态、交付前要跑的测试。第一次接手项目，可以直接做[四任务离线实验](coding-verification.md)，用一个失败补丁观察完整的退回和恢复过程。
 
-| 事项 | 入口 |
-|---|---|
-| 开发规则与模块契约 | [AGENTS.md](../AGENTS.md) · [架构](../docs/ARCHITECTURE.md) |
-| 需求、规约与决策 | [需求](../需求/README.md) · [规约](../规约/README.md) · [ADR](../ADR/README.md) |
-| 测试入口、验收与回滚 | [Harness 清单](harness-manifest.md) · [课程验收矩阵](../docs/course/acceptance-matrix.md) · [连续性包](../docs/course/continuity.md) |
-| 离线检查的状态、交接与预算 | [项目验证工作单](project-verification.md) |
-| 终端底栏与仪表 | [界面说明](../docs/CLI_UI.md#底部仪表066) · [ADR-0047](../ADR/0047-terminal-bottom-bar-information-architecture.md) |
-| 首页标志 | [界面说明](../docs/CLI_UI.md#启动与首页) · [ADR-0048](../ADR/0048-home-mark-lotus-and-wordmark.md) |
-| 底座与宿主扩展边界 | [ADR-0046](../ADR/0046-pi-base-and-host-extension-boundary.md) |
-| 精简提示词与双图持久化 | [ADR-0049](../ADR/0049-lean-system-prompt-and-engagement-persistence.md) · [内置技能库](../skills/CTF_SKILLS_SOURCE.md) |
+[需求](../需求/需求.md) · [编程运行时规约](../规约/编程运行时.md) · [机器规则](../规约/规约.json) · [设计决策](../ADR/README.md) · [工作单](project-verification.md) · [运行截图](evidence.md)
 
-从仓库根目录运行 `python -m scripts.verify_contract` 和 `python -m scripts.verify_course_pack` 检查规约、测试引用与文档链接。
+## 1. 先分清三种状态
 
-## 当前版本验收标准
+| 你要回答的问题 | 先查哪里 | 什么证据有效 |
+| --- | --- | --- |
+| 产品应该怎么做 | 需求编号 → 规约条款 → ADR → 模块契约 | 规则、适用入口、允许的例外、对应测试 |
+| 这次团队实际做了什么 | `trina team status <run_id>`、任务板、补丁和日志 | 单项读集、补丁摘要、依赖修订、验收回执和原分支状态 |
+| 这次工程变更验证到哪一步 | `runs/project-verification/<ID>/STATE.json`、测试命令与结果 | 绑定输入、检查退出码、输出、证据文件及哈希、未完成工作 |
 
-验收版本取自 [pyproject.toml](../pyproject.toml) 的 `project.version`。下表列出预期结果，实际结果以对应提交的验证记录为准。
+团队运行编号用于恢复产品任务，工程工作单编号用于交接仓库检查。两者不能互换。工作单的两项静态检查也不能替代团队的 `--check`。
 
-| 事项 | 命令 | 期望 |
-|---|---|---|
-| 全量回归 | `python -m unittest discover -s tests` | 0，跳过项只允许环境相关 |
-| 提示词与双图持久化 | `python -m unittest tests.test_brain tests.test_casebook tests.test_engagement_store tests.test_skills` | 0 |
-| 仪表与底栏 | `python -m unittest tests.test_hud tests.test_console_session tests.test_saturn_skin` | 0 |
-| 契约一致性 | `python -m scripts.verify_contract` | 0，需求数与 `需求/需求.md` 一致 |
-| 版本一致性 | `python -m trina --version` | 与 `pyproject.toml`、`规约/规约.json` 的 `product_version` 相同 |
+## 2. 建立可比较的基线
 
-测试数量随实现变动，验收只以命令退出码为准，不把历史计数写进规则。
+从源码根目录开始。先读 [AGENTS.md](../AGENTS.md) 和[模块契约](../docs/ARCHITECTURE.md)。涉及执行、审批、审计或权限时继续读[护栏说明](../docs/GUARDRAILS.md)。环境需要 Python 3.10+、Git 和项目依赖，安装步骤见[环境和初始化](harness-manifest.md#5-环境和初始化)。
+
+```bash
+python --version
+git --version
+python -m trina --version
+git status --short
+git diff --stat
+git diff --cached --stat
+python -m scripts.verify_contract
+python -m scripts.verify_course_pack
+```
+
+记录当前版本、分支、已有改动和启动时的失败项。仓库有未提交改动时，可以继续运行只读检查和使用临时仓库的测试。直接在项目启动 `/team` 则需要干净的 Git 根目录。不要为了通过启动检查自动清理或提交别人的改动。
+
+## 3. 按变更选验证路径
+
+| 改动 | 先检查的实现 | 应证明的正例和反例 | 测试与决定 |
+| --- | --- | --- | --- |
+| 命令、按键、鼠标 | `console_ui`、`interactive`、`console_panels` | 回车打开、Esc 恢复草稿。点查看项不执行写操作 | `tests.test_console_panels` · [0051](../ADR/0051-console-command-routing.md) |
+| 工具和技能 | `tools/profile`、`skills`、`ToolRegistry` | 当轮装配、项目覆盖、正文截断。下一轮撤下无关项，拒绝越界 | `tests.test_tool_profile`、`tests.test_skills` · [0052](../ADR/0052-tools-and-standard-skills.md) |
+| 计划与调度 | `team_plan`、`team_board` | 关键路径优先、文件预留、依赖解锁。无效图、迟到或取消的认领被拒绝 | `tests.test_team.BoardTests` · [0053](../ADR/0053-coding-task-graph.md)、[0054](../ADR/0054-team-board-and-leases.md) |
+| 协议与角色 | `team_agent`、`tools/team` | 调用 ID 对应回执，传输重试不重复写入。旧内容、重复 ID 和部分交付不得通过 | `tests.test_team_protocol` · [0055](../ADR/0055-worker-tool-protocol.md) |
+| 代码集成与恢复 | `team_git`、`team`、`team_console` | 独立验收、原分支不变、失败单项重试。过期读集、篡改补丁和不同检查参数被拒绝 | `tests.test_team.TeamIntegrationTests` · [0056](../ADR/0056-worktree-and-acceptance.md)、[0057](../ADR/0057-recovery-and-delivery.md) |
+| 规约与工作单 | `scripts/verify_contract`、`scripts/project_verification` | 规则可定位、预检只读、预算受限。输入变化与证据冲突必须可见 | `tests.test_contract`、`tests.test_project_verification` · [0058](../ADR/0058-project-verification.md) |
+| 文档、图片和证据 | Markdown 链接、截图来源及暂存范围 | 从公开材料能复验结论。公开成品没有本地路径、令牌和隐含元数据 | [采集清单](evidence.md) · [0059](../ADR/0059-evidence-and-redaction.md) |
+
+## 4. 修改一个行为时怎样走完一轮
+
+1. **定义观察点。** 写出触发输入、当前表现、期望表现和禁止发生的副作用。例如某个检查失败后，后继任务的尝试次数必须仍为 0。
+2. **定位决定状态的代码。** 问题出现在页面上时，先比较页面、任务板和回执。任务板正确而页面错误，改显示层。若任务板已错误推进，回到提交与验收事务，不能只改状态文字。
+3. **保留最小反例。** 构造不会带出个人数据的临时仓库、回放或输入文件。先运行对应测试，记录失败位置。模型文本固定时仍要执行真实的参数校验、文件操作和检查。
+4. **修改并同步规约。** 一次只改变一个判定条件。涉及持久化时明确旧数据的读取方式，涉及命令时核对鼠标、按键和重定向输出。改变可观察结果时同步需求、规则、索引、测试及 ADR。
+5. **从反例返回正例。** 复跑失败用例，再跑本模块和邻接模块。出现额外失败，使用原输入复现，记录它和当前修改是否有可证明的关联。
+6. **整理交接。** 保留允许公开的相对路径、命令、退出码、失败条件和复验方法。原始状态留在本机。测试跳过、未运行和失败分开记录。
+
+## 5. 分层执行
+
+第一层只验证结构。第二层运行编程协作相关行为。第三层检查整个仓库。使用仓库实际的 Python 解释器，三层分别记录结果。
+
+```bash
+python -m scripts.verify_contract --json
+python -m scripts.verify_course_pack
+python -m unittest -v tests.test_contract tests.test_project_verification
+python -m unittest -v tests.test_console_panels tests.test_tool_profile tests.test_skills
+python -m unittest -v tests.test_team tests.test_team_protocol
+python -m unittest discover -s tests
+git diff --check
+git diff --cached --check
+git status --short
+```
+
+`python -m scripts.verify_contract --execute --json` 在结构通过后依次执行课程检查、全量测试和未暂存差异检查。已有同一输入和同一命令的完整结果时可直接复用，单独核对暂存差异与新增文件。全量用例可能启动本地服务和外部进程。只需离线重现团队问题时，优先用指定的编程测试及[临时仓库实验](coding-verification.md)。
+
+| 结果 | 如何解释 | 下一步 |
+| --- | --- | --- |
+| 静态通过 | 交付路径、标识和测试方法可找到 | 运行实际测试，逐项验证状态变化 |
+| 测试通过且有跳过 | 已执行用例通过 | 写清跳过平台、原因和剩余风险 |
+| 非零退出 | 本次检查没有通过 | 保留首个失败、原输入和最小复现，修复后复跑 |
+| 中断、超时、未启动 | 暂无完整结果 | 查进程与事件，区分执行错误、未落盘和预算耗尽 |
+| 工件或输入漂移 | 旧结论不能覆盖当前内容 | 重新绑定输入并复验 |
+
+## 6. 恢复和交接
+
+- **任务卡住。** 读 `/team status` 或 `trina team status <run_id>`。先找最早失败的前置任务，检查 `feedback` 与 `last_failure`。仍有有效租约时等待持有者完成或到期。恢复必须沿用原检查参数。
+- **工作单卡住。** 看 `events` 最后一条事件和明细文件，确认是否已有写入者。不要手工改写 `STATE.json` 或把 `started` 当成失败证据。按[工作单状态表](project-verification.md)处理。
+- **回滚产品修改。** 尚未应用的团队补丁可继续留作证据，原分支无需还原。已提交的变更先确认提交边界和本地未保存工作，按实际变更生成可审阅的逆向差异，复跑受影响的正反例。不要按历史文档中的固定提交重置仓库。
+- **准备发布。** 核对 [AGENTS.md 的发布规则](../AGENTS.md#远端发布)、版本、两端最高正式标签和变更范围，复查公开证据与新增文件。发布后按提交和标签分别验证两端结果。
+
+交接记录至少包含变更目的、适用 TR 和 ADR、输入基线、实测命令与退出码、证据相对位置、失败或未覆盖范围、恢复命令和复验条件。原始工作单与日志可能含本地路径，只向公开文档摘录已经核对的必要结果。
+
+更多入口见[双层 Harness 清单](harness-manifest.md)、[运行事件](../docs/EVENTS.md)、[历史课程矩阵](../docs/course/acceptance-matrix.md)和[连续性包](../docs/course/continuity.md)。

@@ -26,6 +26,22 @@ class SkillModuleTests(unittest.TestCase):
             audit__dir=str(self.root / "logs"),
         )
 
+    def test_builtin_review_skill_can_be_overridden_by_a_project(self):
+        with patch("pathlib.Path.home", return_value=self.root / "home"), \
+                patch.dict("os.environ", {"TRINA_SKILL_DIRS": ""}):
+            entry, text, cut = load_skill_doc("code-review", project_dir=self.root)
+            self.assertFalse(cut)
+            self.assertEqual(entry.source, "builtin")
+            self.assertIn("references/checklist.md", entry.docs)
+            self.assertIn("references/checklist.md", text)
+            self.assertTrue(load_skill_doc("code-review", entry.docs[0], project_dir=self.root)[1])
+            custom = self.root / ".agents" / "skills" / "code-review"
+            custom.mkdir(parents=True)
+            (custom / "SKILL.md").write_text("---\nname: code-review\ndescription: Project\n---\nreview", "utf-8")
+            entry, _, _ = load_skill_doc("code-review", project_dir=self.root)
+            self.assertEqual(entry.source, "project")
+            self.assertEqual(entry.docs, ())
+
     def test_builtin_ctf_skills_are_discovered_with_subdocs(self) -> None:
         entries = discover_skills(project_dir=self.root)
         by_name = {item.name: item for item in entries}
@@ -57,6 +73,34 @@ class SkillModuleTests(unittest.TestCase):
                 load_skill_doc("ctf-web", "../ctf-web/SKILL.md", project_dir=self.root)
             with self.assertRaises(ValueError):
                 load_skill_doc("ctf-web", "../../outside.md", project_dir=self.root)
+
+    def test_standard_skill_folders_bom_multiline_and_explicit_file(self):
+        for ecosystem in (".trina", ".agents", ".claude", ".codex"):
+            root = self.root / ecosystem / "skills" / "review"
+            root.mkdir(parents=True)
+            (root / "SKILL.md").write_text(
+                "---\nname: review\ndescription: |\n  review\n  files\nmetadata:\n  version: 2\n"
+                "allowed-tools: Read\n---\n" + ecosystem, encoding="utf-8-sig")
+            with patch("pathlib.Path.home", return_value=self.root / "home"):
+                entry, text, _ = load_skill_doc("review", project_dir=self.root)
+                self.assertEqual(entry.description, "review files")
+                self.assertTrue(text.endswith(".trina"))
+                entry, text, _ = load_skill_doc("review", extra_dirs=[root / "SKILL.md"], project_dir=self.root)
+                self.assertEqual(entry.source, "env")
+                self.assertTrue(text.endswith(ecosystem))
+                self.assertFalse(text.startswith("\ufeff"))
+
+    def test_standard_user_skill_no_header_empty_and_reference_limits(self):
+        folder = self.root / "home" / ".agents" / "skills" / "quick"
+        (folder / "references").mkdir(parents=True)
+        (folder / "SKILL.md").write_text("", encoding="utf-8")
+        (folder / "references" / "notes.md").write_text("abcdef", encoding="utf-8")
+        with patch("pathlib.Path.home", return_value=self.root / "home"):
+            item, content, cut = load_skill_doc("quick", "references/notes.md", project_dir=self.root, max_chars=4)
+            self.assertEqual((item.source, content, cut), ("user", "abcd", True))
+            self.assertIn("quick", skills_index_block([item]))
+            with self.assertRaises(ValueError):
+                load_skill_doc("quick", "../notes.md", project_dir=self.root)
 
     def test_registry_skill_tools_are_readonly_and_console_command_works(self) -> None:
         registry = build_registry(["skills"])

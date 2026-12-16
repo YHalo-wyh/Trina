@@ -6,21 +6,49 @@
 </h1>
 
 <p align="center">
-  <strong>在终端里读代码、改文件、跑测试的本地 Coding Agent</strong><br>
-  用 <code>/team</code> 让多个 Worker 并行开发，逐份验收补丁。
+  <strong>一切探索皆入图，一切结论皆溯源</strong><br>
+  Trina 是本地终端里的编程助手。用 <code>/team</code> 拆分任务，让多个 Worker 分组协作。
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.46</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.47</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
+  <a href="#运行架构">协作架构</a> ·
   <a href="#快速开始">快速开始</a> ·
-  <a href="#团队协作">团队协作</a> ·
-  <a href="#运行架构">运行架构</a> ·
+  <a href="#日常编程">日常编程</a> ·
+  <a href="#团队协作">工作流</a> ·
   <a href="#本地评测">本地评测</a> ·
   <a href="#文档">文档</a>
 </p>
+
+## 运行架构
+
+输入 `/team`，再说出编程目标。**Commander 把目标拆成任务图，CodeTeam 按依赖分配任务，Worker 分头调研、开发和验收。** 同一轮任务共用一张任务板，每个 Worker 都有独立的模型会话和 Git 工作树。
+
+[![Commander 将目标拆成任务图，CodeTeam 调度调研、开发和验收三组 Worker。三组通过 TeamBoard 共享任务依赖、约定、消息和验收记录。](docs/assets/trina-architecture.png)](docs/assets/trina-architecture.svg)
+
+**任务图决定谁先做。** 没有依赖、写入文件互不重叠的任务可以同时开始。依赖调研结果的任务要等结论通过复核后才能开始。整轮最多同时跑 4 项，图中的机器人数量表示各组的并发上限。
+
+**任务板让各组用上同一版约定。** Worker 可以给同伴发消息，也可以随任务提交接口定义等约定。任务通过验收后，约定才生效，订阅它的 Worker 会收到更新。
+
+**每项结论都能查到依据。** 用运行编号和任务名，可以从调研摘要找到读过的源码，从代码补丁查到验收命令、退出码和审计日志。[如何核对一项结论](docs/CODE_TEAM.md#从结论查到证据)
+
+<details>
+<summary>查看各组件的职责</summary>
+
+| 组件 | 职责 |
+| --- | --- |
+| `ChatAgent` 与 `AgentRuntime` | 组织本轮上下文，调用工具并接收结果。编程请求默认带 9 个常用工具，涉及 Git、技能或页面预览时再加对应工具 |
+| `ToolRegistry` | 校验工具名和参数，统一处理执行范围检查、超时和审计 |
+| `Commander` | 读取目标和仓库文件索引，列出任务、依赖关系和可修改的文件 |
+| `CodeTeam` | 按依赖、文件范围和空闲名额安排 Worker，优先验收已提交的结果 |
+| `TeamBoard` | 用 SQLite 记录谁认领了任务、依赖哪些版本、哪些补丁已通过。中断恢复时按记录接着做 |
+
+[架构与模块契约](docs/ARCHITECTURE.md) · [编程工具设计](docs/TOOL_STACK/TOOL_STACK.md#编程工具设计)
+
+</details>
 
 ## 快速开始
 
@@ -38,24 +66,50 @@ trina
 
 > 找到启动时绘制睡莲的代码，解释窄终端如何显示字标。给出文件和行号，先别改代码。
 
-切换项目时，在目标仓库根目录运行 `trina`。普通对话可以直接修改当前工作区。用 `/tools` 查看本轮工具，`/resume` 恢复历史会话，`/help` 查看命令。升级时在终端运行 `trina update`。
+换项目时，进入目标仓库根目录运行 `trina`。升级用 `trina update`。
 
 **默认执行权限为 `full`**，工具执行前不会逐项请求确认。请在可信项目中使用。Trina 在本机运行，选用在线模型时会将相关对话和代码上下文发送给供应商。详见[模型配置](docs/MODELS.md)和[执行权限](docs/GUARDRAILS.md)。
+
+## 日常编程
+
+只改一个函数，直接说「修复分页最后一页漏数据的问题，补一个回归测试」。Trina 会在当前工作区读代码、修改文件、运行测试。想在动手前先确认边界，用 `/plan` 加上任务描述。
+
+输入 `/`，用方向键选一项，按一次回车就能打开。也可以直接点击。按 `Esc` 返回对话。
+
+| 你想做什么 | 从这里开始 |
+| --- | --- |
+| 接着上次的工作 | `/resume` 搜历史会话，`/status` 看当前目录、分支、模型和进度 |
+| 检查改了什么 | `/diff` 看未暂存的改动，`/diff --staged` 看已暂存的改动，`/repo` 管理仓库 |
+| 跟进长任务 | `/tasks` 看待办，`/jobs` 看后台作业，`/team status` 看团队验收结果 |
+| 了解工具 | `/tools` 搜索工具，点开查看参数、当前是否可用和调用耗时 |
+| 使用已有技能 | 把技能目录放进 `.agents/skills/`，用 `/skills` 阅读正文和参考文档 |
+| 找命令或调整界面 | `/help` 按用途搜索，[`/setup`](docs/CLI_UI.md#设置面板) 调整模型、上下文、主题、底栏和通知 |
+
+**把团队的检查清单放进仓库。** 先用 `/skills code-review` 看内置示例，点「参考文档」查看分页、异步结果等边界用例。也可以直接说「用 code-review 技能检查这次改动」。如果项目已有自己的审查流程，把标准 `SKILL.md` 放进 `.agents/skills/code-review/`，同名技能会优先使用项目版本。[技能目录和示例](docs/CLI_UI.md#复用已有技能)
 
 ## 团队协作
 
 如果几处修改可以分别验证，用 `/team` 让 Worker 并行处理。请从已有提交、工作区干净的 Git 仓库根目录启动。团队默认只读，指定验收命令后才可以写代码。
 
-下面以使用 `unittest` 的 Python 仓库为例。在控制台逐行输入，将检查命令替换为项目实际使用的命令。
+在控制台逐行输入。把检查命令换成项目实际使用的命令，再把 `<编程目标>` 换成你的需求。
 
 ```text
 /team
 /team check python -m unittest discover -s tests
-修复区间合并时丢失尾段的问题，再让分页函数支持迭代器。分别补回归测试。
+<编程目标>
 /team status
 ```
 
-每个 Worker 使用独立的 Git 工作树。验收者在最新集成版本上逐份应用补丁并运行检查。全部通过后，`/team status` 会给出集成提交和总补丁的位置。**原分支保持不变**，由你审阅并决定是否应用。检查命令在本机运行，工作树只隔离 Git 文件和索引。
+### 工作流
+
+[![就绪任务分给调研和开发 Worker。验收通过后解锁后续任务，失败时保留反馈供单项重试，全部通过后交付结果。](docs/assets/trina-workflow.png)](docs/assets/trina-workflow.svg)
+
+1. **按依赖分工。** Commander 根据目标生成任务图。你也可以[指定任务清单](docs/CODE_TEAM.md#指定任务图)，写明哪几项可以并行、哪些文件归谁改。
+2. **逐项验收。** 调研结论由独立会话对照源码复核。每份补丁都在最新集成版本上运行指定的检查。验收通过后，依赖这项结果的任务才能开始。
+3. **按任务重试。** 检查失败时，用 `/team status` 看反馈。等本轮结束后，用 `/team retry <任务名>` 单独重试，已通过的改动会保留。
+4. **交付结果。** 调度结束后生成报告。所有任务都通过且有代码改动时，Trina 还会导出一份总补丁，供你审阅和应用。
+
+**原分支保持不变。** Git 工作树隔离文件和索引，验收命令仍在本机运行。
 
 输入 `/team off` 返回普通对话。要停止仍在运行的团队，用 `/team cancel`。
 
@@ -66,16 +120,6 @@ trina team run --goal "让分页函数支持迭代器并补测试" --review --ch
 ```
 
 [指定任务依赖、恢复中断任务和应用补丁 →](docs/CODE_TEAM.md)
-
-## 运行架构
-
-[![Trina 编程架构。普通对话通过工具读写当前工作区，团队通过任务板协调独立工作树，验收通过后生成集成提交和总补丁。](docs/assets/trina-architecture.png)](docs/assets/trina-architecture.png)
-
-- **普通对话**由 `ChatAgent` 维护上下文。编程时常驻 9 个工具，支持批量读写。Git、Bash、交互内核和技能按当前请求加载。
-- **并行开发**由 `CodeTeam` 按依赖和文件范围调度。默认最多同时运行 4 个任务，其中写任务最多 2 个。修改同一文件的任务依次执行。
-- **共享状态**由 `TeamBoard` 保存在 SQLite 中。Worker 共享约定、定向消息和验收摘要，各自保留对话记录。只有验收通过的任务才能解锁下游。检查失败时，任务板保留反馈供重试。
-
-[架构与模块契约](docs/ARCHITECTURE.md) · [架构图矢量源文件](docs/assets/trina-architecture.svg) · [编程工具设计](docs/TOOL_STACK/TOOL_STACK.md#编程工具设计)
 
 ## 本地评测
 
@@ -104,6 +148,7 @@ OMP 首次只读运行耗时 23.39 秒，第二次为 5.65 秒。表中保留了
 | --- | --- |
 | 使用 Trina | [控制台与快捷键](docs/CLI_UI.md) · [连接模型](docs/MODELS.md) · [团队协作](docs/CODE_TEAM.md) |
 | 工具与执行 | [运行时工具](docs/RUNTIME_TOOLS.md) · [本地页面预览](docs/BROWSER_TOOLS.md) · [执行权限](docs/GUARDRAILS.md) |
-| 开发与验证 | [开发与测试指南](harness/README.md) · [事件与重放](docs/EVENTS.md) · [行为规约](规约/README.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md) |
+| 架构与规约 | [编程运行时规约](规约/编程运行时.md) · [架构决策 ADR](ADR/README.md) · [行为规约总览](规约/README.md) |
+| 开发与验证 | [项目级 Harness](harness/README.md) · [四任务离线复现](harness/coding-verification.md) · [运行截图](harness/evidence.md) · [事件与重放](docs/EVENTS.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md) |
 
 Trina 的[运行时事件模型](trina/pi_core.py)参考了 [pi](https://github.com/badlogic/pi-mono) 的设计。项目名与五瓣睡莲取意于《艾尔登法环》中的托莉娜。首页字标和终端共用[同一套像素图案](trina/logo.py)。

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "inspect",
+    "kind": "explore",
+    "goal": "确认基线文件"
+  },
+  {
+    "id": "core",
+    "goal": "实现 core",
+    "files": [
+      "core.py"
+    ],
+    "needs": [
+      "inspect"
+    ]
+  },
+  {
+    "id": "cli",
+    "goal": "更新命令行入口",
+    "files": [
+      "cli.py"
+    ],
+    "needs": [
+      "core"
+    ]
+  },
+  {
+    "id": "docs",
+    "goal": "更新帮助示例",
+    "files": [
+      "docs.py"
+    ],
+    "needs": [
+      "core"
+    ]
+  }
+]

@@ -66,6 +66,19 @@ class TeamConsole:
             lines.append("用 /team retry <任务名> 重新执行")
         return "\n".join(lines)
 
+    def status_text(self, config: TrinaConfig, rest: list[str]) -> str:
+        if len(rest) > 1:
+            raise ValueError("用法 /team status [运行编号]")
+        if not rest and self.team is None:
+            return "还没有团队任务。输入 /team 加上目标即可开始"
+        team = CodeTeam(config, rest[0]) if rest else self._current()
+        try:
+            return self.render(team.status())
+        except ValueError:
+            if team is self.team and self.running:
+                return f"{team.run_id} · 正在生成计划"
+            raise
+
     def command(self, config: TrinaConfig, args: list[str], *, busy: bool = False) -> None:
         action, rest = (args[0], args[1:]) if args else ("on", [])
         if action in ("on", "off") and not rest:
@@ -83,16 +96,7 @@ class TeamConsole:
             self.emit("团队验收 · " + (" ".join(self.check) if self.check else "只读"))
             return
         if action == "status":
-            if len(rest) > 1:
-                raise ValueError("用法 /team status [运行编号]")
-            team = CodeTeam(config, rest[0]) if rest else self._current()
-            try:
-                self.emit(self.render(team.status()))
-            except ValueError:
-                if team is self.team and self.running:
-                    self.emit(f"{team.run_id} · 正在生成计划")
-                else:
-                    raise
+            self.emit(self.status_text(config, rest))
             return
         if action == "cancel":
             if len(rest) > 1:

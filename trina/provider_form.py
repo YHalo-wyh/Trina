@@ -16,6 +16,7 @@ class ProviderEditor:
                  check_model: Callable[[ProviderProfile], str] | None = None,
                  validate: Callable[[ProviderProfile], None] | None = None):
         from prompt_toolkit.completion import WordCompleter
+        from prompt_toolkit.layout.dimension import Dimension
         from prompt_toolkit.filters import Condition, has_focus
         from prompt_toolkit.key_binding import KeyBindings
         from prompt_toolkit.layout import HSplit, VSplit, Window
@@ -57,9 +58,10 @@ class ProviderEditor:
         def protocol_label():
             return {"chat": "协议：OpenAI Chat", "responses": "协议：OpenAI Responses", "anthropic": "协议：Anthropic Messages"}[self.api]
 
-        protocol = Button(protocol_label(), handler=cycle_protocol, width=32)
+        protocol = Button(protocol_label(), handler=cycle_protocol, width=30)
         reveal = Button("显示 Key", handler=toggle_key, width=10)
-        check = Button("全维度体检", handler=lambda: self._start_test("check"), width=12)
+        check = Button("完整体检", handler=lambda: self._start_test("check"), width=10)
+        verify = Button("模型验证", handler=lambda: self._start_test("model"), width=10)
         probe = Button("连通测试", handler=lambda: self._start_test("conn"), width=10)
         save = Button("保存", handler=self._save, width=10)
         cancel = Button("取消", handler=lambda: self.app.exit(result=None), width=10)
@@ -85,38 +87,44 @@ class ProviderEditor:
         def reveal_key(event):
             toggle_key()
         @bindings.add("f5")
-        def full_check_action(event):
-            self._start_test("check")
-        @bindings.add("f6")
         def test_address(event):
             self._start_test("conn")
+        @bindings.add("f6")
+        def test_model_action(event):
+            self._start_test("model")
+        @bindings.add("f7")
+        def full_check_action(event):
+            self._start_test("check")
         @bindings.add("escape")
         @bindings.add("c-c")
         @bindings.add("c-d")
         def close(event):
             event.app.exit(result=None)
 
-        body = [Window(FormattedTextControl([("class:dim", "◇ 预设 · " + (preset.name if preset else "自定义"))]), height=1)]
+        title = "添加供应商" if is_new else "编辑供应商"
+        body = [Window(FormattedTextControl([("class:model.accent", f"◇  {title}  "),
+                                              ("class:dim", preset.name if preset else "自定义")]), height=1)]
         for name, label in (
             ("id", "供应商名称"),
             ("base_url", "请求地址"),
             ("api_key", "API Key"),
             ("model", "默认模型"),
-            ("context_window", "上下文窗口"),
             ("note", "备注说明"),
+            ("context_window", "上下文窗口"),
         ):
             body.append(VSplit([
                 Window(FormattedTextControl([("class:dim", f"{label}")]), width=14, height=1),
                 self.fields[name],
             ]))
         body += [
-            VSplit([Window(FormattedTextControl([("class:dim", "接口协议")]), width=14, height=1), protocol, Window()]),
-            Window(height=1),
-            VSplit([reveal, check, probe, save, cancel, Window()], padding=1),
-            Window(FormattedTextControl(lambda: clean_text(self.message)), height=6, wrap_lines=True),
-            Window(FormattedTextControl([("class:dim", "Tab 切项 · F2 显隐 Key · F5 全维度体检 · Ctrl+S 保存 · Esc 取消")]), height=1),
+            VSplit([protocol, Window()]),
+            VSplit([probe, verify, check, Window()], padding=1),
+            VSplit([reveal, save, cancel, Window()], padding=1),
+            Window(FormattedTextControl(lambda: clean_text(self.message)), height=Dimension(min=1), wrap_lines=True),
+            Window(FormattedTextControl([("class:dim", "Tab 切项 · F2 显隐 Key · F5 连通 · F6 验证 · F7 体检 · Ctrl+S 保存 · Esc 取消")]),
+                   height=1),
         ]
-        self.app = _panel_app(HSplit(body), "◆ 添加供应商" if is_new else "◆ 编辑供应商", bindings, self.fields["id"], completion_menu=True)
+        self.app = _panel_app(HSplit(body), title, bindings, self.fields["id"], completion_menu=True, expanded=True)
 
     def _changed(self, _=None) -> None:
         self.revision += 1
@@ -139,7 +147,7 @@ class ProviderEditor:
         else:
             self.app.exit(result=item)
 
-    def _start_test(self, mode: str | bool) -> None:
+    def _start_test(self, mode: str) -> None:
         if self.busy:
             return
         try:
@@ -149,9 +157,12 @@ class ProviderEditor:
             return
         self.busy = True
         revision = self.revision
-        if mode in ("check", True):
-            self.message = "正在执行全维度能力体检（连通性 / SSE & TTFT / 原生 Tools / 思考链）…"
-            callback = self._check_model if mode == "check" else self._test_model
+        if mode == "check":
+            self.message = "正在体检模型能力…"
+            callback = self._check_model
+        elif mode == "model":
+            self.message = "正在验证模型…"
+            callback = self._test_model
         else:
             self.message = "正在测试地址连通性…"
             callback = self._test_connection
@@ -164,7 +175,7 @@ class ProviderEditor:
                 self.busy = False
             if item.api_key:
                 result = result.replace(item.api_key, "<redacted>")
-            self.message = result if revision == self.revision else "配置已修改，请重新体检"
+            self.message = result if revision == self.revision else "配置已修改，请重新测试"
             self.app.invalidate()
         self.app.create_background_task(perform())
 

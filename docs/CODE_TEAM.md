@@ -13,8 +13,8 @@
 ## 从目标启动
 
 ```bash
-trina team run --goal "查明金额舍入规则在哪里生效，给出文件和行号"
-trina team run --goal "让金额格式化支持负数并补测试" --review --check python -m unittest discover -s tests
+trina team run --goal "找到 Trina 限制 Worker 并发数的代码，给出文件和行号"
+trina team run --goal "给任务调度器补一组并发上限测试并更新控制台文档" --review --check python -m unittest tests.test_team.BoardTests
 ```
 
 Commander 依据目标和基线文件索引的前 1200 项生成计划。省略 `--check` 时只允许调研。写任务必须提供一条检查命令，`--check` 后面的所有参数都会传给该命令。选择能验证整个集成版本的检查，每份补丁都要单独通过它。彼此依赖且无法独立通过检查的修改应放在同一个任务里。
@@ -23,35 +23,38 @@ Commander 依据目标和基线文件索引的前 1200 项生成计划。省略 
 
 ## 指定任务图
 
-把以下数组保存为仓库外的 `../team-plan.json`，把示例文件名替换为项目的实际路径。
+[![就绪任务并行执行，调研结论和代码补丁分别验收。验收通过后解锁下游，失败可单项重试。](assets/trina-workflow.png)](assets/trina-workflow.svg)
+
+以 Trina 自己的调度器为例。先让 `inspect` 查清并发上限，验收通过后，`tests` 补测试，`docs` 更新说明。后两项修改不同文件，可以并行。它们订阅同一条 `worker-limits` 约定，各自提交补丁，逐份验收。
+
+在 Trina 仓库根目录运行。把下面的数组保存到仓库外的 `../team-plan.json`。
 
 ```json
 [
   {
-    "id": "format",
-    "goal": "统一金额显示规则，增加负数用例。通过 memory 提议 amount-format 约定，说明返回格式。",
-    "files": ["src/money.py", "tests/test_money.py"],
-    "weight": 3
+    "id": "inspect",
+    "kind": "explore",
+    "goal": "从 trina/team_plan.py 和 trina/team_board.py 查清总并发和各角色的上限。列出文件和行号，用 memory 提议 worker-limits 约定。"
   },
   {
-    "id": "export",
-    "goal": "根据已验收的 amount-format 约定更新 CSV 导出和测试。",
-    "files": ["src/export.py", "tests/test_export.py"],
-    "needs": ["format"],
-    "watch": ["amount-format"]
+    "id": "tests",
+    "goal": "根据 worker-limits 在 BoardTests 中补测试，验证有空闲名额时第四项调研仍须等待。",
+    "needs": ["inspect"],
+    "watch": ["worker-limits"],
+    "files": ["tests/test_team.py"]
   },
   {
-    "id": "view",
-    "goal": "根据 amount-format 约定更新预览组件和测试。",
-    "files": ["src/view.py", "tests/test_view.py"],
-    "needs": ["format"],
-    "watch": ["amount-format"]
+    "id": "docs",
+    "goal": "根据 worker-limits 在多 Agent 编程一节说明整轮与各角色的并发上限。",
+    "needs": ["inspect"],
+    "watch": ["worker-limits"],
+    "files": ["docs/CLI_UI.md"]
   }
 ]
 ```
 
 ```bash
-trina team run --plan ../team-plan.json --workers 4 --review --check python -m unittest discover -s tests
+trina team run --plan ../team-plan.json --workers 4 --review --check python -m unittest tests.test_team.BoardTests
 ```
 
 每个计划接受 1 至 64 项任务。`id` 使用英文字母、数字、下划线或连字符。`kind` 默认为 `write`，只读调研使用 `explore` 并省略 `files`。写任务必须列出可新建或编辑的 UTF-8 文件，用相对路径和正斜杠。当前文件工具支持读取、精确替换和整文件写入。任务不能通过符号链接访问文件。
@@ -88,8 +91,8 @@ trina team run --plan ../team-plan.json --workers 4 --review --check python -m u
 trina team status <run_id>
 trina team status <run_id> --after 12
 trina team cancel <run_id> <task_id>
-trina team resume <run_id> --check python -m unittest discover -s tests
-trina team resume <run_id> --retry export --check python -m unittest discover -s tests
+trina team resume <run_id> --check python -m unittest tests.test_team.BoardTests
+trina team resume <run_id> --retry tests --check python -m unittest tests.test_team.BoardTests
 ```
 
 租约持续 90 秒，每 30 秒续租。进程中断后，恢复命令会等待尚有效的租约。过期的执行任务从新工作树重新开始，过期的验收任务重用已提交的补丁。取消会立即撤销提交资格，已经发出的模型请求或检查可能继续运行至返回或超时。
@@ -97,6 +100,19 @@ trina team resume <run_id> --retry export --check python -m unittest discover -s
 **基线冲突有一次自动重做机会。** 写任务第一次提交时，如果集成版本已向前推进且验收发现版本冲突，调度器等其他可执行工作结束后再分配新租约。Worker 从最新集成提交重新生成补丁，仍须完整验收。任务事件中会出现 `retry_stale`，原补丁不会自动合入。
 
 其他情况下，运行结束后仍为 `failed`、`changes_requested` 或 `cancelled` 的任务需显式 `--retry`，可以重复指定多个任务。下游任务在等待返工时标记为 `blocked`。先查看任务的 `feedback`。若检查命令执行失败，`last_failure` 会保留候选提交、退出码、输出末尾和审计路径。重试会带上上次反馈，从当前已验收提交重新工作。若项目 HEAD 已改变，请从新基线重新创建计划。
+
+## 从结论查到证据
+
+运行中用 `trina team status <run_id>` 查看任务板。调度结束后，打开 `runs/<run_id>/state.json`，在 `tasks` 中按 `id` 找到对应任务。下表中的字段都相对于这条任务记录。
+
+| 要核实的问题 | 去哪里看 |
+| --- | --- |
+| 结论依据哪些文件 | `result.summary` 是任务摘要，`result.reads` 列出实际读取的文件，`result.audit` 指向执行日志 |
+| 依赖谁的结果 | `needs` 列出前置任务，`deps` 记录认领时的前置任务修订号 |
+| 采用哪一版约定 | `result.versions` 记录读到的版本。找到提出约定的任务，核对它的 `result.proposals` 和验收状态 |
+| 哪份补丁通过了检查 | `result.patch` 指向补丁，`result.patch_sha256` 和 `receipt.patch_sha256` 应一致 |
+| 验收结果如何 | 写任务的 `receipt.check` 和 `receipt.exit_code` 给出检查命令与退出码。模型复核结果见 `receipt.approved`，验收日志见 `receipt.audit` |
+| 上次为什么失败 | `feedback` 给出退回原因。有失败回执时，`last_failure` 保留上一次的记录 |
 
 ## 使用交付物
 

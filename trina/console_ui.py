@@ -74,7 +74,8 @@ class ChoiceSpec:
     description: str = ""
 
 
-SETUP_SECTIONS = (ChoiceSpec("model", "模型与供应商"),
+SETUP_SECTIONS = (ChoiceSpec("model", "模型与供应商"), ChoiceSpec("context", "上下文窗口"),
+                  ChoiceSpec("reasoning", "思考强度"),
                   *(ChoiceSpec(name, spec.label) for name, spec in PREFERENCES.items()))
 COMMAND_ICONS = {
     "设置": ("cf", "neutral"),
@@ -92,10 +93,9 @@ COMMAND_SYMBOLS = {
     "resume": "rs", "new": "nw", "btw": "bw", "goal": "gl",
     "plan": "pl", "grill-me": "gr", "team": "tm", "boost": "bs",
     "compact": "cp", "schedule": "sc", "tasks": "tk", "jobs": "jb",
-    "tools": "tl", "tool": "ex", "skill": "sk", "engagement": "eg",
+    "tools": "tl", "skills": "sk", "diff": "df",
     "context": "cx", "usage": "us", "history": "hs", "save": "sv",
     "branch": "br", "repo": "rp", "worktree": "wt", "role": "rl",
-    "approve": "ap", "notify": "nt", "footer": "ft",
     "queue": "qu", "hint": "hn", "pause": "ps", "unpause": "up",
     "stop": "sp", "quit": "qt",
 }
@@ -144,6 +144,7 @@ class CommandSpec:
     examples: tuple[str, ...] = ()
     aliases: tuple[str, ...] = ()
     availability: str = "idle"  # idle | running | always
+    needs_text: bool = False
 
 
 APPROVAL_CHOICES = tuple(
@@ -158,17 +159,17 @@ APPROVAL_CHOICES = tuple(
 
 
 COMMANDS: tuple[CommandSpec, ...] = (
-    CommandSpec("btw", "会话与模型", "不打断主对话快速问一个旁白问题（不污染上下文与缓存）", "btw <问题>",
+    CommandSpec("btw", "会话与模型", "临时问个问题，不写入会话", "btw <问题>", needs_text=True,
                 examples=("/btw SQLite WAL 模式怎么强制 checkpoint",), availability="always"),
-    CommandSpec("goal", "任务", "持续推进直到指定目标彻底完成", "goal [set <目标>|show|clear]",
+    CommandSpec("goal", "任务", "查看或设置项目目标", "goal [set <目标>|show|clear]",
                 positional_choices=(ChoiceSpec("show", "查看目标"), ChoiceSpec("set", "设置目标"), ChoiceSpec("clear", "清除目标")),
                 examples=('/goal 完成鉴权模块重构并跑通全部单测',), availability="always"),
-    CommandSpec("plan", "任务", "先规划方案、澄清目标并预览工程分工", "plan <任务> | split <工程任务> | show | choose <编号> | reply <答案> | queue | cancel",
+    CommandSpec("plan", "任务", "查看计划，或输入任务预览分工", "plan [任务 | split <任务> | show | choose <编号> | reply <答案> | queue | cancel]",
                 positional_choices=(ChoiceSpec("split", "预览分支、前置依赖与委派建议"),
                                     ChoiceSpec("show", "查看计划"), ChoiceSpec("choose", "选择编号"),
                                     ChoiceSpec("reply", "补充答案"), ChoiceSpec("queue", "计划加入待发队列"),
                                     ChoiceSpec("cancel", "取消计划")), availability="always"),
-    CommandSpec("grill-me", "任务", "交互式深度访谈，逐条对齐需求与架构设计决策", "grill-me [主题]",
+    CommandSpec("grill-me", "任务", "动手前，先让 Trina 追问需求和边界", "grill-me [主题]",
                 aliases=("grill",),
                 examples=("/grill-me 重构配置加载与持久化方案",), availability="idle"),
     CommandSpec("team", "并行任务", "开启多 Agent 编程，或直接输入目标", "team [目标 | 操作] [--review] [--check 命令]",
@@ -179,19 +180,19 @@ COMMANDS: tuple[CommandSpec, ...] = (
                     ("retry", "重试未通过的任务"), ("resume", "恢复运行编号"), ("off", "返回普通对话"))),
                 examples=("/team", "/team 梳理配置加载流程", "/team 修复分页并补测试 --review --check python -m unittest",
                           "/team status", "/team off"), availability="always"),
-    CommandSpec("boost", "任务", "开启高思考强度与严格验证模式攻克复杂问题", "boost <任务描述>",
+    CommandSpec("boost", "任务", "为这一轮提高思考强度并加强验证", "boost <任务描述>", needs_text=True,
                 examples=("/boost 排查并发竞态 Bug 并给出根因修复",), availability="idle"),
     CommandSpec("tasks", "任务", "查看当前会话的实时任务清单", "tasks [show|clear]", aliases=("todo",),
                 positional_choices=(ChoiceSpec("show", "查看完整清单"), ChoiceSpec("clear", "清空清单")),
                 availability="always"),
-    CommandSpec("schedule", "任务", "定时或周期性执行指定指令", "schedule <add|list|cancel> [选项]",
+    CommandSpec("schedule", "任务", "查看或安排一次性任务", "schedule [add|list|cancel] [选项]",
                 aliases=("scheduled", "schedualed"), availability="always",
                 positional_choices=(ChoiceSpec("add", "安排任务"), ChoiceSpec("list", "查看任务"), ChoiceSpec("cancel", "取消任务")),
                 options=(OptionSpec(("--at",), "开始时间", "<HH:MM|日期时间|+10m>"),
                          OptionSpec(("--target",), "执行目标", "<地址>"), OptionSpec(("--goal",), "任务目标", "<文本>"),
                          OptionSpec(("--max-steps",), "决策步数", "<整数>"), OptionSpec(("--approve",), "审批模式", "<模式>", APPROVAL_CHOICES)),
-                examples=('/schedule add --at +10m --goal "运行全量回归测试"',)),
-    CommandSpec("status", "任务", "查看当前任务或上一轮结果", "status", availability="always"),
+                examples=('/schedule add --at +10m --target . --goal "运行全量回归测试"',)),
+    CommandSpec("status", "任务", "查看工作区、会话用量和任务进度", "status", availability="always"),
     CommandSpec("jobs", "任务", "查看或等待当前后台任务", "jobs [list|wait <any|all> [秒数] [ID …]|unwait|logs <ID>|stop <ID>|message <ID> <文本>]",
                 positional_choices=(ChoiceSpec("list", "查看任务"), ChoiceSpec("wait", "等待任务结束"),
                                     ChoiceSpec("unwait", "退出等待"), ChoiceSpec("logs", "查看日志"),
@@ -199,45 +200,24 @@ COMMANDS: tuple[CommandSpec, ...] = (
                 examples=("/jobs wait any 30", "/jobs logs terminal:job-123", "/jobs message worker:tests 请汇总测试结果"),
                 availability="always"),
     CommandSpec(
-        "tools", "工具", "浏览工具目录（Alt+T）", "tools [--verbose|--json|--all] [--route 路由]",
+        "tools", "工具", "浏览工具、查看参数或手动调用（Alt+T）", "tools [工具名 | run <工具名> [选项] | --all | --json | --verbose | --route 路由]",
+        aliases=("tool",), positional_choices=(ChoiceSpec("run", "手动调用指定工具"),),
         options=(
             OptionSpec(("--verbose", "-v"), "显示完整参数表"),
             OptionSpec(("--json",), "输出 JSON"),
             OptionSpec(("--all",), "显示完整注册表"),
-            OptionSpec(("--route",), "查看指定任务路由", "<路由>", tuple(
-                ChoiceSpec(name, label) for name, label in (
-                    ("general", "通用"), ("ctf", "本地题目文件"), ("web", "Web/API"),
-                    ("binary", "Binary/Reverse"), ("code", "代码仓库"),
-                )
-            )),
+            OptionSpec(("--route",), "按任务类型筛选", "<路由>", (ChoiceSpec("general", "通用"), ChoiceSpec("code", "代码仓库"))),
+            OptionSpec(("--target",), "为 run 设置路径或地址", "<目标>"),
+            OptionSpec(("--params",), "为 run 传入 JSON 参数对象", "<JSON>"),
+            OptionSpec(("--param",), "为 run 传入一个参数", "<键=值>", repeatable=True),
         ),
+        examples=("/tools", "/tools workspace_search", "/tools run workspace_search --param query=AgentRuntime"),
     ),
     CommandSpec(
-        "tool", "工具", "执行单个已注册工具", "tool <工具名> [选项]",
-        options=(
-            OptionSpec(("--target",), "便捷设置 target/url", "<目标>"),
-            OptionSpec(("--params",), "传入 JSON 参数对象", "<JSON>"),
-            OptionSpec(("--param",), "传入一个 key=value 参数", "<键=值>", repeatable=True),
-        ),
-        examples=("/tool workspace_search --param pattern=AgentRuntime",),
-    ),
-    CommandSpec(
-        "skill", "工具", "浏览或展开内置与外部 SKILL.md 领域技能", "skill [list [关键词]|<名称> [子文档]]",
-        positional_choices=(ChoiceSpec("list", "列出可用技能"),),
-        examples=("/skill", "/skill ctf-web", "/skill ctf-pwn"),
-        aliases=("skills",),
-    ),
-    CommandSpec(
-        "engagement", "任务", "查看、检索或续跑持久化双图 Engagement", "engagement [list|show [id]|resume <id>|clear <id>]",
-        positional_choices=(
-            ChoiceSpec("list", "列出历史持久化记录"),
-            ChoiceSpec("show", "查看双图摘要"),
-            ChoiceSpec("resume", "挂载并恢复历史双图断点续跑"),
-            ChoiceSpec("clear", "删除指定记录"),
-        ),
-        examples=("/engagement list", "/engagement show", "/engagement resume eng-xxx"),
-        aliases=("eng",),
-        availability="always",
+        "skills", "工具", "搜索 SKILL.md，阅读正文和参考文档", "skills [list [关键词] | <名称> [子文档]]",
+        positional_choices=(ChoiceSpec("list", "按关键词筛选"),),
+        examples=("/skills", "/skills list review", "/skills code-review references/checklist.md"),
+        aliases=("skill",),
     ),
     CommandSpec(
         "model", "会话与模型", "搜索、切换与体检模型（Alt+P）", "model [settings|add|edit|remove|check|test|use <供应商>|context auto|500K|1M|list|模型规格]",
@@ -255,11 +235,10 @@ COMMANDS: tuple[CommandSpec, ...] = (
         examples=("/model", "/model add", "/model check", "/model edit", "/model context 500K"),
         aliases=("models",),
     ),
-    CommandSpec(
-        "approve", "会话与模型", "调整动作审批闸门", "approve <off|exploit|verify|all>",
-        positional_choices=APPROVAL_CHOICES,
-    ),
-    CommandSpec("usage", "会话与模型", "查看模型调用、Token 和成本", "usage"),
+    CommandSpec("diff", "工作区", "查看代码改动，支持暂存区和指定文件", "diff [--staged] [路径 …]",
+                options=(OptionSpec(("--staged",), "查看已暂存的改动"),),
+                examples=("/diff", "/diff --staged", "/diff src/main.py")),
+    CommandSpec("usage", "会话与模型", "查看模型调用、Token 和成本", "usage", availability="always"),
     CommandSpec("role", "会话与模型", "切换当前对话角色和独立上下文", "role [角色]", aliases=("worker",),
                 positional_choices=tuple(ChoiceSpec(key, value[0]) for key, value in WORKER_ROLES.items())),
     CommandSpec("branch", "工作区", "查看、切换或创建本地 Git 分支", "branch [分支名|new <名称>]",
@@ -278,13 +257,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
                                                         ChoiceSpec("remove", "移除干净工作树")),
                 options=(OptionSpec(("--base",), "新工作树的提交起点", "<引用>"), OptionSpec(("--repo",), "源仓库", "<目录>"),
                          OptionSpec(("--existing",), "使用已有分支"))),
-    CommandSpec("notify", "会话与模型", "切换或测试 Agent 完成提醒", "notify [on|off|test]",
-                positional_choices=(ChoiceSpec("on", "启用完成提醒"), ChoiceSpec("off", "关闭完成提醒"),
-                                    ChoiceSpec("test", "立即显示测试提醒"))),
-    CommandSpec("footer", "会话与模型", "切换底栏信息密度", "footer [default|compact|full|custom [字段,...]]",
-                positional_choices=(ChoiceSpec("default", "均衡"), ChoiceSpec("compact", "精简"), ChoiceSpec("full", "完整"),
-                                    ChoiceSpec("custom", "按 model/provider/tokens/cache/context/session/git/workers/background 配置"))),
-    CommandSpec("context", "会话与模型", "查看上下文上限、前缀变化和缓存诊断", "context"),
+    CommandSpec("context", "会话与模型", "查看上下文上限、前缀变化和缓存诊断", "context", availability="always"),
     CommandSpec("compact", "会话与模型", "创建继承检查点并保存完整历史", "compact"),
     CommandSpec(
         "history", "会话与模型", "查看最近的对话与工具摘要", "history [条数]",
@@ -296,7 +269,7 @@ COMMANDS: tuple[CommandSpec, ...] = (
                 positional_choices=SETUP_SECTIONS,
                 examples=("/setup", "/setup model", "/setup theme contrast", "/setup icons off")),
     CommandSpec(
-        "hint", "运行控制", "向运行中的 Agent 注入下一步提示", "hint <文本>",
+        "hint", "运行控制", "向运行中的 Agent 注入下一步提示", "hint <文本>", needs_text=True,
         examples=("/hint 优先排查缓存失效原因",), availability="running",
     ),
     CommandSpec("queue", "运行控制", "查看、发送或移除待发草稿", "queue [list|add <文本>|send [编号]|drop <编号>]",
@@ -310,12 +283,6 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("unpause", "运行控制", "继续已暂停任务", "unpause", availability="running"),
     CommandSpec("stop", "运行控制", "安全请求停止当前任务", "stop", availability="running"),
     CommandSpec(
-        "revoke", "运行控制", "撤销注册目标授权", "revoke <target_id>", availability="always",
-    ),
-    CommandSpec(
-        "grant", "运行控制", "恢复注册目标授权", "grant <target_id>", availability="always",
-    ),
-    CommandSpec(
         "help", "系统", "显示命令索引或某条命令详情", "help [命令]",
         aliases=("?",), availability="always",
     ),
@@ -325,9 +292,24 @@ COMMANDS: tuple[CommandSpec, ...] = (
     ),
 )
 
-CATEGORY_ORDER = ("任务", "研究", "工具", "并行任务", "工作区", "会话与模型", "设置", "交付", "运行控制", "系统")
-COMMAND_BY_NAME = {spec.name: spec for spec in COMMANDS}
-for _spec in COMMANDS:
+CATEGORY_ORDER = ("任务", "工具", "并行任务", "工作区", "会话与模型", "设置", "运行控制", "系统")
+# 旧输入仍可解析，不占用菜单、帮助索引和推荐位。
+_LEGACY = (
+    CommandSpec("approve", "设置", "调整动作审批", "approve <模式>", positional_choices=APPROVAL_CHOICES, needs_text=True),
+    CommandSpec("engagement", "任务", "历史记录", "engagement [操作]", aliases=("eng",)),
+    CommandSpec("grant", "运行控制", "恢复授权", "grant <ID>", needs_text=True),
+    CommandSpec("revoke", "运行控制", "撤销授权", "revoke <ID>", needs_text=True),
+    CommandSpec("footer", "设置", "底栏设置", "setup footer"),
+    CommandSpec("notify", "设置", "完成提醒", "setup notify"),
+)
+# 点击打开页面。写入、退出和切换模式等操作需要用户按 Enter 确认。
+PANEL_COMMANDS = frozenset({
+    "model", "tools", "skills", "setup", "role", "branch", "repo", "worktree", "diff",
+    "help", "status", "usage", "context", "history", "tasks", "jobs", "queue", "goal",
+    "schedule", "plan", "theme", "footer",
+})
+COMMAND_BY_NAME = {spec.name: spec for spec in (*COMMANDS, *_LEGACY)}
+for _spec in (*COMMANDS, *_LEGACY):
     for _alias in _spec.aliases:
         COMMAND_BY_NAME[_alias] = _spec
 
@@ -557,6 +539,10 @@ class SlashCommandCompleter(_Completer):
             return
         used = {arg.split("=", 1)[0] for arg in completed_args}
         for option in spec.options:
+            if spec.name == "tools":
+                running_tool = completed_args[:1] == ["run"] or command == "tool" and bool(completed_args)
+                if running_tool != (option.primary in {"--target", "--params", "--param"}):
+                    continue
             if not option.repeatable and any(flag in used for flag in option.flags):
                 continue
             if prefix and not any(flag.startswith(prefix) for flag in option.flags):
@@ -735,18 +721,7 @@ class EnhancedConsoleInput:
             self._interrupt_exit_armed = False
             if self._complete_before_submit():
                 return
-            self._home_animation = False
-            raw_text = self.buffer.text
-            value = self._paste_store.expand(raw_text)
-            self._paste_store.clear()
-            self.completer.remember(raw_text)
-            if self._handler is None:
-                event.app.exit(result=value)
-            else:
-                self.buffer.append_to_history()
-                self.buffer.reset()
-                self._scroll_to_latest()
-                self._queue.put_nowait(value)
+            self._submit_input(event.app)
 
         @bindings.add("c-q")
         def queue_followup(event):
@@ -1009,6 +984,18 @@ class EnhancedConsoleInput:
     def _context_view(self):
         """一帧内共享底栏快照，避免重复读取用量和 Worker 状态。"""
         return self._frame_context if self._frame_context is not None else self.context()
+
+    def fill_command(self, command: str) -> None:
+        """只向空输入框填入草稿，不提交，也不覆盖打开目录前的文字。"""
+        def fill() -> None:
+            if self.buffer.text:
+                self.show_notification("已保留输入框里的草稿", "清空后可重新选择命令")
+                return
+            self.buffer.insert_text(command)
+            self.app.invalidate()
+
+        if self.app.loop and self.app.loop.is_running():
+            self.app.loop.call_soon_threadsafe(fill)
 
     def show_update_notice(self, tag: str, command: str) -> None:
         """把后台检查结果交给界面线程绘制。"""
@@ -1660,14 +1647,15 @@ class EnhancedConsoleInput:
             try:
                 call = lambda: self._handler(text)
                 words = text.strip().lstrip("/").split(maxsplit=2)
-                command = words[0] if words else ""
+                command = words[0] if words else ("help" if text.strip() == "/" else "")
                 spec = find_command(command)
                 command = spec.name if spec is not None else command
-                # 模型表单暂时接管终端，结束后恢复同一内容区和未提交输入。
-                modal = command in {"model", "tools", "setup", "role", "branch", "repo", "worktree", "theme", "footer"} and not self.running()
-                if len(words) > 1 and words[0] in {"subworker", "subagent"}:
+                modal = command in PANEL_COMMANDS and (
+                    not self.running() or spec is not None and spec.availability == "always")
+                if command == "team":
+                    modal = words[1:2] == ["status"]
+                if len(words) > 1 and words[0] in {"subworker", "subagent"} and words[1] != "status":
                     modal = words[1] in {"grid", "list", "model", "thinking", "provider", "settings"}
-                modal = modal or (command == "plan" and not self.running())
                 keep = await run_in_terminal(call, in_executor=True) if modal else await run_in_executor_with_context(call)
                 if not keep:
                     self.app.exit()
@@ -1763,6 +1751,20 @@ class EnhancedConsoleInput:
             self.buffer.insert_text(" ")
         self.dismissed = not add_space
 
+    def _submit_input(self, app) -> None:
+        self._home_animation = False
+        raw_text = self.buffer.text
+        value = self._paste_store.expand(raw_text)
+        self._paste_store.clear()
+        self.completer.remember(raw_text)
+        if self._handler is None:
+            app.exit(result=value)
+        else:
+            self.buffer.append_to_history()
+            self.buffer.reset()
+            self._scroll_to_latest()
+            self._queue.put_nowait(value)
+
     def _complete_before_submit(self) -> bool:
         """选定斜杠命令按 Enter 时：无必填参数直接执行，仅必填参数命令补空格停留输入。"""
         items = self._items()
@@ -1772,18 +1774,36 @@ class EnhancedConsoleInput:
         if self.buffer.document.text_after_cursor:
             return False
         has_args = any(ch.isspace() for ch in text)
-        if not self._menu_navigated and (has_args or find_command(text)):
+        exact = find_command(text)
+        if not self._menu_navigated and exact and exact.needs_text:
+            self.buffer.insert_text(" ")
+            return True
+        if not self._menu_navigated and (has_args or exact):
             return False
         item = items[self._menu_selected]
         if text[len(text) + item.start_position:] == item.text:
             return False
         if not has_args:
             spec = find_command(item.text)
-            needs_required_arg = bool(spec and "<" in spec.usage.split(" ", 1)[-1] and not spec.usage.split(" ", 1)[-1].startswith("["))
+            needs_required_arg = bool(spec and spec.needs_text)
             self._accept_menu(add_space=needs_required_arg)
             return needs_required_arg
         self._accept_menu()
-        return True
+        return not self._opens_detail(text, item.text)
+
+    @staticmethod
+    def _opens_detail(text: str, choice: str) -> bool:
+        """只读参数行选中即打开，run、参数选项和写入动作只补全。"""
+        if choice.startswith("-"):
+            return False
+        tokens = text.split()
+        if not text[-1:].isspace():
+            tokens = tokens[:-1]
+        if not tokens:
+            return False
+        if tokens[0] in ("/skills", "/skill"):
+            return len(tokens) <= 2 and "list" not in tokens and choice != "list"
+        return len(tokens) == 1 and (tokens[0] == "/help" or tokens[0] == "/tools" and choice != "run")
 
     def _move(self, direction: int) -> None:
         items = self._items()
@@ -1826,7 +1846,13 @@ class EnhancedConsoleInput:
             def handle(event):
                 if event.event_type == MouseEventType.MOUSE_UP:
                     self._menu_selected = position
-                    self._accept_menu(add_space=True)
+                    spec = find_command(items[position].text)
+                    opens = not self.buffer.document.text_after_cursor and (
+                        (not arguments and spec and (spec.name in PANEL_COMMANDS or spec.name == "resume"))
+                        or (arguments and self._opens_detail(typed, items[position].text)))
+                    self._accept_menu(add_space=not opens)
+                    if opens:
+                        self._submit_input(self.app)
                 elif event.event_type in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
                     self._move(-1 if event.event_type == MouseEventType.SCROLL_UP else 1)
                 else:
@@ -1896,188 +1922,228 @@ class EnhancedConsoleInput:
         return result
 
 
-def select_option(title: str, choices: list[ChoiceSpec], *, subtitle: str = "", plain: bool = False) -> str | None:
-    """方框选择页；只返回选项标识，不执行任何操作。"""
+@dataclass(frozen=True)
+class SettingsRow:
+    """目录项的内容与动作分开，只有明确选择才会保存。"""
+    key: str
+    label: str
+    group: str = ""
+    detail: str = ""
+    value: Callable[[], str] | None = None
+    cycle: Callable[[], str] | None = None
+
+
+@dataclass
+class SettingsCursor:
+    """同一次打开设置期间，进入子页后保留分类、筛选和选中位置。"""
+    group: str = ""
+    query: str = ""
+    index: int = 0
+    notice: str = ""
+
+
+def select_option(title: str, choices: list[ChoiceSpec], *, subtitle: str = "", plain: bool = False,
+                  active: str = "", theme: str = "dark") -> str | None:
+    """复用设置页的搜索、分页和鼠标操作，只返回选项标识。"""
+    items = [SettingsRow(c.value, c.description or c.value) for c in choices]
+    index = next((i for i, c in enumerate(choices) if c.value == active), 0)
+    return select_settings(title, items, subtitle=subtitle, plain=plain, theme=theme,
+                           cursor=SettingsCursor(index=index))
+
+
+def select_settings(title: str, items: list[SettingsRow], *, subtitle: str = "", plain: bool = False,
+                    theme: str = "dark", cursor: SettingsCursor | None = None) -> str | None:
+    """普通目录按行选择。设置按分类浏览，输入时跨分类查找。"""
     from prompt_toolkit.application.current import get_app
     from prompt_toolkit.buffer import Buffer
+    from prompt_toolkit.document import Document
     from prompt_toolkit.key_binding import KeyBindings
     from prompt_toolkit.layout import HSplit, Window
-    from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
+    from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl, UIContent, UIControl
     from prompt_toolkit.layout.processors import BeforeInput
-    from .terminal import clean_text
+    from prompt_toolkit.mouse_events import MouseEventType
+    from .console_state import _cells, _fit_cells
+    from .model_picker_view import directory_header, padded
+    from .terminal import clean_text, _wrap
 
-    search = Buffer(multiline=False)
-    selection = [0]
+    state = cursor or SettingsCursor()
+    groups = list(dict.fromkeys(item.group for item in items if item.group))
+    if groups and state.group not in groups:
+        state.group = groups[0]
+    search = Buffer(document=Document(state.query, cursor_position=len(state.query)), multiline=False)
+    page = 1
+    keys = KeyBindings()
+
     def matches():
-        query = search.text.casefold().split()
-        return [c for c in choices if all(q in (c.value + " " + c.description).casefold() for q in query)]
-    def rows():
-        items = matches()
-        selection[0] = min(selection[0], max(0, len(items) - 1))
-        page = max(1, min(10, get_app().output.get_size().rows - 6 - len(subtitle.splitlines())))
-        start = max(0, selection[0] - page + 1)
-        result = []
-        for i, c in enumerate(items[start:start + page], start):
-            focused = i == selection[0]
-            style = ("reverse" if plain else "class:chosen") if focused else ""
-            result.extend([(style, f" {'›' if focused else ' '} {clean_text(c.description or c.value)}"), ("", "\n")])
-        if not items:
-            result.append(("class:dim", "  没有匹配项\n"))
-        result.append(("class:dim", "  ↑↓ 选择 · Enter 确认 · Esc 返回"))
-        return result
-    search.on_text_changed += lambda _: selection.__setitem__(0, 0)
-    bindings = KeyBindings()
-    @bindings.add("up")
-    def up(event):
-        selection[0] = max(0, selection[0] - 1)
-        event.app.invalidate()
-    @bindings.add("down")
-    def down(event):
-        selection[0] = min(max(0, len(matches()) - 1), selection[0] + 1)
-        event.app.invalidate()
-    @bindings.add("enter")
+        terms = search.text.casefold().split()
+        if not terms:
+            return [item for item in items if item.group == state.group] if groups else items
+        rows = []
+        for item in items:
+            content = " ".join((item.key, item.label, item.group, item.detail,
+                                item.value() if item.value else "")).casefold()
+            if all(term in content for term in terms):
+                rows.append(item)
+        return rows
+
+    def move(position):
+        state.index = max(0, min(len(matches()) - 1, position))
+        state.notice = ""
+
+    def switch(group):
+        state.group = group
+        search.text = ""
+        move(0)
+
+    def finish(result=None):
+        app = get_app()
+        if app.is_running and not app.is_done:
+            state.query = search.text
+            app.exit(result=result)
+
+    def activate():
+        rows = matches()
+        if not rows or get_app().is_done:
+            return
+        item = rows[state.index]
+        if item.cycle is None:
+            finish(item.key)
+            return
+        try:
+            updated = item.cycle()
+        except (OSError, ValueError) as exc:
+            state.notice = clean_text(str(exc))
+        else:
+            move(state.index)
+            state.notice = f"已保存 · {item.label} · {updated}"
+
+    class Choices(UIControl):
+        def create_content(self, width, height):
+            nonlocal page
+            page = max(1, height)
+            rows = matches()
+            start = max(0, min(len(rows) - page, state.index - page // 2))
+
+            def row(i):
+                if not rows:
+                    return [("class:dim", _fit_cells("  没有匹配项，试试更短的关键词", width))]
+                item = rows[start + i]
+                focus = start + i == state.index
+                style = "class:model.row" if focus else ""
+                badge = clean_text(item.value()) if item.value else ""
+                room = min(width // 2, _cells(badge))
+                label = item.label if not (groups and search.text) else f"{item.group} · {item.label}"
+                suffix = "  ›" if not item.cycle else "   "
+                left = padded(label, max(0, width - room - 6))
+                return [(style + " class:model.accent", " › " if focus else "   "),
+                        (style, left), (style + " class:model.accent", _fit_cells(badge, room)),
+                        (style + " class:dim", suffix)]
+            self.start = start
+            self.count = min(len(rows), page)
+            return UIContent(get_line=row, line_count=max(1, self.count), show_cursor=False)
+
+        def mouse_handler(self, event):
+            if event.event_type == MouseEventType.MOUSE_UP and 0 <= event.position.y < self.count:
+                move(self.start + event.position.y)
+                activate()
+            elif event.event_type in (MouseEventType.SCROLL_DOWN, MouseEventType.SCROLL_UP):
+                move(state.index + (1 if event.event_type == MouseEventType.SCROLL_DOWN else -1))
+            else:
+                return NotImplemented
+
+    state.index = max(0, min(state.index, len(matches()) - 1))
+    search.on_text_changed += lambda _: move(0)
+
+    @keys.add("up")
+    @keys.add("down")
+    @keys.add("pageup")
+    @keys.add("pagedown")
+    def navigate(event):
+        key = event.key_sequence[-1].key.value
+        move(state.index + {"up": -1, "down": 1, "pageup": -page, "pagedown": page}[key])
+
+    if groups:
+        @keys.add("left")
+        @keys.add("right")
+        @keys.add("tab")
+        @keys.add("s-tab")
+        def tab(event):
+            key = event.key_sequence[-1].key.value
+            if search.text and key in ("left", "right"):
+                if key == "left":
+                    search.cursor_left()
+                else:
+                    search.cursor_right()
+                return
+            delta = -1 if key in ("left", "s-tab") else 1
+            switch(groups[(groups.index(state.group) + delta) % len(groups)])
+
+        @keys.add(" ")
+        def space(event):
+            if search.text:
+                search.insert_text(" ")
+            else:
+                activate()
+
+    @keys.add("enter")
     def enter(event):
-        items = matches()
-        if items:
-            event.app.exit(result=items[selection[0]].value)
-    @bindings.add("escape")
-    @bindings.add("c-c")
-    @bindings.add("c-d")
-    def back(event):
-        event.app.exit(result=None)
+        activate()
+
+    def back():
+        if groups and search.text:
+            search.text = ""
+        else:
+            finish()
+
+    @keys.add("escape")
+    @keys.add("c-c")
+    @keys.add("c-d")
+    def cancel(event):
+        back()
+
+    def click(action):
+        def handle(event):
+            if event.event_type == MouseEventType.MOUSE_UP:
+                action()
+        return handle
+
+    def width():
+        return max(1, get_app().output.get_size().columns - 4)
+
+    def header():
+        count = len(matches())
+        return directory_header("◇", title, f"{state.index + 1 if count else 0}/{count}", width())
+
+    def tabs():
+        selected = [("class:model.accent", " 全部结果 ")] if search.text.strip() else []
+        return selected + [("class:model.row bold" if group == state.group and not selected else "class:dim",
+                             f" {group} ", click(lambda g=group: switch(g))) for group in groups]
+
+    def detail():
+        rows = matches()
+        text = state.notice or (rows[state.index].detail if rows else "清空搜索可返回分类")
+        return [("class:dim", _fit_cells(text, width()))]
+
+    def intro():
+        limit = max(1, get_app().output.get_size().rows // 4)
+        return [("class:dim", "\n".join(_wrap(subtitle, width()).splitlines()[:limit]))]
+
+    def hints():
+        label = " Esc 清空 " if groups and search.text else " Esc 返回 "
+        hint = "←→ 分类 · ↑↓ 选择 · Enter 修改" if groups else "↑↓ 选择 · Enter 打开 · 直接输入搜索"
+        return [("class:model.key", label, click(back)), ("class:dim", _fit_cells(hint, width() - _cells(label)))]
+
     control = BufferControl(buffer=search, input_processors=[BeforeInput(" 搜索 › ")])
-    heading = [Window(FormattedTextControl([("class:dim", clean_text(subtitle))]), dont_extend_height=True, wrap_lines=True)] if subtitle else []
-    body = HSplit([
-        *heading,
-        Window(control, height=1),
-        Window(FormattedTextControl(rows), dont_extend_height=True),
-    ])
-    return run_panel(_panel_app(body, title, bindings, control, plain=plain))
-
-
-def select_settings(
-    title: str,
-    items: list[tuple[str, str, Callable[[], str], Callable[[int], str] | None]],
-    *,
-    subtitle: str = "",
-    plain: bool = False,
-) -> str | None:
-    """OMP 风格单页双列设置面板：←/→/Space 原地循环切换，Enter 进入子项，Esc 关闭。
-
-    每项为 ``(key, label, get_value, cycle_fn)``；``cycle_fn is None`` 表示动作项（如打开模型面板）。
-    """
-    from prompt_toolkit.application.current import get_app
-    from prompt_toolkit.buffer import Buffer
-    from prompt_toolkit.key_binding import KeyBindings
-    from prompt_toolkit.layout import HSplit, Window
-    from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
-    from prompt_toolkit.layout.processors import BeforeInput
-    from .terminal import clean_text
-
-    search = Buffer(multiline=False)
-    selection = [0]
-    notice = [""]
-
-    def matches():
-        query = search.text.casefold().split()
-        return [
-            row for row in items
-            if all(q in (row[0] + " " + row[1] + " " + row[2]()).casefold() for q in query)
-        ]
-
-    def cycle(delta: int) -> None:
-        rows = matches()
-        if not rows:
-            return
-        key, label, _, cycler = rows[selection[0]]
-        if cycler is None:
-            return
-        notice[0] = f"✓ {label} → {cycler(delta)}"
-
-    def render_rows():
-        rows = matches()
-        selection[0] = min(selection[0], max(0, len(rows) - 1))
-        page = max(1, min(14, get_app().output.get_size().rows - 8))
-        start = max(0, selection[0] - page + 1)
-        result = []
-        for i, (key, label, get_val, cycler) in enumerate(rows[start:start + page], start):
-            focused = i == selection[0]
-            style = ("reverse" if plain else "class:chosen") if focused else ""
-            icon = "◆" if cycler is None else ("•" if focused else "○")
-            pointer = "›" if focused else " "
-            val = clean_text(get_val())
-            badge = f"[{val}]" if cycler is not None else f"{val} ›"
-            left = f" {pointer} {icon} {clean_text(label)}"
-            pad = max(2, 34 - len(left))
-            result.extend([
-                (style, left + (" " * pad)),
-                (style if focused else "class:dim", badge),
-                ("", "\n"),
-            ])
-        if not rows:
-            result.append(("class:dim", "  没有匹配设置项\n"))
-        if notice[0]:
-            result.extend([("", "\n"), ("class:dim", f"  {clean_text(notice[0])}\n")])
-        result.append(("class:dim", "  ↑↓ 选择 · ←/→/Space 原地切换 · Enter 进入 · Esc 关闭"))
-        return result
-
-    search.on_text_changed += lambda _: selection.__setitem__(0, 0)
-    bindings = KeyBindings()
-
-    @bindings.add("up")
-    def up(event):
-        selection[0] = max(0, selection[0] - 1)
-        event.app.invalidate()
-
-    @bindings.add("down")
-    def down(event):
-        selection[0] = min(max(0, len(matches()) - 1), selection[0] + 1)
-        event.app.invalidate()
-
-    @bindings.add("left")
-    def left(event):
-        cycle(-1)
-        event.app.invalidate()
-
-    @bindings.add("right")
-    def right(event):
-        cycle(1)
-        event.app.invalidate()
-
-    @bindings.add(" ")
-    def space(event):
-        if search.text:
-            search.insert_text(" ")
-        else:
-            cycle(1)
-            event.app.invalidate()
-
-    @bindings.add("enter")
-    def enter(event):
-        rows = matches()
-        if not rows:
-            return
-        key, _, _, cycler = rows[selection[0]]
-        if cycler is None:
-            event.app.exit(result=key)
-        else:
-            cycle(1)
-            event.app.invalidate()
-
-    @bindings.add("escape")
-    @bindings.add("c-c")
-    @bindings.add("c-d")
-    def back(event):
-        event.app.exit(result=None)
-
-    control = BufferControl(buffer=search, input_processors=[BeforeInput(" ◇ 过滤 › ")])
-    heading = [Window(FormattedTextControl([("class:dim", clean_text(subtitle))]), dont_extend_height=True, wrap_lines=True)] if subtitle else []
-    body = HSplit([
-        *heading,
-        Window(control, height=1),
-        Window(FormattedTextControl(render_rows), dont_extend_height=True),
-    ])
-    return run_panel(_panel_app(body, title, bindings, control, plain=plain))
+    parts = [Window(FormattedTextControl(header), height=1)]
+    if groups:
+        parts.append(Window(FormattedTextControl(tabs), height=1))
+    if subtitle:
+        parts.append(Window(FormattedTextControl(intro), dont_extend_height=True))
+    parts.extend([Window(control, height=1, style="class:model.search"), Window(Choices())])
+    if groups:
+        parts.append(Window(FormattedTextControl(detail), height=1))
+    parts.append(Window(FormattedTextControl(hints), height=1))
+    return run_panel(_panel_app(HSplit(parts), title, keys, control, expanded=True, plain=plain, theme=theme))
 
 
 def _panel_app(body, title: str, bindings, focused, *, completion_menu: bool = False, plain: bool = False,
@@ -2133,9 +2199,14 @@ def edit_field(title: str, default: str = "", *, secret: bool = False) -> str:
     @bindings.add("c-c")
     @bindings.add("c-d")
     def cancel(event):
-        event.app.exit(exception=KeyboardInterrupt())
-    return run_panel(_panel_app(HSplit([Window(control, height=1), Window(FormattedTextControl(
+        # 子应用与主界面共用 asyncio 循环，不能让 KeyboardInterrupt 逃出子任务。
+        event.app.exit(result=None)
+    result = run_panel(_panel_app(HSplit([Window(control, height=1), Window(FormattedTextControl(
         "Enter 保存 · Esc 取消"), height=1)]), title, bindings, control))
+    if result is None:
+        # 仅在同步调用方恢复原有取消语义。空字符串仍是合法输入。
+        raise KeyboardInterrupt
+    return result
 
 
 __all__ = [

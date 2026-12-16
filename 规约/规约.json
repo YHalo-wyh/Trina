@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.46",
-  "updated_at": "2026-11-28",
+  "product_version": "0.6.47",
+  "updated_at": "2026-12-16",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
   "verification_commands": {
@@ -34,13 +34,23 @@
       "id": "D-SPEC",
       "name": "机器可验证规约",
       "status": "complete",
-      "required_paths": ["规约/规约.md", "规约/规约.json", "scripts/verify_contract.py", "tests/test_contract.py"]
+      "required_paths": ["规约/README.md", "规约/规约.md", "规约/编程运行时.md", "规约/规约.json", "scripts/verify_contract.py", "tests/test_contract.py"]
     },
     {
       "id": "D-ADR",
       "name": "ADR 与前置调研",
       "status": "complete",
       "required_paths": [
+        "ADR/README.md",
+        "ADR/0051-console-command-routing.md",
+        "ADR/0052-tools-and-standard-skills.md",
+        "ADR/0053-coding-task-graph.md",
+        "ADR/0054-team-board-and-leases.md",
+        "ADR/0055-worker-tool-protocol.md",
+        "ADR/0056-worktree-and-acceptance.md",
+        "ADR/0057-recovery-and-delivery.md",
+        "ADR/0058-project-verification.md",
+        "ADR/0059-evidence-and-redaction.md",
         "design/README.md",
         "ADR/0001-brain-own-react-loop.md",
         "ADR/0002-text-json-action-protocol.md",
@@ -59,6 +69,19 @@
       "required_paths": [
         "AGENTS.md",
         "design/ai-rules.md",
+        "harness/README.md",
+        "harness/project-verification.md",
+        "harness/coding-verification.md",
+        "harness/evidence.md",
+        "harness/fixtures/team/plan.json",
+        "harness/fixtures/team/first.json",
+        "harness/fixtures/team/retry.json",
+        "docs/assets/coding/status.png",
+        "docs/assets/coding/setup.png",
+        "docs/assets/coding/tools.png",
+        "docs/assets/coding/skills.png",
+        "docs/assets/coding/retry.png",
+        "docs/assets/coding/accepted.png",
         "harness/harness-manifest.md",
         "docs/ARCHITECTURE.md",
         "docs/GUARDRAILS.md",
@@ -139,13 +162,13 @@
       "title": "品牌首页与可读终端输出",
       "priority": "P1",
       "status": "implemented",
-      "implementation": ["trina/banner.py", "trina/terminal.py", "trina/console_ui.py", "trina/console_state.py", "trina/config.py", "trina/output_styles.py", "trina/notifications.py", "trina/worker_roles.py", "trina/transcript.py", "trina/session.py", "trina/interactive.py", "trina/chat_store.py", "trina/brain/chat.py"],
+      "implementation": ["trina/logo.py", "trina/banner.py", "trina/terminal.py", "trina/console_ui.py", "trina/console_state.py", "trina/config.py", "trina/output_styles.py", "trina/notifications.py", "trina/worker_roles.py", "trina/transcript.py", "trina/session.py", "trina/interactive.py", "trina/chat_store.py", "trina/brain/chat.py"],
       "verification": ["V-CONTRACT", "V-TESTS"],
       "rules": [
         {
           "id": "TR-03-R01",
           "level": "MUST",
-          "statement": "首页必须用终端字符绘制 TRINA，并在窄宽终端保持可读且只在下方显示版本。",
+          "statement": "首页的终端字标和版本须在不同宽度下保持可读，纯文本轮廓不得超出可用列数。",
           "tests": ["tests.test_banner.BannerTests.test_plain_art_is_a_silhouette_that_fits_available_columns"]
         },
         {
@@ -774,6 +797,190 @@
           "level": "MUST",
           "statement": "真模型跑批必须提供 Ledger 与 Loop Guard 消融组合，并记录模型轮数、决策轮数、Token、耗时与重复探索率。",
           "tests": ["tests.test_live_batch.LiveSuiteTest.test_protocol_and_insight_ablation_configs_are_declared"]
+        }
+      ]
+    },
+    {
+      "id": "TR-25",
+      "title": "编程控制台与标准技能",
+      "priority": "P1",
+      "status": "implemented",
+      "implementation": ["trina/interactive.py", "trina/console_panels.py", "trina/console_ui.py", "trina/model_ui.py", "trina/ui_preferences.py", "trina/skills.py", "trina/tools/profile.py"],
+      "verification": ["V-CONTRACT", "V-TESTS"],
+      "rules": [
+        {
+          "id": "TR-25-R01",
+          "level": "MUST",
+          "statement": "状态页只读取编程状态，空会话可打开，显示型命令与修改型命令的鼠标行为须区分。",
+          "tests": ["tests.test_console_panels.ConsolePanelTests.test_status_stays_local_and_only_describes_coding", "tests.test_console_panels.ConsolePanelTests.test_mouse_opens_display_commands_but_never_starts_mutations"]
+        },
+        {
+          "id": "TR-25-R02",
+          "level": "MUST",
+          "statement": "支持回车进入、键盘与鼠标浏览，关闭嵌套页面后恢复原编辑器。",
+          "tests": ["tests.test_console_panels.ConsolePanelTests.test_keyboard_navigation_and_terminal_restore", "tests.test_console_panels.ConsolePanelTests.test_mouse_can_select_and_open_a_row_and_scroll_a_document", "tests.test_console_panels.ConsolePanelTests.test_enter_opens_status_and_returns_from_nested_usage_to_the_same_editor"]
+        },
+        {
+          "id": "TR-25-R03",
+          "level": "MUST",
+          "statement": "工具详情只读，填入命令只可使用空草稿。显式执行入口沿用原处理函数。",
+          "tests": ["tests.test_console_panels.ConsolePanelTests.test_tools_detail_never_executes_and_run_uses_existing_handler", "tests.test_console_panels.ConsolePanelTests.test_tool_draft_only_fills_an_empty_input_and_never_executes"]
+        },
+        {
+          "id": "TR-25-R04",
+          "level": "MUST",
+          "statement": "常用编程工具按本轮输入扩展，网页预览按需装配，导出声明遵守可见名单。",
+          "tests": ["tests.test_tool_profile.ToolProfileTests.test_code_extensions_follow_current_turn_without_changing_prefix", "tests.test_tool_profile.ToolProfileTests.test_browser_only_binds_for_web_or_preview", "tests.test_tool_profile.ToolProfileTests.test_schema_export_uses_same_allowlist"]
+        },
+        {
+          "id": "TR-25-R05",
+          "level": "MUST",
+          "statement": "按优先级发现 SKILL.md，支持标准目录、可选 YAML、UTF-8 BOM 和项目同名覆盖。",
+          "tests": ["tests.test_skills.SkillModuleTests.test_standard_skill_folders_bom_multiline_and_explicit_file", "tests.test_skills.SkillModuleTests.test_builtin_review_skill_can_be_overridden_by_a_project"]
+        },
+        {
+          "id": "TR-25-R06",
+          "level": "MUST",
+          "statement": "技能与参考文档按需读取，限制长度并拒绝目录外的文件，返回后可继续浏览。",
+          "tests": ["tests.test_skills.SkillModuleTests.test_env_and_project_skills_override_builtin_and_reject_traversal", "tests.test_skills.SkillModuleTests.test_standard_user_skill_no_header_empty_and_reference_limits", "tests.test_console_panels.ConsolePanelTests.test_skill_picker_reads_reference_and_returns_to_directory"]
+        },
+        {
+          "id": "TR-25-R07",
+          "level": "MUST",
+          "statement": "设置页支持分类、搜索和返回定位。取消嵌套输入后主编辑器继续处理命令，取消或保存失败时保留原配置。",
+          "tests": ["tests.test_console_panels.ConsolePanelTests.test_setup_cancel_context_returns_through_shared_loop_without_saving", "tests.test_console_panels.ConsolePanelTests.test_settings_tabs_mouse_search_and_return_position", "tests.test_console_panels.ConsolePanelTests.test_setup_supports_theme_aliases_and_failed_writes_leave_config_unchanged", "tests.test_model_context.ModelContextTests.test_setup_presets_and_custom_window_only_save_confirmed_changes"]
+        }
+      ]
+    },
+    {
+      "id": "TR-26",
+      "title": "编程团队的任务图与共享状态",
+      "priority": "P0",
+      "status": "implemented",
+      "implementation": ["trina/team.py", "trina/team_plan.py", "trina/team_board.py", "trina/team_console.py", "trina/tools/team.py"],
+      "verification": ["V-CONTRACT", "V-TESTS"],
+      "rules": [
+        {
+          "id": "TR-26-R01",
+          "level": "MUST",
+          "statement": "团队模式把普通目标交给编程团队。命令行目标可发起只读调研，角色的工具集合彼此隔离。",
+          "tests": ["tests.test_team.TeamIntegrationTests.test_slash_team_routes_plain_text_and_searches_real_repository", "tests.test_team.TeamIntegrationTests.test_cli_goal_and_read_only_evidence", "tests.test_team.BoardTests.test_private_registry"]
+        },
+        {
+          "id": "TR-26-R02",
+          "level": "MUST",
+          "statement": "拒绝无效路径、重复任务、未知依赖和依赖环。写计划缺少验收命令时拒绝启动。",
+          "tests": ["tests.test_team.BoardTests.test_validation_and_modes", "tests.test_team_protocol.TeamProtocolTests.test_plan_empty_or_invalid_before_valid"]
+        },
+        {
+          "id": "TR-26-R03",
+          "level": "MUST",
+          "statement": "在同一事务内检查并发、文件占用和关键路径优先级后发放租约。",
+          "tests": ["tests.test_team.BoardTests.test_atomic_claim_critical_path_slots_and_file_reservation"]
+        },
+        {
+          "id": "TR-26-R04",
+          "level": "MUST",
+          "statement": "取消或交还后，原租约不能再提交。回收过期执行或验收时须保留有效产物，拒绝迟到和部分交付。",
+          "tests": ["tests.test_team.BoardTests.test_release_and_cancel_are_fenced", "tests.test_team.BoardTests.test_recover_expired_writer_and_reviewer_reject_duplicate_and_partial"]
+        },
+        {
+          "id": "TR-26-R05",
+          "level": "MUST",
+          "statement": "约定按版本提交并在验收时发布。定向消息只交给收件任务，依赖方基于通过的版本启动。",
+          "tests": ["tests.test_team.BoardTests.test_memory_cas_and_inbox_isolation", "tests.test_team.TeamIntegrationTests.test_failed_check_blocks_downstream_resume_from_same_base"]
+        }
+      ]
+    },
+    {
+      "id": "TR-27",
+      "title": "Worker 执行、集成与故障恢复",
+      "priority": "P0",
+      "status": "implemented",
+      "implementation": ["trina/team.py", "trina/team_agent.py", "trina/team_git.py", "trina/team_board.py", "trina/tools/team.py"],
+      "verification": ["V-CONTRACT", "V-TESTS"],
+      "rules": [
+        {
+          "id": "TR-27-R01",
+          "level": "MUST",
+          "statement": "原生调用按 ID 关联回执，拒绝重复 ID、无效依赖与混合结束请求。",
+          "tests": ["tests.test_team_protocol.TeamProtocolTests.test_native_ids_arguments_and_long_results", "tests.test_team_protocol.TeamProtocolTests.test_duplicate_id_and_malformed_text_never_execute", "tests.test_team_protocol.TeamProtocolTests.test_invalid_batch_dependency_and_mixed_finish"]
+        },
+        {
+          "id": "TR-27-R02",
+          "level": "MUST",
+          "statement": "协议回退限于首次动作前，传输重试不得重复执行已提交的写操作。",
+          "tests": ["tests.test_team_protocol.TeamProtocolTests.test_auto_falls_back_before_first_tool_only", "tests.test_team_protocol.TeamProtocolTests.test_transport_retry_does_not_repeat_write", "tests.test_team_protocol.TeamProtocolTests.test_json_mode_never_executes_native_calls"]
+        },
+        {
+          "id": "TR-27-R03",
+          "level": "MUST",
+          "statement": "超出步数或停滞预算必须停止。调研缺少读取证据、复核未明确批准、交付不完整均不可通过。",
+          "tests": ["tests.test_team_protocol.TeamProtocolTests.test_alternating_stalls_and_step_budget", "tests.test_team_protocol.TeamProtocolTests.test_review_needs_approval_and_explore_needs_reads", "tests.test_team_protocol.TeamProtocolTests.test_malformed_and_partial_calls_cannot_approve_work"]
+        },
+        {
+          "id": "TR-27-R04",
+          "level": "MUST",
+          "statement": "拒绝脏仓库与越界写入，分段读取和编辑不能悄悄覆盖过期内容。",
+          "tests": ["tests.test_team.TeamIntegrationTests.test_dirty_project_and_out_of_scope_edits", "tests.test_team.TeamIntegrationTests.test_team_file_read_pagination_and_stale_edit"]
+        },
+        {
+          "id": "TR-27-R05",
+          "level": "MUST",
+          "statement": "每份补丁在独立工作树验收。摘要变化或独立审查拒绝时不得推进集成版本。",
+          "tests": ["tests.test_team.TeamIntegrationTests.test_changed_patch_and_negative_independent_review_are_rejected", "tests.test_team.TeamIntegrationTests.test_parallel_git_and_independent_review"]
+        },
+        {
+          "id": "TR-27-R06",
+          "level": "MUST",
+          "statement": "集成基线变化后须检查实际读集与声明写集，拒绝依赖过时输入的补丁。",
+          "tests": ["tests.test_team.TeamIntegrationTests.test_outdated_read_does_not_promote_otherwise_clean_patch"]
+        },
+        {
+          "id": "TR-27-R07",
+          "level": "MUST",
+          "statement": "验收失败保留回执并阻塞下游。恢复沿用原检查命令，重试通过后才解锁下游。",
+          "tests": ["tests.test_team.TeamIntegrationTests.test_failed_check_blocks_downstream_resume_from_same_base"]
+        },
+        {
+          "id": "TR-27-R08",
+          "level": "MUST",
+          "statement": "全部通过的写计划须能导出总补丁，原分支和项目文件保持原样，验收可追溯。",
+          "tests": ["tests.test_team.TeamIntegrationTests.test_parallel_git_and_independent_review", "tests.test_team.TeamIntegrationTests.test_failed_check_blocks_downstream_resume_from_same_base"]
+        }
+      ]
+    },
+    {
+      "id": "TR-28",
+      "title": "项目验证工作单与证据交接",
+      "priority": "P1",
+      "status": "implemented",
+      "implementation": ["scripts/project_verification.py", "scripts/verify_contract.py"],
+      "verification": ["V-CONTRACT", "V-TESTS"],
+      "rules": [
+        {
+          "id": "TR-28-R01",
+          "level": "MUST",
+          "statement": "工作单绑定仓库、编号和输入文件，拒绝仓库外路径、复制错位和并发写入。",
+          "tests": ["tests.test_project_verification.ProjectVerificationTests.test_rejects_a_work_order_copied_under_another_id_and_outside_paths", "tests.test_project_verification.ProjectVerificationTests.test_concurrent_writer_cannot_mutate_work_order"]
+        },
+        {
+          "id": "TR-28-R02",
+          "level": "MUST",
+          "statement": "预检只读，实际执行持锁复查输入与计划。拒绝输入漂移、无效预算和重复轮次。",
+          "tests": ["tests.test_project_verification.ProjectVerificationTests.test_rejects_drift_and_invalid_plan_before_execution", "tests.test_project_verification.ProjectVerificationTests.test_preflight_is_read_only_and_run_rechecks_bound_inputs", "tests.test_project_verification.ProjectVerificationTests.test_reserves_once_and_keeps_full_result_after_reopen"]
+        },
+        {
+          "id": "TR-28-R03",
+          "level": "MUST",
+          "statement": "超时消耗已登记轮次，检查途中输入变化须使通过结果失效。",
+          "tests": ["tests.test_project_verification.ProjectVerificationTests.test_timeout_consumes_round_without_refuting_premise", "tests.test_project_verification.ProjectVerificationTests.test_changes_during_run_invalidate_a_passing_result", "tests.test_project_verification.ProjectVerificationTests.test_check_runner_passes_timeout_and_preserves_partial_output"]
+        },
+        {
+          "id": "TR-28-R04",
+          "level": "MUST",
+          "statement": "带证据的证否不得被改写或静默重试。报告须区分尚未落盘、内容过期与原有人工记录。",
+          "tests": ["tests.test_project_verification.ProjectVerificationTests.test_refuted_premise_cannot_be_overwritten_or_silently_retried", "tests.test_project_verification.ProjectVerificationTests.test_index_distinguishes_unwritten_result_and_stale_passing_result", "tests.test_project_verification.ProjectVerificationTests.test_manual_report_is_preserved_and_other_work_orders_are_listed"]
         }
       ]
     }

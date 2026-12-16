@@ -155,8 +155,9 @@ def select_tool(entries: list[ToolCatalogEntry], *, plain: bool = False) -> Tool
                              cursor_position=Point(x=0, y=selected), show_cursor=False)
 
         def mouse_handler(self, event):
-            if event.event_type == MouseEventType.MOUSE_UP:
+            if event.event_type == MouseEventType.MOUSE_UP and 0 <= event.position.y < len(visible):
                 choose_row(event.position.y)
+                get_app().exit(result=visible[selected])
             elif event.event_type in (MouseEventType.SCROLL_UP, MouseEventType.SCROLL_DOWN):
                 choose_row(selected + (-1 if event.event_type == MouseEventType.SCROLL_UP else 1))
             else:

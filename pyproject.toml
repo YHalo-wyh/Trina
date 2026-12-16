@@ -1,6 +1,6 @@
 [project]
 name = "trina"
-version = "0.6.46"
+version = "0.6.47"
 description = "Trina · 本地 Coding Agent 运行时（pi 底座）"
 requires-python = ">=3.10"
 dependencies = [

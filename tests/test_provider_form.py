@@ -61,7 +61,7 @@ class ProviderFormTests(unittest.TestCase):
                 def capture(_):
                     screen = editor.app.renderer.last_rendered_screen
                     if screen:
-                        captured.append(screen.data_buffer[5][width - 2].char)
+                        captured.append(screen.data_buffer[5][width - 1].char)
                 editor.app.after_render += capture
                 pipe.send_text("\x03")
                 editor.run()

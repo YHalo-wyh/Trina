@@ -1,6 +1,20 @@
 # 架构与模块契约
 
-决策流程及每一步的设计理由详见[《设计决策》](设计决策/设计决策.md)。该文按实际执行顺序展开输入输出、规则、替代方案、失败分支和验证依据；本页保留总体模块契约。系统提示词与 Commander 情报部分于 2026-11-11 对照实现核对。
+当前编程流程的设计理由、备选方案和验证方法见 [ADR-0051 至 0059](../ADR/README.md)。输入与状态边界见[编程运行时规约](../规约/编程运行时.md)。按步骤操作见[项目级 Harness](../harness/README.md)。更早的任务引擎记录保留在[设计决策](设计决策/设计决策.md)。
+
+## 编程请求如何执行
+
+[![Commander 规划任务，CodeTeam 调度三类 Worker，TeamBoard 记录依赖、共享约定、消息与验收结果。](assets/trina-architecture.png)](assets/trina-architecture.svg)
+
+一次 `/team` 运行对应一个 `run_id` 和一张任务图。Commander 根据目标和仓库文件索引生成计划，也可以用 `--plan` 直接载入[任务清单](CODE_TEAM.md#指定任务图)。`needs` 指明必须通过验收的前置任务，`files` 划定写入范围，`watch` 订阅共享约定。
+
+图中按职责分组。计划只需指定调研（`explore`）或开发（`write`），调度器在每项结果提交后分配验收角色（`review`）。[并发配置](../trina/team_plan.py)将三类角色分别限制为 3、2、1 项，合计最多同时运行 4 项。实际数量取决于就绪任务、文件占用和 `--workers` 设置。
+
+控制台先在本地解析命令。`console_ui.COMMANDS` 提供名称、用法、参数补全和可用时机。`interactive.Console.handle` 负责分发，阅读页由 `console_panels.show_page` 展示。打开 `/status` 只读当前项目和会话快照。切到 `/diff` 后才经 `workspace_git` 请求差异，`/tools run` 复用原有工具执行链。非交互终端输出文本。
+
+普通消息由 `ChatAgent` 进入模型对话。编程工具集合由 `tools.profile` 按本轮输入选择。技能目录由 `skills.discover_skills` 发现，`/skills` 和 `read_skill` 复用相同的文件读取与路径检查。浏览技能不会触发脚本。
+
+`/team` 使用 [CodeTeam](../trina/team.py) 和 [TeamBoard](../trina/team_board.py)。调度器按依赖、文件范围和并发上限发放租约。Worker 各自有独立工作树与模型会话。共享约定先作为提案随产物提交，验收通过后再和集成版本一起更新。租约过期、取消或过时的提交无法推进任务。验收失败的任务保留反馈，依赖它的任务等待。详见[并发、重试和恢复](CODE_TEAM.md#调度和验收)。
 
 ## V2：统一 Agent Runtime 与事件驱动任务层
 
@@ -236,7 +250,11 @@ Commander 通过 `trina/capabilities/catalog.py` 发现统一能力；`broker.py
 
 ## 10. 本地编程协作
 
-[![普通对话的工具调用和团队的任务分配、补丁验收与共享状态](assets/trina-architecture.png)](assets/trina-architecture.svg)
+[![任务调度、调研与开发、独立验收、解锁下游和失败重试。验收记录关联到任务和审计日志。](assets/trina-workflow.png)](assets/trina-workflow.svg)
+
+任务板按依赖把任务从 `pending` 转为 `ready`。Worker 认领后进入 `running`，提交结果后进入 `submitted`，由另一名执行者认领并转入 `reviewing`。调研结论必须经独立模型会话复核。写任务在最新集成提交上应用补丁并执行 `--check`，指定 `--review` 时还要通过模型复核。
+
+只有 `accepted` 会解锁下游。验收退回的任务标为 `changes_requested`，反馈与上一次失败的回执供重试使用。全部任务通过且集成提交有变化时，Trina 导出从 `base` 到 `head` 的总补丁。报告与状态快照按运行编号保存，详见[从结论查到证据](CODE_TEAM.md#从结论查到证据)。
 
 `trina team` 与控制台 `/team` 共用 `team.CodeTeam`。前者由 `cli.cmd_team` 同步运行，后者由 `team_console.TeamConsole` 在后台运行。控制台在启动时复制模型配置。切换角色、恢复普通对话或退出团队模式时清除后续任务的验收命令。旧 Swarm 检查点与编程任务板相互独立。命令、示例和故障恢复见[编程协作指南](CODE_TEAM.md)。
 

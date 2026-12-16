@@ -5,6 +5,8 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
+from .ui_theme import THEME_ALIASES, THEME_LABELS
+
 
 @dataclass(frozen=True)
 class Preference:
@@ -15,9 +17,13 @@ class Preference:
     integer: bool = False
 
     def encode(self, value: str | bool | int) -> str:
+        if self.field == "output_palette":
+            return THEME_ALIASES.get(str(value), str(value))
         return ("on" if value else "off") if type(value) is bool else str(value)
 
     def decode(self, value: str) -> str | bool | int:
+        if self.field == "output_palette":
+            value = self.encode(value)
         if value not in dict(self.choices):
             raise ValueError(f"{self.label}可选值 {' / '.join(key for key, _ in self.choices)}")
         if self.choices == TOGGLE:
@@ -27,6 +33,7 @@ class Preference:
 
 TOGGLE = (("on", "开启"), ("off", "关闭"))
 PREFERENCES = {
+    "theme": Preference("输出配色", "output_palette", tuple(THEME_LABELS.items())),
     "footer": Preference("底栏密度", "status_line_preset", (("default", "均衡"), ("compact", "精简"),
                                                              ("full", "完整"), ("custom", "自定义字段"))),
     "separator": Preference("底栏分隔符", "status_line_separator", (("dot", "圆点"), ("pipe", "竖线"), ("slash", "斜杠"))),

@@ -353,8 +353,8 @@ def render_tool_call_fragments(tool: str, params: dict[str, Any], *, status: str
 
 
 def _cells(text: str) -> int:
-    """工具窗口与会话视口使用同一显示列宽。"""
-    return len(text) if text.isascii() else get_cwidth(text)
+    """与折行和 prompt_toolkit 一样逐字符计宽，变体选择符不单独占列。"""
+    return len(text) if text.isascii() else sum(_char_width(ch) for ch in text)
 
 
 def _wrap_clean_line(text: str, width: int) -> list[str]:

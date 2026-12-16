@@ -283,14 +283,9 @@ class ModelManager:
                 if selected == "providers":
                     self.pick_provider()
                 elif selected == "context":
-                    value = self.ask("上下文窗口（auto / 500K / 1M / Token 整数）", str(self.config.llm.context_window or "auto"))
-                    self.set_context_window(value)
+                    self.choose_context()
                 elif selected == "reasoning":
-                    from .llm.reasoning import reasoning_support
-                    support = reasoning_support(self.config.llm)
-                    level = self.choose("思考强度", [ChoiceSpec(x, ("● " if x == self.config.llm.reasoning_effort else "  ") + support.label(x)) for x in support.levels], subtitle=self.config.llm.model)
-                    if level:
-                        self.set_reasoning(level)
+                    self.choose_reasoning()
                 elif selected == "add":
                     self.add()
                 elif selected == "edit":
@@ -309,6 +304,40 @@ class ModelManager:
                 notice = str(exc)
             except KeyboardInterrupt:
                 continue
+
+    def choose_context(self) -> None:
+        """常用窗口直接选择，自定义输入可取消，原值不重复写入。"""
+        from .model_context import parse_context_window
+
+        llm = self.config.llm
+        options = (("auto", "自动 · 跟随模型"), ("500K", "500K"), ("1M", "1M"))
+        choices = [ChoiceSpec(key, ("◆ " if llm.context_window == parse_context_window(key) else "  ") + label)
+                   for key, label in options]
+        choices.append(ChoiceSpec("custom", "自定义 Token 数…"))
+        while True:
+            value = self.choose("上下文窗口", choices,
+                                subtitle=f"当前 {llm.effective_context_window:,} Token · 仅调整本地上下文预算")
+            if value == "custom":
+                try:
+                    value = self.ask("自定义窗口（如 256K、1.5M 或 Token 整数）")
+                except KeyboardInterrupt:
+                    continue
+                if not value:
+                    continue
+            if value and llm.context_window != parse_context_window(value):
+                self.set_context_window(value)
+            return
+
+    def choose_reasoning(self) -> None:
+        from .llm.reasoning import reasoning_support
+
+        llm = self.config.llm
+        support = reasoning_support(llm)
+        choices = [ChoiceSpec(x, ("◆ " if x == llm.reasoning_effort else "  ") + support.label(x))
+                   for x in support.levels]
+        level = self.choose("思考强度", choices, subtitle=llm.model)
+        if level and level != llm.reasoning_effort:
+            self.set_reasoning(level)
 
     def set_reasoning(self, level: str) -> None:
         from .llm.reasoning import reasoning_support
@@ -443,19 +472,17 @@ class ModelManager:
         return self._backend_for(item).check_connectivity()[1]
 
     def test_model(self, item: ProviderProfile) -> str:
-        from .model_probe import probe_provider_model
+        """验证当前表单里的模型，完整的流式与工具检查留给独立的体检按钮。"""
         item.validate()
         backend = self._backend_for(item)
-        report = probe_provider_model(
-            backend,
-            provider_id=item.id,
-            base_url=item.base_url,
-            model=item.model,
-            api=item.api,
-            context_window=item.context_window,
-            check_catalog=False,
-        )
-        return report.format_brief()
+        reply = backend.complete("Reply with OK.", "OK", max_tokens=128)
+        if reply.ok and reply.text.strip():
+            return f"模型验证通过 · {item.model}"
+        detail = reply.error or "模型未返回文本"
+        key = backend.api_key()
+        if key:
+            detail = detail.replace(key, "<redacted>")
+        return f"模型验证失败 · {detail}"
 
     def check_model(self, item: ProviderProfile) -> str:
         """Saturn 风格全维度能力体检（连通性/目录 + SSE/TTFT + Native Tools + 思考链 + 排障建议）。"""

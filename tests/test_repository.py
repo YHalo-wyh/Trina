@@ -77,6 +77,19 @@ class RepositoryTests(unittest.TestCase):
         self.assertIn("-first", self.git("diff").data["output"])
         self.assertIn("+second", self.git("diff").data["output"])
 
+    def test_diff_shortcut_uses_git_and_keeps_staged_and_unstaged_separate(self):
+        self.commit_base()
+        self.write("main.py", "stage_this\n")
+        self.assertTrue(self.git("stage", paths=["main.py"]).ok)
+        self.write("main.py", "worktree_only\n")
+        with patch.object(self.console, "_page") as page:
+            self.console.handle("/diff main.py")
+            self.assertIn("+worktree_only", page.call_args.kwargs["sections"][0][1])
+            self.console.handle("/diff --staged main.py")
+            self.assertIn("+stage_this", page.call_args.kwargs["sections"][0][1])
+            self.assertNotIn("worktree_only", page.call_args.kwargs["sections"][0][1])
+        self.assertEqual(self.backend.calls, 0)
+
     def test_unstage_before_first_commit_keeps_the_file(self):
         self.write("first.txt", "keep\n")
         self.assertTrue(self.git("stage", paths=["first.txt"]).ok)

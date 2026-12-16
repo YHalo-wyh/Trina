@@ -13,6 +13,27 @@ from trina.providers import ProfileStore, ProviderProfile
 
 
 class ModelContextTests(unittest.TestCase):
+    def test_setup_presets_and_custom_window_only_save_confirmed_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cfg = TrinaConfig()
+            cfg.llm.base_url = "https://api.deepseek.com/v1"
+            store = ProfileStore(Path(directory) / "providers.json")
+            choices = iter(["500K", "500K", "custom", "auto", None])
+            changes = []
+            manager = ModelManager(cfg, emit=lambda _: None, store=store,
+                                   choose=lambda *args, **kwargs: next(choices),
+                                   ask=lambda _: "750K", reload=lambda: changes.append(cfg.llm.context_window))
+            for expected in (500_000, 500_000, 750_000, 0, 0):
+                manager.choose_context()
+                self.assertEqual(cfg.llm.context_window, expected)
+                self.assertEqual(ProfileStore(store.path).profiles[cfg.llm.profile].context_window, expected)
+            self.assertEqual(changes, [500_000, 750_000, 0])
+            manager.choose = lambda *args, **kwargs: "custom"
+            manager.ask = lambda _: "invalid"
+            with self.assertRaises(ValueError):
+                manager.choose_context()
+            self.assertEqual(ProfileStore(store.path).profiles[cfg.llm.profile].context_window, 0)
+
     def test_deepseek_and_confirmed_million_models(self):
         for model in ("deepseek-chat", "DeepSeek V4.1 Flash Max", "deepseek-v4-pro"):
             self.assertEqual(LLMConfig(model=model).effective_context_window, 1000000)

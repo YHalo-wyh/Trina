@@ -1,0 +1,32 @@
+{
+  "steps": [
+    {
+      "match": "\"id\": \"core\", \"role\": \"write\"",
+      "response": "{\"tool\":\"write\",\"params\":{\"path\":\"core.py\",\"content\":\"def default(): return 1\\n\"}}"
+    },
+    {
+      "match": "\"id\": \"core\", \"role\": \"write\"",
+      "response": "{\"summary\":\"默认值已改为 1\",\"partial\":false}"
+    },
+    {
+      "match": "\"id\": \"cli\", \"role\": \"write\"",
+      "response": "{\"tool\":\"write\",\"params\":{\"path\":\"cli.py\",\"content\":\"from core import default\\nprint(default())\\n\"}}"
+    },
+    {
+      "match": "\"id\": \"cli\", \"role\": \"write\"",
+      "response": "{\"summary\":\"接入默认值函数\",\"partial\":false}"
+    },
+    {
+      "match": "\"id\": \"docs\", \"role\": \"write\"",
+      "response": "{\"tool\":\"write\",\"params\":{\"path\":\"docs.py\",\"content\":\"HELP = \\\"Default: 1\\\"\\n\"}}"
+    },
+    {
+      "match": "\"id\": \"docs\", \"role\": \"write\"",
+      "response": "{\"summary\":\"补充默认值示例\",\"partial\":false}"
+    },
+    {
+      "match": "\"role\": \"review\"",
+      "response": "{\"approved\":true,\"summary\":\"复核通过\"}"
+    }
+  ]
+}

@@ -183,8 +183,23 @@ def show_plan_review(review: PlanReview, *, plain: bool = False, theme: str = "d
     def width() -> int:
         return max(1, get_app().output.get_size().columns - 4)
 
+    def click(action: str):
+        from prompt_toolkit.mouse_events import MouseEventType
+
+        def handle(event):
+            if event.event_type == MouseEventType.MOUSE_UP:
+                if action in {"up", "down"}:
+                    delta = 1 if action == "down" else -1
+                    selected[0] = (selected[0] + delta) % len(review.options)
+                else:
+                    choice = f"choose:{selected[0] + 1}" if action == "choose" else action
+                    get_app().exit(result=choice or None)
+            else:
+                return NotImplemented
+        return handle
+
     def content():
-        fragments: list[tuple[str, str]] = []
+        fragments = []
         for heading, text in review.panel_sections():
             if fragments:
                 fragments.append(("", "\n\n"))
@@ -193,14 +208,23 @@ def show_plan_review(review: PlanReview, *, plain: bool = False, theme: str = "d
             fragments.append(("", "\n\n"))
             for index, option in enumerate(review.options):
                 style = "class:chosen" if index == selected[0] else ""
-                fragments.append((style, f" {'>' if compatible else '›'} {index + 1}. {clean_text(option)}\n"))
+                fragments.append((style, f" {'>' if compatible else '›'} {index + 1}. {clean_text(option)}\n",
+                                  click(f"choose:{index + 1}")))
         return fragments
 
     def footer():
         pairs = ([('Enter', '回答'), ('↑↓', '选择'), ('Esc', '取消')] if review.question else
                  [('E', '编辑目标'), ('F', '添加意见'), ('Esc', '返回')] if review.split_preview else
                  [('C', '确认入队'), ('S', '保存草稿'), ('E', '编辑目标'), ('F', '添加意见'), ('Esc', '返回')])
-        return key_hints(pairs, width())
+        actions = {"C": "confirm", "S": "save", "E": "edit", "F": "feedback",
+                   "Enter": "choose", "↑↓": "down", "Esc": ""}
+        result = []
+        handler = None
+        for style, text in key_hints(pairs, width()):
+            if text in actions:
+                handler = click(actions[text])
+            result.append((style, text, handler) if style and handler else (style, text))
+        return result
 
     bindings = KeyBindings()
 
@@ -240,7 +264,7 @@ def show_plan_review(review: PlanReview, *, plain: bool = False, theme: str = "d
     def cancel(event):
         event.app.exit(result=None)
 
-    title = Window(FormattedTextControl(lambda: [("class:title", _fit_cells(" PLAN REVIEW · " + review.task, width()))]), height=1)
+    title = Window(FormattedTextControl(lambda: [("class:title", _fit_cells(" 计划审阅 · " + review.task, width()))]), height=1)
     content_window = Window(FormattedTextControl(content), wrap_lines=True, always_hide_cursor=True)
     footer_window = Window(FormattedTextControl(footer), height=1, wrap_lines=False)
     rule = "-" if compatible else "─"

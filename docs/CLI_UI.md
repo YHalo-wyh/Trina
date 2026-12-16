@@ -27,17 +27,71 @@ python -m trina console --plain
 
 终端宽度至少为 47 列时显示完整字标，25 至 46 列时保留睡莲和版本号，更窄时只显示 `TRINA` 和版本号。设置 `ui.motion` 为 `reduced` 或 `none` 可关闭首页动画。
 
-模型与连接状态在输入底栏显示；默认 full trust 不展示审批或范围提示。完整命令说明保留在 `/help`，当前信任模式可用 `/guard summary` 查看。
+## 用键盘或鼠标打开命令
 
-输入 `/` 会在输入框下方打开命令菜单，最近执行的命令排在前面。可以按命令名、别名、缩写或中文说明搜索。↑↓ 浏览，PgUp / PgDn 翻页，Tab 填入选项并继续补全参数。用鼠标点击也可以填入，Esc 收起，Ctrl+Space 打开或重新显示菜单。
+输入 `/` 或按 Ctrl+K 打开菜单。输入命令名或中文用途筛选，↑↓ 选择，PgUp / PgDn 翻页。命令索引和 `/help` 共用一份目录。正在运行任务时，菜单会优先显示此时可用的操作。
 
-Enter 会提交已经写完整的命令。输入 `/` 或只写了命令缩写时，第一次 Enter 填入高亮命令，第二次才提交。对完整命令的参数可以继续照常输入，按 Tab 选择子命令、选项、已有连接或其他当前可补全的值。参数候选也可按说明搜索，例如在 `/help ` 后输入「供应商」。含空格的连接名会自动加引号。
+- **打开页面**　输入 `/sta`，按一次 Enter 就打开 `/status`。点击菜单里的页面名称也能打开。用 Tab 可以只补全，继续填写参数。
+- **补充文字**　选中 `/btw`、`/boost` 或 `/hint` 后，光标会停在命令后面，等你填入问题或任务。点击新建会话或退出等命令也只会填入，按 Enter 才执行。
+- **阅读内容**　↑↓ 或滚轮逐行查看，PgUp / PgDn 翻页，Home / End 到开头或末尾。底部的按钮可以直接点击，也可以用 ←→ 或 Tab 选择，再按 Enter 打开。Esc 返回。重定向和普通输入保留文本输出。
+- **查看进度**　`/status` 展示当前目录、分支、模型、上下文和会话用量。有待办、后台作业或团队时，会列出相应的进度。点「刷新」获取新快照，点「看改动」打开 Git 差异。按 Esc 回到状态页。
 
-菜单根据空闲或运行状态显示当前可用命令。常用操作有独立图标，例如 `◉ /status` 查看状态、`↶ /resume` 恢复历史会话、`▷ /play` 开始任务。彩色终端用柔和的颜色区分命令类别，宽屏页眉同时显示类别名称。命令、帮助文档和补全共用同一份命令目录。
+### 工具目录和调用
+
+`/tools` 或 Alt+T 打开工具目录。可以搜索名称、用途和参数，也可以按来源、可见性或类别筛选。● 表示当前模型可见，○ 表示按需隐藏，! 表示当前不可用。选择一项查看完整参数、可见原因和本次会话的调用统计。点「填入命令，返回编辑」会把调用格式放回空输入框。补齐参数后按 Enter 才执行，已有的输入会保留。
+
+```text
+/tools workspace_search
+/tools run workspace_search --param query=AgentRuntime
+/tools --all --json
+```
+
+第一行只看参数，第二行才调用工具，第三行列出完整注册表。旧的 `/tool <名称> [选项]` 仍按原语义执行。终端脚本继续用 `trina tool` 和 `trina tools`。
+
+### 复用已有技能
+
+打开 `/skills code-review` 可以直接阅读[内置代码审查技能](../skills/code-review/SKILL.md)，它还带有[边界用例清单](../skills/code-review/references/checklist.md)。
+
+已有技能可以按原样放进项目，例如 `.agents/skills/review/SKILL.md`。添加一个技能只需要一个目录和一个 Markdown 文件。
+
+```markdown
+---
+name: review
+description: 检查代码改动有没有覆盖边界情况
+---
+
+先读本次改动和相关测试。逐条列出缺少的用例，注明文件和行号。
+检查表见 [参考文档](references/checklist.md)。
+```
+
+`/skills` 打开目录，输入关键词搜索。回车或点击名称看正文，再点「参考文档」选择文件。可直接输入 `/skills list review`、`/skills review` 或 `/skills review references/checklist.md`。原来的 `/skill` 仍可识别。
+
+同名技能取优先级最高的一份，从高到低依次查找以下位置。
+
+1. `TRINA_SKILL_DIRS` 指定的路径。可以指向技能集合、单个技能目录或入口文件 `SKILL.md`。Windows 用 `;` 分隔，Linux 和 macOS 用 `:` 分隔。
+2. 当前目录的 `.trina/skills`、`.agents/skills`、`.claude/skills`、`.codex/skills`。
+3. 用户的 `~/.trina/skills`、`~/.agents/skills`。
+4. 随 Trina 安装的技能。
+
+例如要在 PowerShell 里复用个人技能目录，在启动 Trina 之前运行 `$env:TRINA_SKILL_DIRS = "$HOME/.codex/skills"`。目录索引读取文件开头的 YAML 和参考文档名。支持 UTF-8 BOM、多行简介和附加元数据。查看技能不会执行脚本，也不会因为元数据改变工具权限。若想让模型使用它，在消息里说「用 review 技能检查当前改动」。
 
 ## 控制台设置
 
-空闲时输入 `/setup`，用方向键或搜索选择设置项。模型与供应商、思考强度和上下文窗口沿用供应商配置。界面可设置输出配色、底栏密度和分隔符、上下文指示条、完成与错误提醒，以及命令菜单图标。
+### 设置面板
+
+空闲时输入 `/setup`，按回车进入。点顶部的分类或按左右键、Tab 切换。直接输入关键词可以跨分类查找。按上下键或滚轮选择项目，右边显示当前值，底部说明选中项的作用。
+
+![Trina 设置面板，模型、界面、通知三类设置共用搜索框](assets/coding/setup.png)
+
+| 分类 | 可以调整的内容 | 快捷入口 |
+| --- | --- | --- |
+| 模型 | 切换和管理供应商、设置上下文窗口、思考强度和断连重试次数 | `/setup model`、`/setup context`、`/setup reasoning` |
+| 界面 | 配色、菜单图标、底栏密度、分隔符和上下文指示条 | `/setup theme`、`/setup footer` |
+| 通知 | 分别控制完成提醒和错误提醒 | `/setup notify on`、`/setup error-notify off` |
+
+点击或按 Enter 修改选中项。开关立即保存，带箭头的项目打开选择页。按 Esc 返回时保留之前的分类和搜索结果。有搜索词时，第一次 Esc 清空搜索，再按一次返回对话。
+
+要改上下文预算，可直接选择自动、500K、1M，或点「自定义 Token 数」输入整数或带 K、M 的值。自定义输入框内按 Esc、Ctrl+C 或 Ctrl+D 只取消本次输入。返回后仍可继续选择，原窗口值保持不变。
 
 例如 `/setup theme contrast` 切换高对比配色，`/setup footer compact` 精简底栏，`/setup icons off` 关闭命令图标。界面偏好立即生效，默认保存在 `~/.trina/ui-preferences.sqlite3`。可用 `TRINA_HOME` 切换保存目录，显式 `--config` 和 `--set` 仍可定义启动时使用的界面设置。`/theme saturn` 切换到 Saturn 皮肤，见 [Saturn 皮肤](#saturn-皮肤2026-12-09)。
 
@@ -48,9 +102,8 @@ Ctrl+C 进入退出清理时，先停止任务、调度器和 Subworker，并唤
 | 操作 | 输入 | 展示与行为 |
 |---|---|---|
 | 开始对话 | 直接输入问题 | 底部区分等待模型、思考、回复和工具执行；工具开始后显示 `↳ 第 N 步 · 读取文件` 等小字，工具结束即清除；正文与工具结果各自保留在内容区 |
-| 完整任务 | `/play` 或 `/run <target>` | 显示任务开始信息、逐步结果及结束工作台；配置和执行规则沿用原入口 |
-| 运行状态 | `/status` 或空行 | 显示运行、暂停、停止中或待审批；可查看最近步骤和耗时 |
-| 工作台 | `/board` | 空闲时显示已有状态；运行中可用，尚未取得完整状态时展示当前任务摘要 |
+| 编程状态 | `/status` | 查看当前会话和项目的快照，跳转到用量、任务、后台或差异 |
+| 查看改动 | `/diff`、`/diff --staged` | 查看未暂存或已暂存的差异，可以在后面指定文件。新建且未跟踪的文件请用 `/repo` 查看 |
 | 任务清单 | `/tasks` 或 `/todo` | 查看会话完整清单；复杂多步任务执行时，固定卡片实时显示进行中、待处理和阻塞项 |
 | 人工补充 | 运行中输入文字并按 Enter，或用 `/hint <文本>` | Enter 留为草稿，`/hint` 在下个决策点送达 |
 | 历史对话 | `/resume`、`/resume list`、`/resume last`、`/resume <编号或ID>` | 搜索已保存的聊天，运行中可预览，空闲时可切换 |
@@ -103,7 +156,7 @@ ui:
   motion: full # reduced / none 关闭首页动画
 ```
 
-`/setup footer compact|default|full` 保存本机默认值，`/footer compact|default|full` 用于临时切换。CLI 也可用 `--set ui.status_line_preset=compact`，环境变量支持 `TRINA_UI_STATUS_LINE_PRESET` 等标量字段。
+`/setup footer compact|default|full` 保存本机默认值。CLI 也可用 `--set ui.status_line_preset=compact`，环境变量支持 `TRINA_UI_STATUS_LINE_PRESET` 等标量字段。
 
 旧的 `binary` 角色名仅用于兼容历史会话，不再提供专用工具。
 
@@ -124,7 +177,7 @@ ui:
 | 操作 | 命令 |
 | --- | --- |
 | 只读调研 | `/team 查找项目配置的加载顺序` |
-| 一次性修改并独立复核 | `/team 修复金额舍入 --review --check python -m unittest` |
+| 一次性修改并独立复核 | `/team 给任务调度器补并发测试 --review --check python -m unittest tests.test_team.BoardTests` |
 | 执行 JSON 计划 | `/team plan ../team-plan.json --check python -m unittest` |
 | 查看或清除验收命令 | `/team check`、`/team check off` |
 | 查看当前或指定批次 | `/team status`、`/team status <运行编号>` |
@@ -150,7 +203,7 @@ ui:
 
 `/plan split <工程任务>` 预览代码维护、文档和离线测试的分工。模型按交付物推断分支数量，给出每项的前置依赖、交付物和委派理由。Trina 校验分支 ID 和依赖关系，展示可立即并行的分支及后续依赖层。各分支只依赖其明确列出的前置项。`/plan show` 重看分工，预览仅显示在控制台。
 
-后台终端作业或子 Worker 到达终态时，主会话显示对应任务和状态，并按 `/notify` 设置发出界面提醒。通知只进入操作界面。
+后台终端作业或子 Worker 到达终态时，主会话显示对应任务和状态，并按 `/setup notify` 设置发出界面提醒。通知只进入操作界面。
 
 ## 历史对话（2026-11-13）
 
@@ -166,7 +219,7 @@ ui:
 
 ## 固定底栏与过程排版
 
-内容区区分三类信息：用户输入以「你」标识；工具结果显示在各自的窗口内，Shell 卡片把命令放在 `Output` 线上方，把输出放在下方，分隔线直接连接两侧边框；普通说明与最终回答直接排版，支持段落、列表和代码块。正式输出先清除终端控制字符，再进行 Markdown 排版，关闭终端超链接。回答不附加会话 ID、轮次、未指定目标、零发现、零 Flag、检查项与假设统计；需要检查任务事实时使用 `/status` 或 `/board`。
+内容区区分三类信息：用户输入以「你」标识；工具结果显示在各自的窗口内，Shell 卡片把命令放在 `Output` 线上方，把输出放在下方，分隔线直接连接两侧边框；普通说明与最终回答直接排版，支持段落、列表和代码块。正式输出先清除终端控制字符，再进行 Markdown 排版，关闭终端超链接。要查看当前项目和任务进度，打开 `/status`。
 
 输入区上方保留一行低亮度活动状态。请求发出时显示「请求模型」，收到响应头后显示「等待输出」；只有实际收到推理增量才显示星形「思考中」，正文增量到达后显示「正在回复」。等待超过 15 秒时显示「等待供应商响应」与耗时。工具准备与处理、整理结果、等待重试、等待审批、暂停和停止分别显示对应状态。空闲时停止变化。供应商实际返回的推理字段以低亮度「◌ 思考中 / ◇ 思考」独立块流式展示，正文和工具结果各用自己的块；不从输出推测或编造未返回的思考。工具动作中的简短说明仍标为「思考摘要」。仅返回推理字段、没有正式输出的模型响应按失败处理，其已返回用量仍被统计。
 
@@ -180,19 +233,9 @@ ui:
 
 缓存命中率按已报告缓存字段的请求计算：累计缓存读取 Token ÷ 这些请求的累计总输入 Token。OpenAI 兼容与 Responses 的输入总量包含缓存部分，缓存读写作为子集保留；Anthropic 的普通输入、缓存读和缓存写相加后得到总输入。缓存 Token 不再次加入会话总量，零分母不生成百分比。协议字段依据见 [OpenAI 缓存文档](https://developers.openai.com/api/docs/guides/prompt-caching)和 [Anthropic 缓存用量说明](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#tracking-cache-performance)。
 
-## 工作台数据如何阅读
+## 模型选择与设置
 
 `/model`、`/models` 或 `Alt+P` 打开模型目录。宽屏左侧列出连接、模型数及未连接的供应商，右侧显示模型列表。窄屏按方向键在两个列表之间切换。`●` 标记当前使用的模型，`▸` 标记焦点；F1 查看按键说明。目录在后台从已配置的供应商读取，F5 刷新。空搜索时用 ←→ 切换分栏，Tab / Shift+Tab 切换连接，Alt+←/→ 切换筛选，↑↓ 预览模型详情，Enter 应用，Esc 返回。按 `F2` 或输入 `/model settings` 进入供应商管理，可在表单里编辑名称、地址、Key、模型与备注。Key 默认遮挡，表单内可显隐，并有连通测试和模型验证按钮。Tab 切换字段，Ctrl+S 保存，Esc 取消。完整行为见 [模型管理](MODELS.md)。
-
-工作台的流程行标出当前记录的阶段，不把阶段位置换算为完成百分比。阶段可以因预算推进，因此“进入验证阶段”不能解释为已经获得验证结果。
-
-步数取 `RunState.counters.steps`，避免把同一步的工具日志和决策记录重复计数。最近动作从工具记录中筛选，决策记录不会把真正的最近工具挤出列表。
-
-覆盖栏使用“获准检查 / 未覆盖”。当前控制器在放行时写 `executed`，可能随后被人工拒绝或执行失败，因此界面明确提示“获准记录不等于执行完成”。这次修改纠正展示用语，底层覆盖生命周期问题仍见 [OQ-01](course/open-questions.md)。
-
-“标记已验证”统计发现自身状态，最终任务结论单独显示。查看结论时仍需要结合证据和审计，不把发现数量、阶段或模型回复当作确认依据。结果卡片同时显示工作目录、状态文件和审计路径，方便查找原件。
-
-运行中的 `/board` 优先展示当前会话；当任务尚未返回完整状态时，显示当前目标和最近一步，不回退展示上一轮任务。完整任务与聊天会话的假设台账按状态对象对应，避免将另一段聊天中的假设混入任务结果。
 
 ## 输入与显示边界
 
@@ -214,7 +257,7 @@ trina report rebuild --state runs/<swarm-id>/swarm.json
 
 ## 项目 Goal 与定时启动
 
-`/goal set <文本>` 保存当前项目目标，`/goal show` 查看，`/goal clear` 清除。也可以直接输入 `/goal <文本>`。后续 `/run`、`/play` 未带 `--goal` 时沿用；任务运行中修改会在下一决策点生效，并使修改前尚未提交的模型候选失效。Goal 只描述任务成果，不扩大目标范围或动作权限。
+`/goal set <文本>` 保存当前项目目标，`/goal show` 查看，`/goal clear` 清除。也可以直接输入 `/goal <文本>`。运行中的任务在下一个决策点读取新目标。
 
 `/schedule add --at +10m --target 127.0.0.1` 创建一次性任务；`/schedule list` 查看，`/schedule cancel <ID>` 取消尚未启动的任务。`scheduled` 和 `schedualed` 是同一命令的别名。控制台打开时，调度器等当前任务空闲后启动；需要关闭控制台后继续等待时，在另一个终端运行 `trina schedule run`。崩溃时已经处于 running 的任务标记为 interrupted，不自动重放。
 
@@ -231,7 +274,7 @@ python -m trina watch <run_id>
 
 - [terminal.py](../trina/terminal.py)：卡片、消息、首页、步骤和审批渲染，以及显示宽度和颜色判断。
 - [interactive.py](../trina/interactive.py)：输入分发、当前任务选择、回复和状态展示。
-- [board.py](../trina/board.py)：从已有运行状态构造只读工作台；与多 Agent 共享黑板无关。
+- [console_panels.py](../trina/console_panels.py) 提供全屏阅读与页面导航。[交互回归](../tests/test_console_panels.py) 覆盖鼠标、键盘和纯文本输出。
 - [test_terminal_ui.py](../tests/test_terminal_ui.py)：覆盖 20/40/64/88/120 列窗口、颜色与纯文本、缺少 rich、控制字符、步骤统计、台账隔离、审批超时、命令错误及重定向监视。
 
 执行验证：
@@ -276,9 +319,7 @@ F2 可暂时关闭鼠标接管，使用终端自带的选取与复制，再按 F
 
 工具清单和界面显示 `read`、`write`、`edit`、`bash`、`shell`，工具执行失败显示 `Error`。旧会话和调用仍可使用 `workspace_read`、`workspace_write`、`workspace_edit`、`terminal_exec`，权限规则和审计沿用原标识。
 
-`/tools` 或 `Alt+T` 打开工具控制中心。左侧按当前可见、按需隐藏、不可用、类别和来源筛选。Tab 切换筛选，↑↓ 浏览结果。搜索覆盖公开与内部名称、说明、参数和来源，列表中用 `●` 标记可见工具，`○` 标记隐藏工具，`!` 标记不可用工具。宽屏在列表右侧显示详情预览，较小的窗口在列表下方显示摘要。按 Enter 把完整参数、可见性解析和会话统计写到主会话。`/tools --all --json` 等显式 CLI 形式继续可用于脚本。
-
-`/repo` 提供仓库状态、Diff、历史、暂存、提交和显式远端同步；`/branch` 管理本地分支，`/worktree` 管理独立工作目录。创建 worktree 后当前会话不自动换目录，文件操作传绝对路径，命令使用 `shell.working_directory`。`/theme` 切换 trina/contrast/mono 语义配色。`ui.completion_notify` 默认开启：Agent 一轮或后台任务完成后，主界面右上短时显示通知；Kitty、WezTerm、iTerm2、Ghostty 和 Warp 等支持通知协议的终端同时收到 OSC 99/9，其他终端回退 BEL。重定向输出保持纯净，`/notify on|off|test` 可切换或验证。
+`/repo` 提供仓库状态、Diff、历史、暂存、提交和显式远端同步；`/branch` 管理本地分支，`/worktree` 管理独立工作目录。创建 worktree 后当前会话不自动换目录，文件操作传绝对路径，命令使用 `shell.working_directory`。`/setup theme` 切换配色。`ui.completion_notify` 默认开启：Agent 一轮或后台任务完成后，主界面右上短时显示通知；Kitty、WezTerm、iTerm2、Ghostty 和 Warp 等支持通知协议的终端同时收到 OSC 99/9，其他终端回退 BEL。重定向输出保持纯净，`/setup notify on|off` 可切换通知。
 
 这些工具属于当前持久 Agent 会话；单次 `trina tool terminal_*` 不持有作业，不用于跨命令启动和查询后台程序。
 
