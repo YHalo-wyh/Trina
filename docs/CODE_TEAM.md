@@ -19,11 +19,11 @@ trina team run --goal "给任务调度器补一组并发上限测试并更新控
 
 Commander 依据目标和基线文件索引的前 1200 项生成计划。省略 `--check` 时只允许调研。写任务必须提供一条检查命令，`--check` 后面的所有参数都会传给该命令。选择能验证整个集成版本的检查，每份补丁都要单独通过它。彼此依赖且无法独立通过检查的修改应放在同一个任务里。
 
-工作树隔离 Git 文件和索引。检查在本机运行，仍能访问本机资源。只在信任项目及其检查脚本时运行。Worker 没有终端或递归委派工具。文件操作经过工具注册表，Git 与检查命令经过 `run_external`、护栏和审计。受限配置拒绝创建工作树时，本次任务会停止并保留原因。
+工作树隔离 Git 文件和索引。检查在启动 Trina 的环境中运行，拥有该进程可用的系统权限。只在信任项目及其检查脚本时运行。Worker 没有终端或递归委派工具。文件操作经过工具注册表，Git 与检查命令经过 `run_external`、护栏和审计。受限配置拒绝创建工作树时，本次任务会停止并保留原因。详见[编程任务的隔离范围](GUARDRAILS.md#编程任务的隔离范围)。
 
 ## 指定任务图
 
-[![就绪任务并行执行，调研结论和代码补丁分别验收。验收通过后解锁下游，失败可单项重试。](assets/trina-workflow.png)](assets/trina-workflow.svg)
+[![Commander、CodeTeam 和三组 Worker 从拆解任务到逐项验收，共用一张 TeamBoard。](assets/trina-architecture.png)](assets/trina-architecture.svg)
 
 以 Trina 自己的调度器为例。先让 `inspect` 查清并发上限，验收通过后，`tests` 补测试，`docs` 更新说明。后两项修改不同文件，可以并行。它们订阅同一条 `worker-limits` 约定，各自提交补丁，逐份验收。
 

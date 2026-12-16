@@ -6,6 +6,8 @@
 
 [![Commander 规划任务，CodeTeam 调度三类 Worker，TeamBoard 记录依赖、共享约定、消息与验收结果。](assets/trina-architecture.png)](assets/trina-architecture.svg)
 
+从上往下看，Commander 描述任务之间的关系，CodeTeam 决定此刻能分配哪些任务。三组 Worker 与任务板之间的双向箭头表示读取上下文和提交结果。TeamBoard 从创建任务图开始就参与调度。
+
 一次 `/team` 运行对应一个 `run_id` 和一张任务图。Commander 根据目标和仓库文件索引生成计划，也可以用 `--plan` 直接载入[任务清单](CODE_TEAM.md#指定任务图)。`needs` 指明必须通过验收的前置任务，`files` 划定写入范围，`watch` 订阅共享约定。
 
 图中按职责分组。计划只需指定调研（`explore`）或开发（`write`），调度器在每项结果提交后分配验收角色（`review`）。[并发配置](../trina/team_plan.py)将三类角色分别限制为 3、2、1 项，合计最多同时运行 4 项。实际数量取决于就绪任务、文件占用和 `--workers` 设置。
@@ -64,6 +66,17 @@ flowchart TB
     EVAL --> AGENT
     LAB -.-> EVAL
 ```
+
+## 单次 Run 执行流程
+
+[![单次 Run 的两条反馈路径。工具返回回执，收尾检查返回证据缺口。预检拒绝或任务结束时，流程转入结果汇总。](assets/trina-run.png)](assets/trina-run.svg)
+
+1. [命令行入口](../trina/cli.py)解析 `trina run` 的配置与目标。执行对象来自 `--target` 或 `--range`。两者都无法提供执行对象时，命令在创建 Run 前返回。
+2. [任务入口](../trina/brain/agent.py)建立运行目录、事件库和审计日志。预检拒绝时记录 `blocked`，跳过模型请求。
+3. [AgentRuntime](../trina/brain/runtime.py)按轮请求模型。工具请求经过校验，结果按调用 ID 回到对话。模型请求结束时，仍缺少的必要证据会进入下一轮。步数、时间和停止信号也可以结束循环。
+4. 任务状态记录完成情况，结论记录证据支持的判断。终端展示结果，CLI 默认生成 Markdown 和 HTML 报告。用 `--no-report` 可跳过这一步。
+
+工具请求、执行和返回过程可沿[事件时间线](EVENTS.md#事件溯源原理)回看。任务快照、事件流和审计日志各有用途。重放事件不会再次运行工具。
 
 ## 2. 单步数据流
 
@@ -250,7 +263,11 @@ Commander 通过 `trina/capabilities/catalog.py` 发现统一能力；`broker.py
 
 ## 10. 本地编程协作
 
-[![任务调度、调研与开发、独立验收、解锁下游和失败重试。验收记录关联到任务和审计日志。](assets/trina-workflow.png)](assets/trina-workflow.svg)
+[![协作设计中的模式选择、任务分派、Worker 消息、共享状态和验收反馈。](assets/trina-workflow.png)](assets/trina-workflow.svg)
+
+图中间是当前 `/team` 的团队路径。用户通过命令选择模式。图中的轻量 Subagent 表示一种委派设计，`/subagent` 作为兼容别名会进入团队模式。图中「未通过」表示将反馈交回处理，具体重试规则见下文。
+
+共享状态按用途分为五类。`TeamBoard` 保存任务状态、已接受的约定及来源、消息和验收信息。补丁、报告等文件保存在运行目录或报告目录，任务记录保存关联信息。图中的五个标签表示数据用途，不代表五个独立服务。
 
 任务板按依赖把任务从 `pending` 转为 `ready`。Worker 认领后进入 `running`，提交结果后进入 `submitted`，由另一名执行者认领并转入 `reviewing`。调研结论必须经独立模型会话复核。写任务在最新集成提交上应用补丁并执行 `--check`，指定 `--review` 时还要通过模型复核。
 

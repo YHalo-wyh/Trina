@@ -1,29 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="918" viewBox="0 0 1440 918" role="img" aria-labelledby="title desc" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
-  <title id="title">一个 Commander，三类 Worker，一张任务图</title>
-  <desc id="desc">Commander 将编程目标拆成任务图，CodeTeam 依照依赖和文件范围调度。调研、开发、验收三类 Worker 通过 TeamBoard 共享进度和约定，保留执行证据。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1558" viewBox="0 0 1080 1558" role="img" aria-labelledby="title desc" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, WenQuanYi Zen Hei, sans-serif">
+  <title id="title">一个 Commander，三组 Worker</title>
+  <desc id="desc">从 /team 目标开始，Commander 拆解，CodeTeam 调度，调研和开发提交给独立验收。TeamBoard 全程记录任务，最后导出报告与补丁。</desc>
+  <!-- 分组矢量源图。导出命令：rsvg-convert -w 2160 -o trina-architecture.png trina-architecture.svg -->
   <defs>
-    <marker id="b" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#216581" d="M0 0L10 5 0 10Z"/></marker>
-    <marker id="p" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#6b459b" d="M0 0L10 5 0 10Z"/></marker>
-    <marker id="g" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#206759" d="M0 0L10 5 0 10Z"/></marker>
-    <marker id="n" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#8b8490" d="M0 0L10 5 0 10Z"/></marker>
+  <g id="lily">
+    <path fill="#EDE4FF" d="M8 0h1v1H8Z"/>
+    <path fill="#B794F6" d="M2 1h1v1H2ZM14 1h1v1H14Z"/>
+    <path fill="#E4D4FF" d="M8 2h1v1H8ZM7 3h1v1H7ZM9 3h1v1H9ZM3 4h1v1H3ZM7 4h1v1H7ZM9 4h1v1H9ZM13 4h1v1H13ZM2 5h1v1H2ZM4 5h1v1H4ZM7 5h1v1H7ZM9 5h1v1H9ZM12 5h1v1H12ZM14 5h1v1H14ZM0 6h1v1H0ZM5 6h1v1H5ZM7 6h1v1H7ZM9 6h1v1H9ZM11 6h1v1H11ZM16 6h1v1H16ZM0 7h1v1H0ZM5 7h2v1H5ZM10 7h2v1H10ZM16 7h1v1H16Z"/>
+    <path fill="#F2E6FF" d="M8 3h1v1H8ZM8 4h1v1H8Z"/>
+    <path fill="#B482FF" d="M3 5h1v1H3ZM13 5h1v1H13ZM3 6h2v1H3ZM12 6h2v1H12ZM1 7h1v1H1ZM3 7h2v1H3ZM12 7h2v1H12ZM15 7h1v1H15ZM1 8h2v1H1ZM6 8h1v1H6ZM10 8h1v1H10ZM14 8h2v1H14ZM1 12h4v1H1ZM12 12h4v1H12Z"/>
+    <path fill="#FFF2D6" d="M8 5h1v1H8ZM8 6h1v1H8ZM7 7h1v1H7ZM9 7h1v1H9ZM7 8h1v1H7ZM9 8h1v1H9Z"/>
+    <path fill="#FFFFFF" d="M8 7h1v1H8ZM8 8h1v1H8Z"/>
+    <path fill="#7E3FF2" d="M3 8h3v1H3ZM11 8h3v1H11ZM4 9h9v1H4ZM5 13h7v1H5Z"/>
+    <path fill="#4E2299" d="M2 9h2v1H2ZM13 9h2v1H13ZM4 10h9v1H4ZM6 15h5v1H6Z"/>
+  </g>
   </defs>
-  <rect x="0" y="0" width="1440" height="918" rx="0" fill="#faf7f0" stroke="none" stroke-width="1.6"/>
-  <circle cx="1340" cy="95" r="49" fill="#302442"/>
-  <g transform="translate(1306 63) scale(4)">
-    <g id="lily">
-      <path fill="#EDE4FF" d="M8 0h1v1H8Z"/>
-      <path fill="#B794F6" d="M2 1h1v1H2ZM14 1h1v1H14Z"/>
-      <path fill="#E4D4FF" d="M8 2h1v1H8ZM7 3h1v1H7ZM9 3h1v1H9ZM3 4h1v1H3ZM7 4h1v1H7ZM9 4h1v1H9ZM13 4h1v1H13ZM2 5h1v1H2ZM4 5h1v1H4ZM7 5h1v1H7ZM9 5h1v1H9ZM12 5h1v1H12ZM14 5h1v1H14ZM0 6h1v1H0ZM5 6h1v1H5ZM7 6h1v1H7ZM9 6h1v1H9ZM11 6h1v1H11ZM16 6h1v1H16ZM0 7h1v1H0ZM5 7h2v1H5ZM10 7h2v1H10ZM16 7h1v1H16Z"/>
-      <path fill="#F2E6FF" d="M8 3h1v1H8ZM8 4h1v1H8Z"/>
-      <path fill="#B482FF" d="M3 5h1v1H3ZM13 5h1v1H13ZM3 6h2v1H3ZM12 6h2v1H12ZM1 7h1v1H1ZM3 7h2v1H3ZM12 7h2v1H12ZM15 7h1v1H15ZM1 8h2v1H1ZM6 8h1v1H6ZM10 8h1v1H10ZM14 8h2v1H14ZM1 12h4v1H1ZM12 12h4v1H12Z"/>
-      <path fill="#FFF2D6" d="M8 5h1v1H8ZM8 6h1v1H8ZM7 7h1v1H7ZM9 7h1v1H9ZM7 8h1v1H7ZM9 8h1v1H9Z"/>
-      <path fill="#FFFFFF" d="M8 7h1v1H8ZM8 8h1v1H8Z"/>
-      <path fill="#7E3FF2" d="M3 8h3v1H3ZM11 8h3v1H11ZM4 9h9v1H4ZM5 13h7v1H5Z"/>
-      <path fill="#4E2299" d="M2 9h2v1H2ZM13 9h2v1H13ZM4 10h9v1H4ZM6 15h5v1H6Z"/>
-    </g>
+  <rect x="0" y="0" width="1080" height="1558" rx="0" fill="#191919" stroke="none" stroke-width="2"/>
+  <g id="heading">
+  <use xlink:href="#lily" transform="translate(44 42) scale(4)"/>
+  <text x="137" y="56" font-size="21" text-anchor="start" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">TRINA   /   01   TEAM</text>
+  <text x="135" y="108" font-size="43" text-anchor="start" fill="#EDF5FF" font-weight="bold">一个 Commander，三组 Worker</text>
+  <path d="M40 137H1040" stroke="#394149" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   </g>
   <defs>
-    <g id="worker1" shape-rendering="crispEdges">
+<g id="worker1" shape-rendering="crispEdges">
       <path fill="#b595e9" d="M8 1h2v4H8z M7 0h4v2H7z"/>
       <path fill="#7754ae" d="M0 7h2v5H0z M16 7h2v5h-2z M5 13h8v3H5z M3 15h12v2H3z M2 16h14v2H2z"/>
       <path fill="#b595e9" d="M4 4h10v1h2v8h-2v1H4v-1H2V5h2z"/>
@@ -32,7 +32,7 @@
       <path fill="#fffefa" d="M5 8h2v3H5z M11 8h2v3h-2z"/>
       <path fill="#b595e9" d="M7 15h4v1h-1v1H8v-1H7z"/>
     </g>
-    <g id="worker2" shape-rendering="crispEdges">
+<g id="worker2" shape-rendering="crispEdges">
       <path fill="#b595e9" d="M3 1h2v4H3z M13 1h2v4h-2z M2 0h2v2H2z M14 0h2v2h-2z"/>
       <path fill="#7754ae" d="M0 7h2v5H0z M16 7h2v5h-2z M5 13h8v3H5z M3 15h12v2H3z M2 16h14v2H2z"/>
       <path fill="#b595e9" d="M4 4h10v1h2v8h-2v1H4v-1H2V5h2z"/>
@@ -42,7 +42,7 @@
       <path fill="#b595e9" d="M7 15h4v1h-1v1H8v-1H7z"/>
       <path fill="#fffefa" d="M1 8h1v2H1z M16 8h1v2h-1z"/>
     </g>
-    <g id="worker3" shape-rendering="crispEdges">
+<g id="worker3" shape-rendering="crispEdges">
       <path fill="#b595e9" d="M3 0h2v2h2v2H3z M13 0h2v4h-4V2h2z"/>
       <path fill="#7754ae" d="M0 7h2v5H0z M16 7h2v5h-2z M5 13h8v3H5z M3 15h12v2H3z M2 16h14v2H2z"/>
       <path fill="#b595e9" d="M4 4h10v1h2v8h-2v1H4v-1H2V5h2z"/>
@@ -52,7 +52,7 @@
       <path fill="#b595e9" d="M7 15h4v1h-1v1H8v-1H7z"/>
       <path fill="#fffefa" d="M3 12h2v1H3z M13 12h2v1h-2z"/>
     </g>
-    <g id="worker4" shape-rendering="crispEdges">
+<g id="worker4" shape-rendering="crispEdges">
       <path fill="#76bcdd" d="M4 3h2V1h6v2h2v1H4z"/>
       <path fill="#317898" d="M0 7h2v5H0z M16 7h2v5h-2z M5 13h8v3H5z M3 15h12v2H3z M2 16h14v2H2z"/>
       <path fill="#76bcdd" d="M4 4h10v1h2v8h-2v1H4v-1H2V5h2z"/>
@@ -61,7 +61,7 @@
       <path fill="#fffefa" d="M4 8h3v2H4z M11 8h3v2h-3z M8 11h2v1H8z"/>
       <path fill="#76bcdd" d="M7 15h4v1h-1v1H8v-1H7z"/>
     </g>
-    <g id="worker5" shape-rendering="crispEdges">
+<g id="worker5" shape-rendering="crispEdges">
       <path fill="#76bcdd" d="M6 1h2v2h2V1h2v3H6z M5 0h2v1H5z M11 0h2v1h-2z"/>
       <path fill="#317898" d="M0 7h2v5H0z M16 7h2v5h-2z M5 13h8v3H5z M3 15h12v2H3z M2 16h14v2H2z"/>
       <path fill="#76bcdd" d="M4 4h10v1h2v8h-2v1H4v-1H2V5h2z"/>
@@ -71,7 +71,7 @@
       <path fill="#76bcdd" d="M7 15h4v1h-1v1H8v-1H7z"/>
       <path fill="#fffefa" d="M1 8h1v2H1z M16 8h1v2h-1z"/>
     </g>
-    <g id="worker6" shape-rendering="crispEdges">
+<g id="worker6" shape-rendering="crispEdges">
       <path fill="#73c4a6" d="M2 2h4v2H2z M12 2h4v2h-4z M8 0h2v4H8z"/>
       <path fill="#247562" d="M0 7h2v5H0z M16 7h2v5h-2z M5 13h8v3H5z M3 15h12v2H3z M2 16h14v2H2z"/>
       <path fill="#73c4a6" d="M4 4h10v1h2v8h-2v1H4v-1H2V5h2z"/>
@@ -82,60 +82,98 @@
       <path fill="#fffefa" d="M3 12h2v1H3z M13 12h2v1h-2z"/>
     </g>
   </defs>
-  <text x="58" y="82" font-size="45" fill="#292533" text-anchor="start" font-weight="bold">一个 Commander，三类 Worker，一张任务图</text>
-  <text x="60" y="136" font-size="26" fill="#706b73" text-anchor="start">每个 Worker 有独立的会话和 Git 工作树，协作进度写在同一张任务板上。</text>
-  <rect x="58" y="189" width="1324" height="610" rx="15" fill="#f7f3ed" stroke="#d1c9bf" stroke-width="1.6"/>
-  <text x="92" y="249" font-size="29" fill="#6b459b" text-anchor="start" font-weight="bold" font-family="Cascadia Mono, Consolas, monospace">/team</text>
-  <path d="M212 240h70" fill="none" stroke="#8b8490" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#n)"/>
-  <text x="316" y="249" font-size="31" fill="#292533" text-anchor="start" font-weight="bold">Commander</text>
-  <text x="535" y="249" font-size="25" fill="#534e59" text-anchor="start">拆解目标，定义依赖</text>
-  <path d="M801 240h66" fill="none" stroke="#8b8490" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#n)"/>
-  <text x="902" y="249" font-size="31" fill="#292533" text-anchor="start" font-weight="bold">CodeTeam</text>
-  <text x="1089" y="249" font-size="25" fill="#534e59" text-anchor="start">调度就绪任务</text>
-  <rect x="89" y="297" width="406" height="313" rx="15" fill="#fffefa" stroke="#dbd5cc" stroke-width="1.6"/>
-  <rect x="89" y="297" width="406" height="6" rx="3" fill="#6b459b" stroke="none" stroke-width="1.6"/>
-  <text x="114" y="352" font-size="33" fill="#6b459b" text-anchor="start" font-weight="bold">调研组</text>
-  <text x="470" y="349" font-size="21" fill="#706b73" text-anchor="end" font-family="Cascadia Mono, Consolas, monospace">EXPLORE</text>
-  <use xlink:href="#worker1" transform="translate(116 382) scale(3.1)"/>
-  <use xlink:href="#worker2" transform="translate(186 382) scale(3.1)"/>
-  <use xlink:href="#worker3" transform="translate(256 382) scale(3.1)"/>
-  <text x="469" y="423" font-size="24" fill="#6b459b" text-anchor="end" font-weight="bold">最多 3 项</text>
-  <path d="M113 463h358" fill="none" stroke="#dbd5cc" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="114" y="521" font-size="26" fill="#292533" text-anchor="start">查找入口，梳理调用关系</text>
-  <text x="114" y="564" font-size="26" fill="#292533" text-anchor="start">提交结论和源码位置</text>
-  <path d="M292 621v34" fill="none" stroke="#6b459b" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#p)" marker-start="url(#p)"/>
-  <rect x="517" y="297" width="406" height="313" rx="15" fill="#fffefa" stroke="#dbd5cc" stroke-width="1.6"/>
-  <rect x="517" y="297" width="406" height="6" rx="3" fill="#216581" stroke="none" stroke-width="1.6"/>
-  <text x="542" y="352" font-size="33" fill="#216581" text-anchor="start" font-weight="bold">开发组</text>
-  <text x="898" y="349" font-size="21" fill="#706b73" text-anchor="end" font-family="Cascadia Mono, Consolas, monospace">WRITE</text>
-  <use xlink:href="#worker4" transform="translate(544 382) scale(3.1)"/>
-  <use xlink:href="#worker5" transform="translate(614 382) scale(3.1)"/>
-  <text x="897" y="423" font-size="24" fill="#216581" text-anchor="end" font-weight="bold">最多 2 项</text>
-  <path d="M541 463h358" fill="none" stroke="#dbd5cc" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="542" y="521" font-size="26" fill="#292533" text-anchor="start">按分配的文件范围改代码</text>
-  <text x="542" y="564" font-size="26" fill="#292533" text-anchor="start">提交补丁和回归测试</text>
-  <path d="M720 621v34" fill="none" stroke="#216581" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#b)" marker-start="url(#b)"/>
-  <rect x="945" y="297" width="406" height="313" rx="15" fill="#fffefa" stroke="#dbd5cc" stroke-width="1.6"/>
-  <rect x="945" y="297" width="406" height="6" rx="3" fill="#206759" stroke="none" stroke-width="1.6"/>
-  <text x="970" y="352" font-size="33" fill="#206759" text-anchor="start" font-weight="bold">验收组</text>
-  <text x="1326" y="349" font-size="21" fill="#706b73" text-anchor="end" font-family="Cascadia Mono, Consolas, monospace">REVIEW</text>
-  <use xlink:href="#worker6" transform="translate(972 382) scale(3.1)"/>
-  <text x="1325" y="423" font-size="24" fill="#206759" text-anchor="end" font-weight="bold">最多 1 项</text>
-  <path d="M969 463h358" fill="none" stroke="#dbd5cc" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="970" y="521" font-size="26" fill="#292533" text-anchor="start">独立核对调研依据</text>
-  <text x="970" y="564" font-size="26" fill="#292533" text-anchor="start">逐份应用补丁，运行检查</text>
-  <path d="M1148 621v34" fill="none" stroke="#206759" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#g)" marker-start="url(#g)"/>
-  <rect x="89" y="667" width="1262" height="101" rx="15" fill="#f2edf7" stroke="#d3c5e0" stroke-width="1.6"/>
-  <text x="114" y="729" font-size="29" fill="#6b459b" text-anchor="start" font-weight="bold">TeamBoard</text>
-  <text x="303" y="729" font-size="26" fill="#6b459b" text-anchor="start" font-weight="bold">共享任务板</text>
-  <path d="M477 693v50" fill="none" stroke="#c3b2d4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="599" y="728" font-size="25" fill="#292533" text-anchor="middle">任务依赖</text>
-  <circle cx="702" cy="719" r="3" fill="#a497b0"/>
-  <text x="806" y="728" font-size="25" fill="#292533" text-anchor="middle">版本化约定</text>
-  <circle cx="909" cy="719" r="3" fill="#a497b0"/>
-  <text x="1013" y="728" font-size="25" fill="#292533" text-anchor="middle">定向消息</text>
-  <circle cx="1116" cy="719" r="3" fill="#a497b0"/>
-  <text x="1220" y="728" font-size="25" fill="#292533" text-anchor="middle">验收记录</text>
-  <text x="62" y="864" font-size="25" fill="#6b459b" text-anchor="start" font-weight="bold">并发上限</text>
-  <text x="208" y="864" font-size="25" fill="#534e59" text-anchor="start">整轮最多同时执行 4 项任务。文件范围重叠的写任务依次执行。</text>
+  <g id="step-01">
+  <path d="M387 178H693 Q707 178 712 190 L761 284 Q769 304 747 304 H333 Q311 304 319 284 L368 190 Q373 178 387 178Z" stroke="#415779" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#233750"/>
+  <rect x="383" y="203" width="48" height="36" rx="8" fill="#83C5FF" stroke="none" stroke-width="2"/>
+  <text x="407" y="229" font-size="23" text-anchor="middle" fill="#302441" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">01</text>
+  <text x="553" y="232" font-size="30" text-anchor="middle" fill="#EDF5FF" font-weight="bold">/team  提出目标</text>
+  <text x="540" y="274" font-size="25" text-anchor="middle" fill="#E0EDFF">说明需求和验收方式</text>
+  </g>
+  <path d="M540 305V336" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M534 333h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <g id="step-02">
+  <path d="M316 348H764 Q778 348 783 360 L835 454 Q843 474 821 474 H259 Q237 474 245 454 L297 360 Q302 348 316 348Z" stroke="#52446F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#292339"/>
+  <rect x="312" y="373" width="48" height="36" rx="8" fill="#6C4FA0" stroke="none" stroke-width="2"/>
+  <text x="336" y="399" font-size="23" text-anchor="middle" fill="#fff" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">02</text>
+  <text x="553" y="402" font-size="30" text-anchor="middle" fill="#C6A9FF" font-weight="bold">Commander  拆解目标</text>
+  <text x="540" y="444" font-size="25" text-anchor="middle" fill="#EDF5FF">读仓库索引，列出任务、依赖和可写文件</text>
+  </g>
+  <path d="M540 475V506" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M534 503h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <g id="step-03">
+  <path d="M242 518H838 Q852 518 857 530 L907 624 Q915 644 893 644 H187 Q165 644 173 624 L223 530 Q228 518 242 518Z" stroke="#454C55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#202225"/>
+  <rect x="238" y="543" width="48" height="36" rx="8" fill="#275579" stroke="none" stroke-width="2"/>
+  <text x="262" y="569" font-size="23" text-anchor="middle" fill="#fff" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">03</text>
+  <text x="553" y="572" font-size="31" text-anchor="middle" fill="#EDF5FF" font-weight="bold">CodeTeam  分配任务</text>
+  <text x="540" y="614" font-size="26" text-anchor="middle" fill="#B7C9D9">优先安排验收，按依赖、文件范围和空位分派</text>
+  </g>
+  <g id="step-04">
+  <path d="M540 644V689" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M214 699Q214 689 224 689H856Q866 689 866 699" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M214 699V723" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M208 720h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <path d="M540 689V723" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M534 720h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <path d="M866 699V723" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M860 720h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <rect x="384" y="667" width="312" height="44" rx="0" fill="#191919" stroke="none" stroke-width="2"/>
+  <text x="402" y="698" font-size="25" text-anchor="start" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">04</text>
+  <text x="563" y="698" font-size="26" text-anchor="middle" fill="#EDF5FF" font-weight="bold">Worker 分组协作</text>
+  </g>
+  <g id="workers">
+  <rect x="62" y="736" width="304" height="314" rx="16" fill="#292339" stroke="#52446F" stroke-width="2"/>
+  <text x="214" y="782" font-size="31" text-anchor="middle" fill="#C6A9FF" font-weight="bold">调研组</text>
+  <text x="214" y="817" font-size="22" text-anchor="middle" fill="#C6A9FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">explore</text>
+  <use xlink:href="#worker1" transform="translate(130.0 841) scale(2.65)"/>
+  <use xlink:href="#worker2" transform="translate(190.0 841) scale(2.65)"/>
+  <use xlink:href="#worker3" transform="translate(250.0 841) scale(2.65)"/>
+  <text x="214" y="928" font-size="24" text-anchor="middle" fill="#C6A9FF" font-weight="bold">最多同时 3 项</text>
+  <path d="M84 951h260" stroke="#52446F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="214" y="993" font-size="25" text-anchor="middle" fill="#EDF5FF">定位源码和调用关系</text>
+  <text x="214" y="1030" font-size="25" text-anchor="middle" fill="#EDF5FF">提交结论和读取记录</text>
+  <rect x="388" y="736" width="304" height="314" rx="16" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="540" y="782" font-size="31" text-anchor="middle" fill="#83C5FF" font-weight="bold">开发组</text>
+  <text x="540" y="817" font-size="22" text-anchor="middle" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">write</text>
+  <use xlink:href="#worker4" transform="translate(486.0 841) scale(2.65)"/>
+  <use xlink:href="#worker5" transform="translate(546.0 841) scale(2.65)"/>
+  <text x="540" y="928" font-size="24" text-anchor="middle" fill="#83C5FF" font-weight="bold">最多同时 2 项</text>
+  <path d="M410 951h260" stroke="#294459" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="540" y="993" font-size="25" text-anchor="middle" fill="#EDF5FF">在指定文件内修改</text>
+  <text x="540" y="1030" font-size="25" text-anchor="middle" fill="#EDF5FF">提交补丁和测试</text>
+  <rect x="714" y="736" width="304" height="314" rx="16" fill="#10352F" stroke="#31645C" stroke-width="2"/>
+  <text x="866" y="782" font-size="31" text-anchor="middle" fill="#83E0CE" font-weight="bold">验收组</text>
+  <text x="866" y="817" font-size="22" text-anchor="middle" fill="#83E0CE" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">review</text>
+  <use xlink:href="#worker6" transform="translate(842.0 841) scale(2.65)"/>
+  <text x="866" y="928" font-size="24" text-anchor="middle" fill="#83E0CE" font-weight="bold">每次验收 1 项</text>
+  <path d="M736 951h260" stroke="#31645C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="866" y="993" font-size="25" text-anchor="middle" fill="#EDF5FF">独立复核调研依据</text>
+  <text x="866" y="1030" font-size="25" text-anchor="middle" fill="#EDF5FF">逐份应用补丁并检查</text>
+  </g>
+  <path d="M214 1057V1092" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M208 1089h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <path d="M208 1065h12l-6-10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <path d="M540 1057V1092" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M534 1089h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <path d="M534 1065h12l-6-10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <path d="M866 1057V1092" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M860 1089h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <path d="M860 1065h12l-6-10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <g id="step-05">
+  <rect x="63" y="1104" width="954" height="130" rx="16" fill="#202225" stroke="#454C55" stroke-width="2"/>
+  <rect x="87" y="1128" width="48" height="36" rx="8" fill="#275579" stroke="none" stroke-width="2"/>
+  <text x="111" y="1154" font-size="23" text-anchor="middle" fill="white" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">05</text>
+  <text x="540" y="1157" font-size="32" text-anchor="middle" fill="#EDF5FF" font-weight="bold">TeamBoard  全程记录协作进度</text>
+  <text x="540" y="1201" font-size="26" text-anchor="middle" fill="#B7C9D9">共享依赖、文件分工和定向消息。验收通过后，发布约定并解锁下游。</text>
+  </g>
+  <path d="M540 1235V1270" stroke="#9AA5AF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M534 1267h12l-6 10z" stroke="#9AA5AF" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" fill="#9AA5AF"/>
+  <g id="step-06">
+  <rect x="44" y="1282" width="992" height="143" rx="16" fill="#10352F" stroke="#31645C" stroke-width="2"/>
+  <rect x="68" y="1306" width="48" height="36" rx="8" fill="#236958" stroke="none" stroke-width="2"/>
+  <text x="92" y="1332" font-size="23" text-anchor="middle" fill="white" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">06</text>
+  <text x="540" y="1335" font-size="32" text-anchor="middle" fill="#83E0CE" font-weight="bold">CodeTeam  汇总交付</text>
+  <text x="540" y="1379" font-size="26" text-anchor="middle" fill="#EDF5FF">调度结束时生成报告。全部通过且代码有变更时，另交付一份总补丁。</text>
+  </g>
+  <path d="M40 1478H1040" stroke="#394149" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="44" y="1524" font-size="23" text-anchor="start" fill="#B7C9D9">整轮最多并发 4 项。每个 Worker 有独立工作树，检查命令仍在 Trina 所在环境执行。</text>
 </svg>

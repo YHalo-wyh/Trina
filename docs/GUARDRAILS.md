@@ -24,6 +24,20 @@ trina run --target <目标> --set scope.trust_mode=restricted
 
 永久切换：修改 `configs/trina.yaml` 中的 `scope.trust_mode`。
 
+## 编程任务的隔离范围
+
+**Trina 默认在启动它的环境中执行命令。** 从 Windows 启动，命令就在 Windows 运行。从 WSL 启动，命令就在该 WSL 发行版内运行。`/team` 不会为每名 Worker 创建独立容器。
+
+| 机制 | 隔离或限制的内容 | 仍需注意 |
+| --- | --- | --- |
+| [Git 工作树](../trina/team_git.py) | 每次执行和验收各用一份检出的文件和索引 | 工作树共享 Git 对象库，操作系统的文件权限和网络权限仍由运行环境决定 |
+| [Worker 工具集](../trina/tools/team.py) | 按角色提供读取、写入和协作工具，写入受任务清单约束 | 验收时由 Trina 在候选工作树中运行用户指定的 `--check` 命令。检查脚本可能执行项目代码 |
+| [信任模式](../configs/trina.yaml) | `full` 是默认值，`restricted` 会增加应用层的范围和动作检查 | 两种模式都不会自动建立独立文件系统、网络或进程空间 |
+| [历史配置](BINARY_TOOLS.md) | `binary.sandbox` 为旧版配置保留，仍可解析 `bwrap` 和 `none` | 原工具已下线。设置该字段或安装 Bubblewrap 不会隔离编程 Worker 和验收命令 |
+| [Dockerfile](../Dockerfile) | 构建托管评测镜像，默认入口为 `python -m trina bench` | [Compose 适配器](../trina/adapters/docker.py)管理外部环境，普通对话和 `/team` 均不会因此进入容器 |
+
+要运行不受信任的仓库或测试脚本，建议把 Trina、项目副本和验收命令一起放进一次性虚拟机或受限容器。使用普通用户，仅提供任务所需的文件和网络访问，避免挂载个人主目录、宿主 Docker 套接字或无关凭据。需要分别隔离各个 Worker 时，还要为它们单独提供执行环境。将整个团队放入一个容器，团队内部仍共享这个容器。
+
 ## 2. full 模式的实际裁决
 
 `full` 不是只改提示文字，而是改变 `trina/scope.py` 的真实执行判据：

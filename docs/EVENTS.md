@@ -1,8 +1,14 @@
 # 统一运行事件与断点续流
 
-日期：2026-11-13。
-
 模型请求、工具调用、后台作业、任务调度和协作图变更使用 `trina.events.EventBus`。每次独立运行在 `runs/<run-id>/events.sqlite3` 保存事件；Swarm 的 Worker 共同写入所属 Commander 的事件库，`run_id/task_id/worker_id` 保留具体来源。原有 JSONL 哈希链审计、状态文件和报告继续保存。
+
+## 事件溯源原理
+
+[![工具申请、校验、开始、结束和状态变化的时间线。每次事件提交后，读者可实时订阅、按序重放或接着上次的位置读取。](assets/trina-events.png)](assets/trina-events.svg)
+
+按 `call_id` 找到同一次工具调用，再按 `seq` 排序。`tool.requested` 表示收到请求，`tool.started` 才表示开始执行。若结果是 `denied` 且没有开始记录，先查拒绝原因。若出现 `tool.started`，再看 `tool.finished` 中的状态和输出。只有产出事实或证据时，才会额外发布 `state.updated`。
+
+[EventBus.publish](../trina/events.py) 每收到一条事件就写入数据库，事务提交后才通知订阅者。程序中断后，终端可以按游标重读记录。编程团队重试时，[CodeTeam](../trina/team.py) 从 TeamBoard 读取当前任务状态和集成版本，历史工具回执仅用于核对。
 
 ## 事件信封
 

@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1555" viewBox="0 0 1080 1555" role="img" aria-labelledby="title desc" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, WenQuanYi Zen Hei, sans-serif">
+  <title id="title">单次 Run 执行流程</title>
+  <desc id="desc">读入目标后初始化并预检。模型请求工具，执行后收到回执。收尾请求要核对目标，证据不够时继续决策。预检拒绝、达到预算或停止时也会结束。</desc>
+  <!-- 分组矢量源图。导出命令：rsvg-convert -w 2160 -o trina-run.png trina-run.svg -->
+  <defs>
+  <g id="lily">
+    <path fill="#EDE4FF" d="M8 0h1v1H8Z"/>
+    <path fill="#B794F6" d="M2 1h1v1H2ZM14 1h1v1H14Z"/>
+    <path fill="#E4D4FF" d="M8 2h1v1H8ZM7 3h1v1H7ZM9 3h1v1H9ZM3 4h1v1H3ZM7 4h1v1H7ZM9 4h1v1H9ZM13 4h1v1H13ZM2 5h1v1H2ZM4 5h1v1H4ZM7 5h1v1H7ZM9 5h1v1H9ZM12 5h1v1H12ZM14 5h1v1H14ZM0 6h1v1H0ZM5 6h1v1H5ZM7 6h1v1H7ZM9 6h1v1H9ZM11 6h1v1H11ZM16 6h1v1H16ZM0 7h1v1H0ZM5 7h2v1H5ZM10 7h2v1H10ZM16 7h1v1H16Z"/>
+    <path fill="#F2E6FF" d="M8 3h1v1H8ZM8 4h1v1H8Z"/>
+    <path fill="#B482FF" d="M3 5h1v1H3ZM13 5h1v1H13ZM3 6h2v1H3ZM12 6h2v1H12ZM1 7h1v1H1ZM3 7h2v1H3ZM12 7h2v1H12ZM15 7h1v1H15ZM1 8h2v1H1ZM6 8h1v1H6ZM10 8h1v1H10ZM14 8h2v1H14ZM1 12h4v1H1ZM12 12h4v1H12Z"/>
+    <path fill="#FFF2D6" d="M8 5h1v1H8ZM8 6h1v1H8ZM7 7h1v1H7ZM9 7h1v1H9ZM7 8h1v1H7ZM9 8h1v1H9Z"/>
+    <path fill="#FFFFFF" d="M8 7h1v1H8ZM8 8h1v1H8Z"/>
+    <path fill="#7E3FF2" d="M3 8h3v1H3ZM11 8h3v1H11ZM4 9h9v1H4ZM5 13h7v1H5Z"/>
+    <path fill="#4E2299" d="M2 9h2v1H2ZM13 9h2v1H13ZM4 10h9v1H4ZM6 15h5v1H6Z"/>
+  </g>
+  </defs>
+  <rect x="0" y="0" width="1080" height="1555" rx="0" fill="#191919" stroke="none" stroke-width="2"/>
+  <g id="heading">
+  <use xlink:href="#lily" transform="translate(44 42) scale(4)"/>
+  <text x="137" y="56" font-size="21" text-anchor="start" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">TRINA   /   03   RUN</text>
+  <text x="135" y="108" font-size="43" text-anchor="start" fill="#EDF5FF" font-weight="bold">单次 Run 执行流程</text>
+  <path d="M40 137H1040" stroke="#394149" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g id="start">
+  <rect x="239" y="173" width="602" height="102" rx="22" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="540" y="214" font-size="29" text-anchor="middle" fill="#83C5FF" font-weight="bold">01   trina run</text>
+  <text x="540" y="255" font-size="23" text-anchor="middle" fill="#B7C9D9">读取配置、任务目标和执行对象</text>
+  <path d="M540 275V320" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M540 320m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="239" y="327" width="602" height="112" rx="22" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="540" y="373" font-size="29" text-anchor="middle" fill="#83C5FF" font-weight="bold">02   初始化并预检</text>
+  <text x="540" y="414" font-size="23" text-anchor="middle" fill="#B7C9D9">创建 run_id、事件库和审计日志，检查执行范围</text>
+  <path d="M540 439V491" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M540 491m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g id="decision">
+  <rect x="239" y="498" width="602" height="116" rx="22" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="540" y="546" font-size="29" text-anchor="middle" fill="#83C5FF" font-weight="bold">03   AgentRuntime 请求模型决策</text>
+  <text x="540" y="587" font-size="23" text-anchor="middle" fill="#B7C9D9">提供任务目标、已有证据和剩余预算</text>
+  <path d="M281 614V738" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M281 738m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M799 614V738" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M799 738m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="219" y="656" width="124" height="42" rx="21" fill="#191919" stroke="#83C5FF" stroke-width="1.7"/>
+  <text x="281" y="685" font-size="22" text-anchor="middle" fill="#83C5FF" font-weight="bold">请求工具</text>
+  <rect x="737" y="656" width="124" height="42" rx="21" fill="#191919" stroke="#83C5FF" stroke-width="1.7"/>
+  <text x="799" y="685" font-size="22" text-anchor="middle" fill="#83C5FF" font-weight="bold">请求收尾</text>
+  </g>
+  <g id="actions">
+  <rect x="101" y="745" width="360" height="114" rx="22" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="281" y="792" font-size="27" text-anchor="middle" fill="#83C5FF" font-weight="bold">04   校验并执行工具</text>
+  <text x="281" y="833" font-size="23" text-anchor="middle" fill="#B7C9D9">检查权限、审批要求和参数</text>
+  <path d="M281 859V918" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M281 918m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="101" y="925" width="360" height="120" rx="22" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="281" y="975" font-size="27" text-anchor="middle" fill="#83C5FF" font-weight="bold">05   按调用 ID 返回回执</text>
+  <text x="281" y="1016" font-size="23" text-anchor="middle" fill="#B7C9D9">记录执行结果、拒绝或超时</text>
+  <path d="M101 985H55Q41 985 41 971V570Q41 556 55 556H232" stroke="#83C5FF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M232 556m-8 -7l8 7-8 7" stroke="#83C5FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="21" y="693" width="40" height="172" rx="0" fill="#191919" stroke="none" stroke-width="2"/>
+  <text x="41" y="727" font-size="22" text-anchor="middle" fill="#83C5FF" font-weight="bold">带</text>
+  <text x="41" y="757" font-size="22" text-anchor="middle" fill="#83C5FF" font-weight="bold">回</text>
+  <text x="41" y="787" font-size="22" text-anchor="middle" fill="#83C5FF" font-weight="bold">执</text>
+  <text x="41" y="817" font-size="22" text-anchor="middle" fill="#83C5FF" font-weight="bold">继</text>
+  <text x="41" y="847" font-size="22" text-anchor="middle" fill="#83C5FF" font-weight="bold">续</text>
+  <rect x="619" y="745" width="360" height="114" rx="22" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="799" y="792" font-size="27" text-anchor="middle" fill="#83C5FF" font-weight="bold">06   核对目标</text>
+  <text x="799" y="833" font-size="23" text-anchor="middle" fill="#B7C9D9">检查证据是否满足要求</text>
+  <path d="M618 802H554Q540 802 540 788V620" stroke="#FFC58D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M540 620m-7 8l7-8 7 8" stroke="#FFC58D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="474" y="711" width="132" height="42" rx="21" fill="#191919" stroke="#FFC58D" stroke-width="1.7"/>
+  <text x="540" y="740" font-size="21" text-anchor="middle" fill="#FFC58D" font-weight="bold">仍有缺口</text>
+  <path d="M799 859V1131" stroke="#83E0CE" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M799 1131m-7 -8l7 8 7-8" stroke="#83E0CE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="737" y="964" width="124" height="42" rx="21" fill="#191919" stroke="#83E0CE" stroke-width="1.7"/>
+  <text x="799" y="993" font-size="22" text-anchor="middle" fill="#83E0CE" font-weight="bold">允许结束</text>
+  <path d="M281 1045V1131" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M281 1131m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="148" y="1070" width="267" height="42" rx="21" fill="#191919" stroke="#B7C9D9" stroke-width="1.7"/>
+  <text x="281" y="1099" font-size="21" text-anchor="middle" fill="#B7C9D9" font-weight="bold">预算耗尽或收到停止信号</text>
+  </g>
+  <g id="result">
+  <rect x="184" y="1138" width="712" height="116" rx="22" fill="#10352F" stroke="#31645C" stroke-width="2"/>
+  <text x="540" y="1186" font-size="29" text-anchor="middle" fill="#83E0CE" font-weight="bold">07   汇总结果</text>
+  <text x="540" y="1227" font-size="23" text-anchor="middle" fill="#B7C9D9">记录停止原因，写入 run.finished，保存最终状态</text>
+  <path d="M841 383H1024Q1038 383 1038 397V1182Q1038 1196 1024 1196H903" stroke="#FFC58D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-dasharray="8 8"/>
+  <path d="M903 1196m8 -7l-8 7 8 7" stroke="#FFC58D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="1018" y="716" width="40" height="142" rx="0" fill="#191919" stroke="none" stroke-width="2"/>
+  <text x="1038" y="750" font-size="22" text-anchor="middle" fill="#FFC58D" font-weight="bold">预</text>
+  <text x="1038" y="780" font-size="22" text-anchor="middle" fill="#FFC58D" font-weight="bold">检</text>
+  <text x="1038" y="810" font-size="22" text-anchor="middle" fill="#FFC58D" font-weight="bold">拒</text>
+  <text x="1038" y="840" font-size="22" text-anchor="middle" fill="#FFC58D" font-weight="bold">绝</text>
+  <path d="M540 1254V1294H205Q191 1294 191 1308M540 1294H875Q889 1294 889 1308" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M191 1308V1331" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M191 1331m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="42" y="1338" width="298" height="104" rx="22" fill="#202225" stroke="#3F4D59" stroke-width="2"/>
+  <text x="191" y="1380" font-size="27" text-anchor="middle" fill="#EDF5FF" font-weight="bold">状态快照</text>
+  <text x="191" y="1421" font-size="23" text-anchor="middle" fill="#B7C9D9">state.json</text>
+  <path d="M540 1294V1331" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M540 1331m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="391" y="1338" width="298" height="104" rx="22" fill="#202225" stroke="#3F4D59" stroke-width="2"/>
+  <text x="540" y="1380" font-size="27" text-anchor="middle" fill="#EDF5FF" font-weight="bold">执行记录</text>
+  <text x="540" y="1421" font-size="23" text-anchor="middle" fill="#B7C9D9">事件库与审计日志</text>
+  <path d="M889 1308V1331" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M889 1331m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="740" y="1338" width="298" height="104" rx="22" fill="#202225" stroke="#3F4D59" stroke-width="2"/>
+  <text x="889" y="1380" font-size="27" text-anchor="middle" fill="#EDF5FF" font-weight="bold">默认报告</text>
+  <text x="889" y="1421" font-size="23" text-anchor="middle" fill="#B7C9D9">Markdown 和 HTML</text>
+  </g>
+  <path d="M40 1475H1040" stroke="#394149" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="44" y="1521" font-size="23" text-anchor="start" fill="#B7C9D9">事件和审计贯穿整个 Run。--no-report 只跳过报告生成，执行记录仍会保存。</text>
+</svg>

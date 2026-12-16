@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.48</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.49</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -19,6 +19,7 @@
   <a href="#快速开始">快速开始</a> ·
   <a href="#日常编程">日常编程</a> ·
   <a href="#团队协作">工作流</a> ·
+  <a href="#执行与溯源">执行与溯源</a> ·
   <a href="#本地评测">本地评测</a> ·
   <a href="#文档">文档</a>
 </p>
@@ -68,7 +69,7 @@ trina
 
 换项目时，进入目标仓库根目录运行 `trina`。升级用 `trina update`。
 
-**默认执行权限为 `full`**，工具执行前不会逐项请求确认。请在可信项目中使用。Trina 在本机运行，选用在线模型时会将相关对话和代码上下文发送给供应商。详见[模型配置](docs/MODELS.md)和[执行权限](docs/GUARDRAILS.md)。
+**默认执行权限为 `full`**，工具执行前不会逐项请求确认。Trina 在启动它的环境里运行命令，默认不会为项目或 Worker 创建容器。请在可信项目中使用。选用在线模型时，相关对话和代码上下文会发送给供应商。详见[模型配置](docs/MODELS.md)和[执行环境与隔离](docs/GUARDRAILS.md#编程任务的隔离范围)。
 
 ## 日常编程
 
@@ -102,14 +103,16 @@ trina
 
 ### 工作流
 
-[![就绪任务分给调研和开发 Worker。验收通过后解锁后续任务，失败时保留反馈供单项重试，全部通过后交付结果。](docs/assets/trina-workflow.png)](docs/assets/trina-workflow.svg)
+这张图展示协作设计。沿中间一列看 `/team`，蓝色虚线表示共享状态，橙色回路表示验收反馈。当前由用户选择普通对话或团队模式，图中的轻量 Subagent 是设计分支。
+
+[![Commander 和 Worker 的协作设计。团队按依赖分配任务，Worker 互发消息、共享进度并提交成果。验收通过后交付，未通过时反馈原因。](docs/assets/trina-workflow.png)](docs/assets/trina-workflow.svg)
 
 1. **按依赖分工。** Commander 根据目标生成任务图。你也可以[指定任务清单](docs/CODE_TEAM.md#指定任务图)，写明哪几项可以并行、哪些文件归谁改。
 2. **逐项验收。** 调研结论由独立会话对照源码复核。每份补丁都在最新集成版本上运行指定的检查。验收通过后，依赖这项结果的任务才能开始。
 3. **按任务重试。** 检查失败时，用 `/team status` 看反馈。等本轮结束后，用 `/team retry <任务名>` 单独重试，已通过的改动会保留。
 4. **交付结果。** 调度结束后生成报告。所有任务都通过且有代码改动时，Trina 还会导出一份总补丁，供你审阅和应用。
 
-**原分支保持不变。** Git 工作树隔离文件和索引，验收命令仍在本机运行。
+**原分支保持不变。** Git 工作树分开文件和索引。验收脚本仍能访问启动 Trina 的用户有权访问的资源。处理不受信任的项目时，请在独立容器或虚拟机内运行整个流程。
 
 输入 `/team off` 返回普通对话。要停止仍在运行的团队，用 `/team cancel`。
 
@@ -120,6 +123,22 @@ trina team run --goal "让分页函数支持迭代器并补测试" --review --ch
 ```
 
 [指定任务依赖、恢复中断任务和应用补丁 →](docs/CODE_TEAM.md)
+
+## 执行与溯源
+
+### 单次 Run 执行流程
+
+`trina run` 每轮都要决定下一步。工具返回结果后，模型可以继续工作。模型请求结束时，Trina 会核对目标。如果还缺证据且预算允许，就把缺口交回模型。预检拒绝、预算耗尽和用户停止各自留下原因。
+
+[![单次 Run 从初始化和预检进入模型决策，工具回执与未满足的要求返回下一轮，结束时保存状态、日志和报告。](docs/assets/trina-run.png)](docs/assets/trina-run.svg)
+
+### 事件溯源原理
+
+想查某次工具调用为什么失败，先按 `call_id` 找到请求和结果，再看中间有没有开始执行的记录。想从断开的地方接着看，用同一个事件流里的序号续读。重放只读取记录，不会再次执行命令。
+
+[![工具调用的事件时间线。EventBus 把每条事件写入 SQLite，提交后通知订阅者，支持实时查看、重放和断点续读。](docs/assets/trina-events.png)](docs/assets/trina-events.svg)
+
+[单次运行的执行细节](docs/ARCHITECTURE.md#单次-run-执行流程) · [事件字段与重放命令](docs/EVENTS.md#持久化与消费确认) · [从团队结论查到证据](docs/CODE_TEAM.md#从结论查到证据)
 
 ## 本地评测
 

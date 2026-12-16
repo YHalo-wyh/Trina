@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="1492" viewBox="0 0 1080 1492" role="img" aria-labelledby="title desc" font-family="Segoe UI, Microsoft YaHei, Noto Sans CJK SC, WenQuanYi Zen Hei, sans-serif">
+  <title id="title">事件溯源原理</title>
+  <desc id="desc">将一个工具调用的请求、开始和结果沿时间线关联。EventBus 每次先向 SQLite 提交，再通知订阅者。实时显示与重放共用同一个事件库。</desc>
+  <!-- 分组矢量源图。导出命令：rsvg-convert -w 2160 -o trina-events.png trina-events.svg -->
+  <defs>
+  <g id="lily">
+    <path fill="#EDE4FF" d="M8 0h1v1H8Z"/>
+    <path fill="#B794F6" d="M2 1h1v1H2ZM14 1h1v1H14Z"/>
+    <path fill="#E4D4FF" d="M8 2h1v1H8ZM7 3h1v1H7ZM9 3h1v1H9ZM3 4h1v1H3ZM7 4h1v1H7ZM9 4h1v1H9ZM13 4h1v1H13ZM2 5h1v1H2ZM4 5h1v1H4ZM7 5h1v1H7ZM9 5h1v1H9ZM12 5h1v1H12ZM14 5h1v1H14ZM0 6h1v1H0ZM5 6h1v1H5ZM7 6h1v1H7ZM9 6h1v1H9ZM11 6h1v1H11ZM16 6h1v1H16ZM0 7h1v1H0ZM5 7h2v1H5ZM10 7h2v1H10ZM16 7h1v1H16Z"/>
+    <path fill="#F2E6FF" d="M8 3h1v1H8ZM8 4h1v1H8Z"/>
+    <path fill="#B482FF" d="M3 5h1v1H3ZM13 5h1v1H13ZM3 6h2v1H3ZM12 6h2v1H12ZM1 7h1v1H1ZM3 7h2v1H3ZM12 7h2v1H12ZM15 7h1v1H15ZM1 8h2v1H1ZM6 8h1v1H6ZM10 8h1v1H10ZM14 8h2v1H14ZM1 12h4v1H1ZM12 12h4v1H12Z"/>
+    <path fill="#FFF2D6" d="M8 5h1v1H8ZM8 6h1v1H8ZM7 7h1v1H7ZM9 7h1v1H9ZM7 8h1v1H7ZM9 8h1v1H9Z"/>
+    <path fill="#FFFFFF" d="M8 7h1v1H8ZM8 8h1v1H8Z"/>
+    <path fill="#7E3FF2" d="M3 8h3v1H3ZM11 8h3v1H11ZM4 9h9v1H4ZM5 13h7v1H5Z"/>
+    <path fill="#4E2299" d="M2 9h2v1H2ZM13 9h2v1H13ZM4 10h9v1H4ZM6 15h5v1H6Z"/>
+  </g>
+  </defs>
+  <rect x="0" y="0" width="1080" height="1492" rx="0" fill="#191919" stroke="none" stroke-width="2"/>
+  <g id="heading">
+  <use xlink:href="#lily" transform="translate(44 42) scale(4)"/>
+  <text x="137" y="56" font-size="21" text-anchor="start" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">TRINA   /   04   EVENTS</text>
+  <text x="135" y="108" font-size="43" text-anchor="start" fill="#EDF5FF" font-weight="bold">事件溯源原理</text>
+  <path d="M40 137H1040" stroke="#394149" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g id="call">
+  <rect x="250" y="176" width="580" height="96" rx="22" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="540" y="214" font-size="29" text-anchor="middle" fill="#83C5FF" font-weight="bold">01   一次工具调用</text>
+  <text x="540" y="255" font-size="23" text-anchor="middle" fill="#B7C9D9">本地 call_id 关联这次调用的所有事件</text>
+  <path d="M540 272V315" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M540 315m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="40" y="322" width="1000" height="412" rx="19" fill="#202225" stroke="#40464D" stroke-width="2"/>
+  <text x="74" y="373" font-size="30" text-anchor="start" fill="#EDF5FF" font-weight="bold">02   沿时间线记录变化</text>
+  <text x="994" y="372" font-size="22" text-anchor="end" fill="#B7C9D9">正常执行示例</text>
+  <path d="M74 398H1006" stroke="#414954" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="99" cy="442" r="8" fill="#83C5FF"/>
+  <text x="138" y="451" font-size="27" text-anchor="start" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">tool.requested</text>
+  <text x="543" y="451" font-size="25" text-anchor="start" fill="#EDF5FF">收到工具请求</text>
+  <path d="M99 455V491" stroke="#9AA5AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="99" cy="503" r="8" fill="#83C5FF"/>
+  <text x="138" y="512" font-size="27" text-anchor="start" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">tool.validated</text>
+  <text x="543" y="512" font-size="25" text-anchor="start" fill="#EDF5FF">参数校验通过</text>
+  <path d="M99 516V552" stroke="#9AA5AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="99" cy="564" r="8" fill="#83C5FF"/>
+  <text x="138" y="573" font-size="27" text-anchor="start" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">tool.started</text>
+  <text x="543" y="573" font-size="25" text-anchor="start" fill="#EDF5FF">通过执行检查，开始运行</text>
+  <path d="M99 577V613" stroke="#9AA5AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="99" cy="625" r="8" fill="#83E0CE"/>
+  <text x="138" y="634" font-size="27" text-anchor="start" fill="#83E0CE" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">tool.finished</text>
+  <text x="543" y="634" font-size="25" text-anchor="start" fill="#EDF5FF">写下终态和调用结果</text>
+  <path d="M99 638V674" stroke="#9AA5AF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <circle cx="99" cy="686" r="8" fill="#83E0CE"/>
+  <text x="138" y="695" font-size="27" text-anchor="start" fill="#83E0CE" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">state.updated</text>
+  <text x="543" y="695" font-size="25" text-anchor="start" fill="#EDF5FF">有新事实或证据时，记录状态快照</text>
+  </g>
+  <path d="M540 734V792" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M540 792m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="568" y="774" font-size="22" text-anchor="start" fill="#83C5FF" font-weight="bold">每条事件分别提交</text>
+  <g id="store">
+  <rect x="153" y="799" width="774" height="116" rx="22" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="540" y="848" font-size="30" text-anchor="middle" fill="#83C5FF" font-weight="bold">03   EventBus 写入 events.sqlite3</text>
+  <text x="540" y="888" font-size="23" text-anchor="middle" fill="#B7C9D9">按配置脱敏。数据库分配 seq，事务提交后再通知订阅者。</text>
+  <path d="M540 915V955H208Q194 955 194 969 M540 955H872Q886 955 886 969" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M194 969V995" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M194 995m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M540 955V995" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M540 995m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M886 969V995" stroke="#9AA5AF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M886 995m-7 -8l7 8 7-8" stroke="#9AA5AF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g id="subscribers">
+  <rect x="42" y="1002" width="304" height="201" rx="19" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="194" y="1050" font-size="29" text-anchor="middle" fill="#83C5FF" font-weight="bold">实时订阅</text>
+  <text x="194" y="1084" font-size="24" text-anchor="middle" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">subscribe</text>
+  <path d="M69 1106h250" stroke="#294459" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="194" y="1146" font-size="24" text-anchor="middle" fill="#EDF5FF">新事件触发回调</text>
+  <text x="194" y="1181" font-size="24" text-anchor="middle" fill="#EDF5FF">终端显示进度和结果</text>
+  <rect x="388" y="1002" width="304" height="201" rx="19" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="540" y="1050" font-size="29" text-anchor="middle" fill="#83C5FF" font-weight="bold">按序回看</text>
+  <text x="540" y="1084" font-size="24" text-anchor="middle" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">replay</text>
+  <path d="M415 1106h250" stroke="#294459" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="540" y="1146" font-size="24" text-anchor="middle" fill="#EDF5FF">只读已提交的事件</text>
+  <text x="540" y="1181" font-size="24" text-anchor="middle" fill="#EDF5FF">可按任务和类型筛选</text>
+  <rect x="734" y="1002" width="304" height="201" rx="19" fill="#102B41" stroke="#294459" stroke-width="2"/>
+  <text x="886" y="1050" font-size="29" text-anchor="middle" fill="#83C5FF" font-weight="bold">断点续读</text>
+  <text x="886" y="1084" font-size="24" text-anchor="middle" fill="#83C5FF" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">ack</text>
+  <path d="M761 1106h250" stroke="#294459" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="886" y="1146" font-size="24" text-anchor="middle" fill="#EDF5FF">命名消费者处理后</text>
+  <text x="886" y="1181" font-size="24" text-anchor="middle" fill="#EDF5FF">确认并保存读取位置</text>
+  </g>
+  <g id="example">
+  <rect x="40" y="1254" width="1000" height="126" rx="18" fill="#10352F" stroke="#31645C" stroke-width="2"/>
+  <text x="73" y="1303" font-size="26" text-anchor="start" fill="#83E0CE" font-weight="bold">续读示例</text>
+  <text x="235" y="1303" font-size="26" text-anchor="start" fill="#83E0CE" font-weight="bold" font-family="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace">--after 120</text>
+  <text x="440" y="1303" font-size="25" text-anchor="start" fill="#EDF5FF">只读取 seq 大于 120 的事件。</text>
+  <text x="73" y="1350" font-size="24" text-anchor="start" fill="#EDF5FF">确认前退出可能收到重复记录。按 (stream_id, seq) 去重，重放不会重跑命令。</text>
+  </g>
+  <path d="M40 1412H1040" stroke="#394149" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="44" y="1458" font-size="23" text-anchor="start" fill="#B7C9D9">用 call_id 找到一次调用，用事件流和序号定位一条事件。团队进度以 TeamBoard 为准。</text>
+</svg>
