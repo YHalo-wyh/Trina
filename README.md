@@ -71,7 +71,7 @@ Trina 将授权边界、任务级工具裁剪、统一执行出口、审计证�
   </a>
 </p>
 
-默认仍在启动 Trina 的环境中执行；项目级容器沙箱是部署隔离边界，不是自动为每个 Worker 创建容器。细节见[执行权限](docs/GUARDRAILS.md)、[工具栈与按任务裁剪](docs/TOOL_STACK/TOOL_STACK.md)和[评测](docs/EVAL.md)。
+默认仍在启动 Trina 的环境中执行；项目级容器沙箱是部署隔离边界，不是自动为每个 Worker 创建容器。当前没有内置 CLI 或配置开关；使用时需在一次性容器或 VM 内启动 Trina。细节见[执行权限](docs/GUARDRAILS.md)、[工具栈与按任务裁剪](docs/TOOL_STACK/TOOL_STACK.md)和[评测](docs/EVAL.md)。
 
 ## 快速开始
 
