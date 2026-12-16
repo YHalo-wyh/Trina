@@ -345,6 +345,15 @@ class TestScopeAwareToolBehaviour(unittest.TestCase):
                 self.assertNotIn("target", spec.params)
                 self.assertNotIn("url", spec.params)
                 continue
+            if name == "eval":
+                self.assertNotIn("target", spec.params, "本地持久内核不伪造网络目标")
+                self.assertNotIn("url", spec.params)
+                continue
+            if name == "ssh":
+                self.assertIn("host", spec.params, "远程命令按 host 定位")
+                self.assertNotIn("target", spec.params)
+                self.assertNotIn("url", spec.params)
+                continue
             if spec.category == "binary":
                 self.assertNotIn("target", spec.params)
                 self.assertNotIn("url", spec.params)

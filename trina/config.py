@@ -278,7 +278,7 @@ class ToolsConfig:
 class ReportConfig:
     output_dir: str = "reports"
     formats: list[str] = field(default_factory=lambda: ["markdown", "html"])
-    title: str = "Trina 自动渗透测试报告"
+    title: str = "Trina 任务报告"
     include_timeline: bool = True
     include_raw_audit: bool = False
     cvss_version: str = "3.1"
@@ -310,7 +310,7 @@ class PolicyConfig:
 
     * `mode`: `free`（只看护栏）/ `guided`（注册表是提示，未注册目标拒绝）/ `strict`（只接受注册 target_id + test_id）
     * `stop_on_no_new_evidence`: 连续无新增证据时提前停止（0 关闭）
-    * `registry_dirs`: 注册表来源目录（靶场 yaml 里的 targets/tests 段）
+    * `registry_dirs`: 注册表来源目录（环境配置 yaml 里的 targets/tests 段）
     """
 
     mode: str = "free"

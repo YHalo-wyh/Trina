@@ -815,7 +815,7 @@ def collect_data(
     counters = dict(state.counters or {})
     usage = _usage(state.ledger)
     generated_at = time.strftime("%Y-%m-%d %H:%M:%S")
-    title = str(meta.get("title") or cfg.report.title or "Trina 自动渗透测试报告")
+    title = str(meta.get("title") or cfg.report.title or "Trina 任务报告")
     status = str(state.status or "running")
     duration = _num(state.duration)
 

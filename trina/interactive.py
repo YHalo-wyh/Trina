@@ -1,10 +1,10 @@
-"""交互式控制台：人工可介入的全自动渗透。
+"""交互式控制台：人工可介入的本地 Coding Agent。
 
     python3 -m trina console        # 或直接 `python3 -m trina`
 
 三条交互路径
 ------------
-1. **一条命令开打**：`play`（自动起 lab 靶机 → 跑 → 出报告）
+1. **一条命令开打**：`play`（自动准备环境 → 执行 → 出报告）
 2. **运行中实时介入**：`hint <文本>` 注入提示、`pause`/`unpause`、`stop`、`status`
 3. **可选审批闸门**：默认关闭；显式指定 `--approve` 后，超时未答复按拒绝处理。
 
@@ -657,7 +657,7 @@ class Console:
         if command == "queue" and completed_args in (["send"], ["drop"]):
             return [ChoiceSpec(str(number), f"{task or '主会话'} · {text.splitlines()[0][:50]}")
                     for number, (text, task, _) in self._drafts.items()]
-        """补全运行时才能知道的历史会话、模型、工具、靶场和产物路径。"""
+        """补全运行时才能知道的历史会话、模型、工具、环境和产物路径。"""
         if command == "branch" and completed_args in ([], ["switch"], ["delete"]):
             return [ChoiceSpec(name, "本地分支") for name in self._git_branches]
         if command == "repo" and completed_args in (["stage"], ["unstage"], ["diff"]):
@@ -718,7 +718,7 @@ class Console:
         except OSError:
             pass
         if command == "ranges" and completed_args == ["status"]:
-            return [ChoiceSpec(name, "已登记靶场") for name in range_names]
+            return [ChoiceSpec(name, "已登记环境") for name in range_names]
 
         state_flags = {"--state"}
         if command in ("report", "review") and completed_args[-1:] and completed_args[-1] in state_flags:
@@ -2641,10 +2641,10 @@ class Console:
                 range_name=range_name,
                 goal=goal,
                 autostart_lab=self.autostart_lab,
-                log=lambda msg: self._emit(msg, prefix="[靶场]"),
+                log=lambda msg: self._emit(msg, prefix="[环境]"),
             )
-        except Exception as exc:  # noqa: BLE001 - 靶场准备失败要给出可读原因
-            self._emit(f"靶场准备失败: {type(exc).__name__}: {exc}")
+        except Exception as exc:  # noqa: BLE001 - 环境准备失败要给出可读原因
+            self._emit(f"环境准备失败: {type(exc).__name__}: {exc}")
             return False
         self._task_config = task_config
         self._last_state = None
@@ -2697,7 +2697,7 @@ class Console:
                 self.view.set_activity("idle", "就绪")
                 if teardown_after:
                     plan.teardown()
-                    self._emit("已回收本次自动拉起的靶机", prefix="[靶场]")
+                    self._emit("已回收本次自动拉起的本地环境", prefix="[环境]")
                 if notice is not None:
                     self._notify_agent(notice[0], error=notice[1])
 
@@ -2735,7 +2735,7 @@ class Console:
             if self.chat is not None:
                 shutdown.call("会话", self.chat.close)
             if self._plan is not None and self._plan.started_fixtures:
-                shutdown.call("靶机", self._plan.teardown)
+                shutdown.call("环境", self._plan.teardown)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2748,7 +2748,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", help="配置文件路径")
     parser.add_argument("--set", action="append", metavar="section.field=value", help="临时覆盖配置，可重复")
     parser.add_argument("--plain", action="store_true", help="关闭终端颜色，适合日志和兼容终端")
-    parser.add_argument("--no-lab-autostart", action="store_true", help="play 时不自动起本地 lab 靶机")
+    parser.add_argument("--no-lab-autostart", action="store_true", help="play 时不自动准备本地环境")
     args = parser.parse_args(argv)
 
     from .cli import _literal  # 复用 CLI 的字面量解析

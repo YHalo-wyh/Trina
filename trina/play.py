@@ -1,11 +1,11 @@
-"""「直接开打」：一条命令把靶场准备好并跑完，产出报告。
+"""「直接开打」：一条命令把环境准备好并跑完任务，产出报告。
 
-    python3 -m trina play                      # 自动起本地 lab 靶机并开打
-    python3 -m trina play --range dvwa         # 用靶场适配器（prepare → primary_target）
+    python3 -m trina play                      # 自动准备本地环境并执行
+    python3 -m trina play --range dvwa         # 用环境适配器（prepare → primary_target）
     python3 -m trina play --target 127.0.0.1:9099 --goal "验证 RCE 并读 flag"
 
-设计：`build_plan()` 只负责「把靶场准备好并给出目标」，`run_plan()` 只负责「按人机协同参数跑一轮」。
-控制台与 CLI 共用这两个函数，避免两套路径。靶机的启停遵循「谁起来谁负责回收」。
+设计：`build_plan()` 只负责「把环境准备好并给出目标」，`run_plan()` 只负责「按人机协同参数跑一轮」。
+控制台与 CLI 共用这两个函数，避免两套路径。环境的启停遵循「谁起来谁负责回收」。
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ def build_plan(
     autostart_lab: bool = True,
     log: Callable[[str], None] = print,
 ) -> PlayPlan:
-    """准备靶场：优先用适配器，其次用给定目标，都没有就起本地 lab。"""
+    """准备环境：优先用适配器，其次用给定目标，都没有就启动本地环境。"""
     if range_name:
         from .adapters import load_adapter
 
@@ -81,47 +81,47 @@ def build_plan(
             target=resolved or "",
             goal=goal,
             range_name=adapter.name,
-            label=f"靶场 {adapter.name}（{adapter.kind}）",
+            label=f"环境 {adapter.name}（{adapter.kind}）",
             adapter=adapter,
         )
         notes = getattr(info, "notes", "") or adapter.status().get("detail", "")
         if notes:
             plan.notes.append(str(notes))
         if not plan.target:
-            raise RuntimeError(f"靶场 {adapter.name} 未提供可用目标，请用 --target 显式指定")
-        log(f"[靶场] {plan.label} → {plan.target}")
+            raise RuntimeError(f"环境 {adapter.name} 未提供可用目标，请用 --target 显式指定")
+        log(f"[环境] {plan.label} → {plan.target}")
         if notes:
-            log(f"[靶场] {notes}")
+            log(f"[环境] {notes}")
         return plan
 
     if target:
         return PlayPlan(target=target, goal=goal, label="指定目标")
 
     if not autostart_lab:
-        raise RuntimeError("未指定 --target/--range，且已关闭自动起靶机")
+        raise RuntimeError("未指定 --target/--range，且已关闭自动准备本地环境")
 
-    plan = PlayPlan(target=f"http://127.0.0.1:{DEFAULT_LAB_HTTP_PORT}", goal=goal, label="本地 lab 靶机（内置模拟器）")
+    plan = PlayPlan(target=f"http://127.0.0.1:{DEFAULT_LAB_HTTP_PORT}", goal=goal, label="本地验证环境（内置模拟器）")
     from .lab.http_target import create_server
 
     if _port_open("127.0.0.1", DEFAULT_LAB_HTTP_PORT):
-        plan.notes.append(f"复用已在运行的 lab HTTP 靶机（127.0.0.1:{DEFAULT_LAB_HTTP_PORT}）")
+        plan.notes.append(f"复用已在运行的本地 HTTP 环境（127.0.0.1:{DEFAULT_LAB_HTTP_PORT}）")
     else:
         server, _thread = create_server(port=DEFAULT_LAB_HTTP_PORT)
         plan.fixtures.append(("http", server))
-        plan.notes.append(f"已启动 lab HTTP 靶机 http://127.0.0.1:{DEFAULT_LAB_HTTP_PORT}")
+        plan.notes.append(f"已启动本地 HTTP 环境 http://127.0.0.1:{DEFAULT_LAB_HTTP_PORT}")
     try:
         from .lab.ssh_target import create_ssh_server
 
         if _port_open("127.0.0.1", DEFAULT_LAB_SSH_PORT):
-            plan.notes.append(f"复用已在运行的 lab SSH 靶机（127.0.0.1:{DEFAULT_LAB_SSH_PORT}）")
+            plan.notes.append(f"复用已在运行的本地 SSH 环境（127.0.0.1:{DEFAULT_LAB_SSH_PORT}）")
         else:
             ssh_server, _sthread = create_ssh_server(port=DEFAULT_LAB_SSH_PORT)
             plan.fixtures.append(("ssh", ssh_server))
-            plan.notes.append(f"已启动 lab SSH 靶机 ssh://127.0.0.1:{DEFAULT_LAB_SSH_PORT}")
-    except Exception as exc:  # noqa: BLE001 - SSH 靶机可选
-        plan.notes.append(f"SSH 靶机未启动（{type(exc).__name__}: {exc}）")
+            plan.notes.append(f"已启动本地 SSH 环境 ssh://127.0.0.1:{DEFAULT_LAB_SSH_PORT}")
+    except Exception as exc:  # noqa: BLE001 - SSH 环境可选
+        plan.notes.append(f"SSH 环境未启动（{type(exc).__name__}: {exc}）")
     for note in plan.notes:
-        log(f"[靶机] {note}")
+        log(f"[环境] {note}")
     return plan
 
 

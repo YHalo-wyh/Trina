@@ -38,7 +38,7 @@ python3 -m trina lab --ssh --ssh-port 2222      # 弱口令 SSH 服务（trina/t
 | `GET /.git/HEAD` `GET /robots.txt` | 源码仓库/路径泄露 |
 | 任意随机路径 | 200 但固定 137 字节（用来验证软 404 过滤） |
 
-## 2. 跑一次全自动渗透
+## 2. 执行一次自动化任务
 
 ```bash
 # 最小冒烟（约 1 分钟，成本 ~$0.003）

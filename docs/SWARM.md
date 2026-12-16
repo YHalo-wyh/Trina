@@ -1,6 +1,6 @@
 # Trina Commander 与通用 Worker
 
-`trina swarm` 是任务级 Agent Runtime。Commander 决定什么 Intent 可以执行；事件驱动 Planner 只在任务图、事实或终态变化时推进；Capability Fabric 决定 Worker 本轮能调用哪些能力；通用 Worker 通过独立 `PentestAgent` 执行。每题的完整消息、`RunState`、工作目录、审计和报告保持隔离，协作平面只共享结构化待办、事实候选、观察、失败及证据引用。
+`trina swarm` 是任务级 Agent Runtime。Commander 决定什么 Intent 可以执行；事件驱动 Planner 只在任务图、事实或终态变化时推进；Capability Fabric 决定 Worker 本轮能调用哪些能力；通用 Worker 通过独立任务 Agent 执行。每题的完整消息、`RunState`、工作目录、审计和报告保持隔离，协作平面只共享结构化待办、事实候选、观察、失败及证据引用。
 
 本轮架构取舍参考 [ARTEX](https://github.com/RuoJi6/ARTEX) 的 Planner 唤醒、Todo、Intent 生命周期和 Worker Trace 思路，但没有复制其 Go/PostgreSQL/前端栈。Trina 使用现有 Python 运行时、JSON 检查点、`ToolRegistry` 和 Capability Fabric，避免新增第二套执行边界。
 
@@ -11,7 +11,7 @@
 清单中的任务可填写 `model`、`reasoning_effort`、`profile` 和 `max_attempts`。`max_attempts` 只针对 Worker 异常退出或执行器抛错，默认 1。达到 2 或更高时，Commander 会回收租约、记录 `task.retry` 并重新领取，达到上限后才记为 `failed`。优先级为任务配置、`subworker` 默认配置、主模型；选择供应商先载入其连接，再应用本层模型/档位。仅相同 LLM 配置的空闲后端优先复用，不相同则换后端；每项任务仍新建 Agent。有效模型身份固定在检查点，恢复不因主会话切模型而漂移；凭据由当前供应商存储解析，不写进任务快照。
 
 ```powershell
-.\.venv\Scripts\python.exe -m trina swarm --target http://127.0.0.1:9099 --goal "验证目标并获取 flag" --workers 2
+.\.venv\Scripts\python.exe -m trina swarm --target http://127.0.0.1:9099 --goal "实现功能并跑通测试" --workers 2
 ```
 
 默认创建一个 `main` Intent。需要并行分支时提供清单；运行中也可通过 `SwarmRuntime.add_task()` 增加任务。交互 Commander 持有真实 `worker_tasks` 宿主，识别到两个及以上互不依赖的分支时会在一轮中主动提交多个 spawn；Worker Pool 立即领取至 `subworker.workers` 与范围并发上限，存在 `depends_on` 的任务仍等待前序完成。Fabric 根据任务发现少量能力；编码和协作查询工具作为所有 Worker 的核心运行时能力提供。Worker 完成后释放能力租约，模型后端实例可复用，但前一题的 Agent、状态和工具视图不会复用。
@@ -23,10 +23,10 @@
 | 事件驱动 Planner | 仅在 `intent.added/settled/recovered/timeout` 或 `facts.published` 等修订变化时增加规划轮；轮询不触发重规划 | `coordination.planner_rounds/revision` |
 | 共享 Todolist | 保存目标、依赖、`waiting/ready/in_progress/终态` 和证据引用；Worker 轮换后仍存在 | `coordination.todo` |
 | Intent 队列 | 按目标、目标描述和能力生成稳定签名去重；按优先级领取，使用租约和 deadline，恢复时回收在途任务 | `coordination.intents` |
-| 双图 | 事实图只保存从真实 `RunState` 投影的资产、带证据发现和已验证凭据；探索图保存 Intent、依赖、状态、事实引用和锚点 | `coordination.facts/exploration` |
+| 双图 | 事实图只保存从真实 `RunState` 投影的资产、带证据发现和已验证结果；探索图保存 Intent、依赖、状态、事实引用和锚点 | `coordination.facts/exploration` |
 | Worker Trace | 索引工具观察、失败、Intent 生命周期和来源 Worker；可查询其他 Intent，但不复制完整对话 | `coordination.traces` |
 
-Planner 仍是确定性的就绪队列调度器，不会为每个工具步骤调用主模型，也不从任意模型文本生成分支。CLI 与 `/subworker` 默认启用 `FactIntentPlanner`：只对新增的资产、已验证发现和已验证凭据生成有界后继 Intent，继承来源任务的范围、模型与能力约束，以来源任务为依赖；同类资产增量使用稳定规划键去重，默认最多生成 8 个任务。`--no-auto-expand` 可关闭。直接构造 `SwarmRuntime` 默认不自动扩展，Bench 使用自己的续轮策略。
+Planner 仍是确定性的就绪队列调度器，不会为每个工具步骤调用主模型，也不从任意模型文本生成分支。CLI 与 `/subworker` 默认启用 `FactIntentPlanner`：只对新增的资产、已验证发现和已验证结果生成有界后继 Intent，继承来源任务的范围、模型与能力约束，以来源任务为依赖；同类资产增量使用稳定规划键去重，默认最多生成 8 个任务。`--no-auto-expand` 可关闭。直接构造 `SwarmRuntime` 默认不自动扩展，Bench 使用自己的续轮策略。
 
 ## 自定义任务图
 
@@ -68,7 +68,7 @@ tasks:
   → Planner 消费到最新 revision，更新共享 Todo
   → Intent Queue 返回依赖已完成的 ready 项
   → WorkerPool + Capability Lease + Intent Lease
-  → 每任务新建 PentestAgent / ToolRegistry / RunState
+  → 每任务新建任务 Agent / ToolRegistry / RunState
   → 工具结果提交统一事件流
   → Commander 实时消费工具观察与状态，更新 Worker Trace 和事实图
   → 新事实以 anchor 连接探索图；FactIntentPlanner 可生成有界后继 Intent
@@ -96,11 +96,11 @@ Worker 与 Commander 共用 `events.sqlite3`。Commander 在本线程验证任�
 
 Commander 在当前任务与已结束任务之间计算相关性：规范化目标与端口相同权重最高，显式依赖次之，再比较目标词项。达到阈值后，简报可以包含：
 
-- 来源明确的资产、带证据发现、已验证凭据和工件引用；
+- 来源明确的资产、带证据发现、已验证结果和工件引用；
 - 成功观察，以及非零退出、超时、解析失败等失败经验；
 - 来源任务、运行 ID、状态、相关性和错误摘要。
 
-Flag、完整聊天、开放假设和来源题目的 `RunState` 不进入简报。失败经验只说明什么已经尝试、实际发生了什么；它不自动证明当前任务也会失败。接收 Worker 必须重新调用本题工具，结果才能进入自己的事实图。
+附带产物、完整聊天、开放假设和来源任务的 `RunState` 不进入简报。失败经验只说明什么已经尝试、实际发生了什么；它不自动证明当前任务也会失败。接收 Worker 必须重新调用本题工具，结果才能进入自己的事实图。
 
 协作查询工具提供第二条按需路径：Worker 可以用关键词搜索所有其他 Intent 的 trace，再按 Intent 和 step 展开细节。Trace ID 使用单调序号，即使旧记录因上限被裁剪或运行恢复也不重复。
 
@@ -108,7 +108,7 @@ Flag、完整聊天、开放假设和来源题目的 `RunState` 不进入简报�
 
 事实图和探索图不能互相替代：
 
-- `facts`：实际工具状态投影，只有活跃资产、带证据且为 `verified/exploited` 的发现、已验证凭据及内部 Flag 记录。跨题简报会过滤 Flag。
+- `facts`：实际工具状态投影，只有活跃资产、带证据且已验证的发现、已验证结果及内部产物记录。跨题简报会过滤此类结果。
 - `exploration.nodes`：Intent 节点与事实引用节点。
 - `exploration.edges`：`enables` 表示依赖，`yields` 表示某 Intent 产出事实。
 - `exploration.anchors`：事实来源锚点，用于复盘“哪次探索产生哪条事实”。
@@ -127,7 +127,7 @@ Flag、完整聊天、开放假设和来源题目的 `RunState` 不进入简报�
 .\.venv\Scripts\python.exe -m trina watchdog runs\<swarm-id>\swarm.json --max-restarts 3 --interval 2
 ```
 
-检查点版本 4 只保存权威 Intent、能力快照和完整 coordination 状态，不再保存第二份 TaskRecord；旧 v1–v3 在恢复时迁入 Intent。恢复保留终态任务；检查点中的 `running` Intent 释放旧 Worker/Intent 租约并回到 `pending`，下一次领取增加尝试号。运行中执行器异常时按任务 `max_attempts` 有界重试，租约、能力和 Worker 槽位先释放再重新领取。已经消费过的事实规划键随 coordination 快照保存，恢复后不会重复生成分支。运行中的 `PentestAgent` 由任务 `max_seconds` 收尾；`expire_leases()` 只用于确认没有活跃执行器后的租约回收，不能并发杀死任意自定义 Python executor。
+检查点版本 4 只保存权威 Intent、能力快照和完整 coordination 状态，不再保存第二份 TaskRecord；旧 v1–v3 在恢复时迁入 Intent。恢复保留终态任务；检查点中的 `running` Intent 释放旧 Worker/Intent 租约并回到 `pending`，下一次领取增加尝试号。运行中执行器异常时按任务 `max_attempts` 有界重试，租约、能力和 Worker 槽位先释放再重新领取。已经消费过的事实规划键随 coordination 快照保存，恢复后不会重复生成分支。运行中的任务 Agent 由任务 `max_seconds` 收尾；`expire_leases()` 只用于确认没有活跃执行器后的租约回收，不能并发杀死任意自定义 Python executor。
 
 | 产物 | 路径 |
 |---|---|
@@ -151,7 +151,7 @@ Flag、完整聊天、开放假设和来源题目的 `RunState` 不进入简报�
 
 ### 控制台与调度器的并发边界
 
-`worker_tasks` 是 Commander 的真实 ToolRegistry 工具，控制台提供委派宿主；Swarm 子 Worker 不获得宿主，不能递归扩大任务。单任务补充和取消也通过 Commander 命令队列处理。局部停止与整场停止合成原有 Event 接口；取消某任务不设置其他任务的停止信号。补充通过 PentestAgent 原有 steer 队列进入下一决策点，并沿用候选响应失效和审计机制。主动分解、并发额度与临时任务模块边界见 [ADR-0037](../ADR/0037-proactive-workers-and-pluggable-task-modules.md)。
+`worker_tasks` 是 Commander 的真实 ToolRegistry 工具，控制台提供委派宿主；Swarm 子 Worker 不获得宿主，不能递归扩大任务。单任务补充和取消也通过 Commander 命令队列处理。局部停止与整场停止合成原有 Event 接口；取消某任务不设置其他任务的停止信号。补充通过任务 Agent 原有 steer 队列进入下一决策点，并沿用候选响应失效和审计机制。主动分解、并发额度与临时任务模块边界见 [ADR-0037](../ADR/0037-proactive-workers-and-pluggable-task-modules.md)。
 
 四宫格读取同一事件流中已解析的 `assistant.message/react.action/tool.*`，不直接显示 `model.text_delta` 协议碎片或隐藏思考增量。每任务最多缓存 80 个块、每块 4000 字，折行保留最近 600 行；仅变化任务和新宽度重新折行，窗口帧只取可见行。恢复可重放当前尝试的可见事件，只恢复显示，不执行旧动作或重复统计用量。
 

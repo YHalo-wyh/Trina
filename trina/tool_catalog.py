@@ -116,7 +116,7 @@ def _hidden_reason(name: str, route: str, *, browser: bool, terminal_session: bo
     if route == "binary" and name in CTF_BINARY_COORDINATION_TOOLS:
         return "Binary 单目标路由未绑定跨任务协作能力"
     if name in CTF_PRUNED_TOOLS:
-        return "深度或企业工具按需绑定，不进入默认 CTF 工具面"
+        return "深度或企业工具按需绑定，不进入默认任务工具面"
     return f"不在当前 {route} 路由的模型工具白名单"
 
 

@@ -34,7 +34,7 @@ Node 低于20时从官方发行包安装固定 Node 22.21.1并校验 SHA-256；P
 | `record_fact` / `record_intelligence` | 引用已有证据登记观察、推断、后续路线 |
 | `report_finding` | 将脚本或浏览器发现写入 RunState 与报告；默认 detected，verified 需要独立验证证据与解释 |
 | `insert_assets` / `list_assets` / `list_untested_assets` | 合并资产、方法、参数样本并查询覆盖 |
-| `mark_asset_tested` | 引用已执行检查的证据记录覆盖；不表示没有漏洞 |
+| `mark_asset_tested` | 引用已执行检查的证据记录覆盖；不表示没有问题 |
 | `list_goals` / `prove_goal` | 复用任务关键词条件检查实际状态；不能解析的自定义目标仍依赖原始验收器 |
 | `traffic_search` / `traffic_get` / `traffic_blob` | 搜索、读取元数据、分页读取正文 |
 | `bind_finding_traffic` / `get_finding_traffic` | 给发现绑定流量编号，不自动提升确认状态 |
@@ -51,12 +51,12 @@ Node 低于20时从官方发行包安装固定 Node 22.21.1并校验 SHA-256；P
 | `ssh` | paramiko 远程命令、SFTP 上传/下载；`action=mount/unmount` 走 sshfs/fusermount（外部依赖） |
 | `eval` | 持久化 IPython 与 Bun 内核；`call_tool`/`callTool` 回调 Agent 工具，递归 `eval` 被拒绝 |
 
-公开基础工具为 `read`、`write`、`edit`、`bash`。Web 任务默认加载真实浏览器工具；网络取证使用原始文件、浏览器流量与 HTTP 流量库；轻量 HTTP 抓取工具 `web_fetch` 已移除。详见 [运行时工具](../RUNTIME_TOOLS.md)。
+公开基础工具为 `read`、`write`、`edit`、`bash`。Web 任务默认加载真实浏览器工具；网络观察使用原始文件、浏览器流量与 HTTP 流量库；轻量 HTTP 抓取工具 `web_fetch` 已移除。详见 [运行时工具](../RUNTIME_TOOLS.md)。
 
 `terminal_exec` 返回稳定 `evidence_id`，原始命令结果保存为 JSON，并记录 SHA-256；修改工件后不能沿用旧证明。
 后台命令使用 `terminal_start`；指定 job_id 查询 `terminal_status` 时，仅在进程及输出流收尾后归档稳定 `evidence_id`。工件包含真实终态、退出码和每路最多 16000 字符的输出尾部，明确标记 `output_is_tail`，完整输出事件仍在任务事件库。重复查询复用证据；运行中不生成完成证据，失败/超时/取消工件不能作为成功证明。
 证据必须存在于当前任务，不能用任意路径或模型自造编号代替。浏览器证据使用 `evidence_ref`，HTTP 使用 `traffic_id`。
-verified与复测结论仍由 Agent 判断语义，程序约束的是来源、版本和比较条件，不是任意漏洞的通用自动证明器。
+verified与复测结论仍由 Agent 判断语义，程序约束的是来源、版本和比较条件，不是任意结论的通用自动证明器。
 失败路径继续保存在步骤与审计中；工具失败、请求未命中不能当修复或安全证明。
 
 既有 `worker_tasks` 已覆盖 ARTEX 的 add_intent/steer_work/kill_work 对应行为：分别使用 spawn/message/cancel。
@@ -72,7 +72,7 @@ SQLite 按任务和工具调用编号隔离，可在历史运行目录中读取�
 
 浏览器网络仍由 `browser_requests` 和浏览器工件读取；运行时API样本按需进入资产台账。
 任意外部子命令、额外线程、第三方扫描器及浏览器的全部流量不会自动进入这份 HTTP SQLite，当前没有全局 MITM 代理。
-常用认证头不进入元数据摘要，但本地流量库及原始浏览器工件可能包含任务凭据，按运行工件管理。
+常用认证头不进入元数据摘要，但本地流量库及原始浏览器工件可能包含敏感数据，按运行工件管理。
 
 ## API 侦察与浏览器
 
@@ -91,7 +91,7 @@ SQLite 按任务和工具调用编号隔离，可在历史运行目录中读取�
 `api_route_tree` 可从候选路径生成树。外置指南见 `capabilities/api-recon/AGENT.md`。
 
 新增 `browser_evaluate`（页面JS/Playwright）、`browser_upload`、`browser_route`、`browser_recording`（trace/交互代码/视频）。
-mock启用后的结果标记synthetic；移除mock后仍需重新导航/载入才解除标记。模拟结果只能用于侦察，不能作为真实后端漏洞证明。
+mock启用后的结果标记synthetic；移除mock后仍需重新导航/载入才解除标记。模拟结果只能用于观察，不能作为真实后端结果证明。
 所有浏览器操作维持 full 模式约束；restricted 模式使用逐请求受控HTTP。
 
 ## ScopeSentry 外置模块

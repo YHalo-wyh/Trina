@@ -5,11 +5,11 @@
     trina tools [--verbose] [--json]   查看已封装的工具清单
     trina guard check <target>         测试目标是否在授权范围内
     trina guard argv -- <命令>          测试一条外部命令是否会被拒
-    trina run --target <host:port>     全自动渗透（核心命令）
+    trina run --goal "<任务>"           执行自动化任务（核心命令）
     trina audit verify <file.jsonl>    校验审计哈希链
     trina audit show <file.jsonl>      审计摘要
-    trina ranges [list|status]         靶场适配器状态
-    trina lab [--http] [--ssh]         启动故意脆弱的本地靶机
+    trina ranges [list|status]         环境适配器状态
+    trina lab [--http] [--ssh]         启动本地验证环境
     trina eval run [--suite web]       跑评测套件并输出指标
     trina report rebuild --state <f>   由历史状态重建报告
 """
@@ -242,7 +242,7 @@ def cmd_tools(args: argparse.Namespace) -> int:
     if LOAD_ERRORS:
         for module, error in LOAD_ERRORS.items():
             out(f"[警告] 工具模块 {module} 未加载: {error}", "yellow")
-    rule(f"已封装工具（{len(displayed)} 个" + ("，完整注册表" if show_all else "，CTF 按需面") + "）")
+    rule(f"已封装工具（{len(displayed)} 个" + ("，完整注册表" if show_all else "，按需工具面") + "）")
     print(registry.prompt_block(include=displayed, verbose=args.verbose))
     return 0
 
@@ -299,9 +299,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         target = target or adapter.primary_target()
         if not info.notes and getattr(adapter, "notes", ""):
             pass
-        out(f"靶场 {adapter.name}（{adapter.kind}）就绪状态: {adapter.status().get('detail', '')}")
+        out(f"环境 {adapter.name}（{adapter.kind}）就绪状态: {adapter.status().get('detail', '')}")
         if not target:
-            out("靶场未提供可用目标，请显式指定 --target", "red")
+            out("环境未提供可用目标，请显式指定 --target", "red")
             return 2
     if not target:
         out("必须指定 --target，或用 --range 让适配器给出目标", "red")
@@ -452,7 +452,7 @@ def cmd_ranges(args: argparse.Namespace) -> int:
             (item["name"], f"{item['kind']:6} {item['source']} {'就绪' if item.get('ready') else '未就绪'}")
             for item in list_adapters(config)
         ]
-        kv_table(rows, "可用靶场")
+        kv_table(rows, "可用环境")
         return 0
     if args.ranges_action == "status":
         adapter = load_adapter(config, args.name)
@@ -466,7 +466,7 @@ def cmd_ranges(args: argparse.Namespace) -> int:
                 ("flag 模式", ", ".join(info.flag_patterns) or "(默认)"),
                 ("说明", info.notes),
             ],
-            f"靶场 {adapter.name}",
+            f"环境 {adapter.name}",
         )
         return 0
     return 1
@@ -476,7 +476,7 @@ def cmd_lab(args: argparse.Namespace) -> int:
     try:
         from .lab.run import main as lab_main
     except ImportError as exc:
-        out(f"实验室靶机模块不可用: {exc}", "red")
+        out(f"本地验证环境模块不可用: {exc}", "red")
         return 2
     argv = []
     if args.http:
@@ -634,6 +634,8 @@ def cmd_tool(args: argparse.Namespace) -> int:
             params.setdefault("target", args.target)
         if "url" in tool_spec.params:
             params.setdefault("url", args.target)
+        if "host" in tool_spec.params:
+            params.setdefault("host", args.target)
         if "path" in tool_spec.params:
             params.setdefault("path", args.target)
 
@@ -672,7 +674,7 @@ def cmd_tool(args: argparse.Namespace) -> int:
 
 
 def cmd_play(args: argparse.Namespace) -> int:
-    """一条命令直接开打：准备靶场 → 全自动渗透 → 出报告。"""
+    """一条命令直接执行：准备环境 → 执行任务 → 出报告。"""
     import sys as _sys
     import time
 
@@ -1076,7 +1078,7 @@ def cmd_update(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="trina", description="Trina · 全自动渗透测试 Agent")
+    parser = argparse.ArgumentParser(prog="trina", description="Trina · 本地 Coding Agent")
     parser.add_argument("--version", action="version", version=f"trina {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -1096,9 +1098,9 @@ def build_parser() -> argparse.ArgumentParser:
     tools = sub.add_parser("tools", help="列出已封装工具")
     tools.add_argument("--verbose", "-v", action="store_true")
     tools.add_argument("--json", action="store_true")
-    tools.add_argument("--all", action="store_true", help="显示完整注册表，默认只显示 CTF 按需工具面")
+    tools.add_argument("--all", action="store_true", help="显示完整注册表，默认只显示当前任务路由的工具面")
     tools.add_argument("--route", choices=["general", "ctf", "web", "binary", "code"], default="general",
-                       help="CTF 按需工具题型，默认 general")
+                       help="任务路由，默认 general")
     tools.set_defaults(func=cmd_tools)
 
     single = sub.add_parser("tool", help="执行单个工具（带护栏与审计）")
@@ -1122,17 +1124,17 @@ def build_parser() -> argparse.ArgumentParser:
     guard_summary = guard_sub.add_parser("summary", help="打印护栏边界")
     guard_summary.set_defaults(func=cmd_guard)
 
-    play = sub.add_parser("play", help="一条命令直接开打（自动准备靶场 → 渗透 → 报告）")
+    play = sub.add_parser("play", help="一条命令执行（自动准备环境 → 执行任务 → 报告）")
     add_common(play)
-    play.add_argument("--target", "-t", help="目标（默认自动起本地 lab 靶机）")
-    play.add_argument("--range", "-r", help="靶场适配器名（lab/dvwa/pikachu/...）")
+    play.add_argument("--target", "-t", help="目标（默认自动准备本地环境）")
+    play.add_argument("--range", "-r", help="环境适配器名（lab/dvwa/pikachu/...）")
     play.add_argument("--goal", "-g", default=None, help="任务目标（未提供时沿用当前项目 Goal）")
     play.add_argument("--max-steps", type=int, default=None)
     play.add_argument("--max-seconds", type=int, default=None)
     play.add_argument("--approve", choices=["off", "exploit", "verify", "all"], default="off",
                       help="人工审批闸门（默认 off 全自动；非 off 需交互终端，或改用 console）")
     play.add_argument("--no-report", action="store_true", help="不生成报告")
-    play.add_argument("--keep-lab", action="store_true", help="结束后保留自动拉起的靶机")
+    play.add_argument("--keep-lab", action="store_true", help="结束后保留自动拉起的本地环境")
     play.set_defaults(func=cmd_play)
 
     bench = sub.add_parser("bench", help="接入 TSecBench 答题 API（托管/本地评测）")
@@ -1169,11 +1171,11 @@ def build_parser() -> argparse.ArgumentParser:
     console.add_argument("--no-lab-autostart", action="store_true")
     console.set_defaults(func=cmd_console)
 
-    run = sub.add_parser("run", help="对目标执行全自动渗透")
+    run = sub.add_parser("run", help="执行自动化任务")
     add_common(run)
     run.add_argument("--target", "-t", help="目标（host:port 或 URL）")
     run.add_argument("--goal", "-g", default=None, help="本次任务目标（未提供时沿用当前项目 Goal）")
-    run.add_argument("--range", "-r", help="使用靶场适配器（如 lab/dvwa/pikachu）")
+    run.add_argument("--range", "-r", help="使用环境适配器（如 lab/dvwa/pikachu）")
     run.add_argument("--max-steps", type=int, default=None)
     run.add_argument("--max-seconds", type=int, default=None)
     run.add_argument("--model", help="覆盖模型（如 deepseek/deepseek-v4-flash）")
@@ -1184,10 +1186,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--allow-exploit",
         action="store_true",
-        help="restricted 模式兼容项：把动作等级上限提升到 exploit；full 模式无需设置",
+        help="restricted 模式兼容项：提高动作等级上限；full 模式无需设置",
     )
     run.add_argument("--no-report", action="store_true", help="不生成报告")
-    run.add_argument("--teardown", action="store_true", help="结束后关闭自建靶场")
+    run.add_argument("--teardown", action="store_true", help="结束后关闭自建环境")
     run.set_defaults(func=cmd_run)
 
     swarm = sub.add_parser("swarm", help="可复用 Worker 并行执行任务 DAG")
@@ -1226,7 +1228,7 @@ def build_parser() -> argparse.ArgumentParser:
         node.add_argument("--limit", type=int, default=20)
         node.set_defaults(func=cmd_audit)
 
-    ranges = sub.add_parser("ranges", help="靶场适配器")
+    ranges = sub.add_parser("ranges", help="环境适配器")
     add_common(ranges)
     ranges_sub = ranges.add_subparsers(dest="ranges_action")
     ranges_sub.add_parser("list")
@@ -1234,7 +1236,7 @@ def build_parser() -> argparse.ArgumentParser:
     ranges_status.add_argument("name")
     ranges.set_defaults(func=cmd_ranges, name=None)
 
-    lab = sub.add_parser("lab", help="启动本地实验靶机（故意脆弱）")
+    lab = sub.add_parser("lab", help="启动本地验证环境")
     lab.add_argument("--http", action="store_true")
     lab.add_argument("--ssh", action="store_true")
     lab.add_argument("--port", type=int)
@@ -1258,7 +1260,7 @@ def build_parser() -> argparse.ArgumentParser:
     eval_matrix.add_argument("--out", default="", help="输出目录（默认 reports/eval/protocol-matrix-<时间>）")
     eval_matrix.add_argument("--json", action="store_true")
     eval_matrix.set_defaults(func=cmd_eval)
-    eval_live = eval_sub.add_parser("live-batch", help="真模型 × 真靶机的 30 条任务跑批")
+    eval_live = eval_sub.add_parser("live-batch", help="真模型 × 真环境的 30 条任务跑批")
     eval_live.add_argument("--configs", default="layered-native,layered-native-no-ledger,layered-native-minimal",
                            help="逗号分隔的配置名；默认执行 Ledger/Loop Guard 消融")
     eval_live.add_argument("--out", default="", help="输出目录")

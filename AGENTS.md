@@ -1,14 +1,13 @@
 # AGENTS.md · 项目约定
 
-本仓库是 **Trina（全自动渗透测试 Agent）**。在本目录工作时：
+本仓库是 **Trina（本地 Coding Agent 运行时）**。在本目录工作时：
 
 ## 快速定位
 
 - 开发、验证与恢复入口见 [项目级 Harness](harness/README.md)。
-
-- 想知道能做什么 → `python3 -m trina tools`；完整工具清单与安装状态见 `docs/TOOL_STACK/TOOL_STACK.md`
-- 想跑一次任务 → `trina play --target ...`；想边聊边执行 → `trina`；需要保存项目目标 → `trina goal set ...`；需要一次性定时启动 → `trina schedule add --at +10m --target ...`
-- 改代码前 → 先读 `docs/ARCHITECTURE.md` 的模块契约；护栏相关改动必读 `docs/GUARDRAILS.md`
+- 想知道能做什么 → `python3 -m trina tools`；完整工具清单与安装状态见 `docs/TOOL_STACK/TOOL_STACK.md`。
+- 想边聊边执行 → `trina`；跑完整任务 → `trina run --goal "..."`；保存项目目标 → `trina goal set "..."`；一次性定时启动 → `trina schedule add --at +10m --target "<target>" --goal "..."`。
+- 改代码前 → 先读 [架构与模块契约](docs/ARCHITECTURE.md)；执行边界与审计改动必读 [护栏说明](docs/GUARDRAILS.md)。
 - 查资料使用 Google / Bing，打开检索结果核对原文；项目浏览器的资料搜索入口也采用这两个来源。
 
 ## 不可协商的规则
@@ -35,9 +34,10 @@
 - 只要 Python 标准库 + 已装依赖（requests / paramiko / bs4 / aiohttp / pyyaml / rich）。
 - 单文件聚焦一个主题；新增能力优先扩展已有模块而不是再造一套约定。
 
-## 常见坑
+## 验证与排障
 
-- 靶机没起 → `python3 -m trina lab --http --port 9099`（`trina eval run` 会按场景里的 `fixtures` 自动拉起/回收 lab 靶机）
-- 端口 9099 被占/被清理 → 换端口，并同步更新实际调用参数与 `trina/eval/scenarios/*.yaml` 的目标
-- WSL 无 docker → Vulhub/VulnStack 用宿主机或 Docker Desktop 集成
-- LLM 成本 → `trina run --max-steps 8` 做小规模冒烟；纯离线验证用 `--replay <脚本>`（`--record` 可录制）
+- 环境自检：`python3 -m trina doctor`。
+- 完整回归：`python3 -m unittest discover -s tests`。
+- 低成本冒烟：`trina run --goal "..." --max-steps 8`；纯离线验证用 `--replay <脚本>`（`--record` 可录制）。
+- 外部工具未安装时，读取工具返回的不可用说明，不要假装执行成功。
+- Docker / WSL 集成按实际环境启用；端口被占用时更换端口并同步任务参数。

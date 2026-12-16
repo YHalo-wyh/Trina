@@ -1,7 +1,7 @@
 [project]
 name = "trina"
-version = "0.6.41"
-description = "Trina · 全自动渗透测试 Agent（pi 底座）"
+version = "0.6.42"
+description = "Trina · 本地 Coding Agent 运行时（pi 底座）"
 requires-python = ">=3.10"
 dependencies = [
     "pyyaml>=6.0",

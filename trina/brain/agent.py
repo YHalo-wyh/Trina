@@ -137,7 +137,7 @@ class StepRecord:
 
 
 class PentestAgent:
-    """全自动渗透测试 Agent。"""
+    """任务执行 Agent。"""
 
     def __init__(
         self,
@@ -194,7 +194,7 @@ class PentestAgent:
         checkpoint: Callable[[RunState, int, float | None], tuple[str, int]] | None = None,
         checkpoint_steps: int = 0,
     ) -> RunState:
-        """对单目标执行一次全自动渗透；续轮只继承结构化事实，不复用旧对话。"""
+        """对单目标执行一次自动化任务；续轮只继承结构化事实，不复用旧对话。"""
         run_id = run_id or time.strftime("%Y%m%d-%H%M%S") + "-" + _short_hash(target)
         max_steps = self.config.llm.max_steps if max_steps is None else max_steps
         max_seconds = self.config.llm.max_seconds if max_seconds is None else max_seconds
@@ -334,7 +334,7 @@ class PentestAgent:
         from ..completion_inbox import CompletionInbox
         completions = CompletionInbox(ctx)
         ctx.extra["completion_inbox"] = completions
-        state.note("run", f"开始对 {target} 的自动化渗透测试", goal=goal)
+        state.note("run", f"开始对 {target} 的自动化任务", goal=goal)
 
         # 各题状态保持独立。Commander 只把判断为相关的有效情报作为候选线索转发，
         # 当前 Worker 仍需用自己的工具重新验证，情报不会直接写入 RunState。
@@ -456,7 +456,7 @@ class PentestAgent:
         visible_names = visible_tool_names(self.registry, task_route_key, browser=browser_needed,
                                            terminal_session=terminal_session_needed)
         # Swarm Worker 按需读取共享事实和待办前沿。它不会把共享事实写入当前
-        # RunState，保持不同题目的事实隔离；非 Swarm CTF 仍保持最小工具面。
+        # RunState，保持不同任务的事实隔离；非 Swarm 文件任务仍保持最小工具面。
         if self.shared_context.get("coordination_runtime"):
             visible_names.update(
                 name for name in ("shared_context", "shared_trace_search", "shared_trace_get")
