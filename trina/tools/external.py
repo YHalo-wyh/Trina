@@ -20,6 +20,7 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Sequence
 
 from .. import __version__
@@ -390,6 +391,14 @@ def run_external(
 ) -> ExternalRun:
     """执行外部二进制。护栏拒绝时抛 `ScopeViolation`（由注册表统一转为拒绝结果）。"""
     argv = [str(a) for a in argv]
+    sandbox = getattr(getattr(ctx, "config", None), "sandbox_session", None)
+    if sandbox is not None and tool not in {"sandbox.launch", "team.git"}:
+        if (tool not in {"terminal_exec", "team.check"} or background or allow_detached_children
+                or target or not cwd or env is not None):
+            return ExternalRun(ok=False, error="沙箱只允许在项目副本中运行同步编程命令")
+        return sandbox.execute(ctx, argv, directory=Path(cwd).resolve(), tool=tool,
+                               level=required_level, timeout=timeout or ctx.config.run.tool_timeout,
+                               stdin=input_data, stream=stream_output)
     binary = argv[0] if argv else ""
     resolved = which(binary)
     if resolved is None:
@@ -479,7 +488,7 @@ def run_external(
     proxy_token = ""
     jobs = ctx.extra.get("background_jobs") if isinstance(getattr(ctx, "extra", None), dict) else None
     traffic_store = ctx.extra.get("traffic") if isinstance(getattr(ctx, "extra", None), dict) else None
-    if (getattr(ctx, "http", None) is not None and traffic_store is not None
+    if (sandbox is None and getattr(ctx, "http", None) is not None and traffic_store is not None
             and isinstance(jobs, BackgroundJobs)
             and not (env and (env.get("HTTP_PROXY") or env.get("http_proxy")))):
         proxy = jobs.http_proxy()

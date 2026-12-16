@@ -14,7 +14,10 @@ import copy
 import os
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .sandbox import SandboxSession
 
 import yaml
 
@@ -421,6 +424,8 @@ class TrinaConfig:
     ui: UIConfig = field(default_factory=UIConfig)
     subworker: SubworkerConfig = field(default_factory=SubworkerConfig)
     path: Path | None = None
+    # 会话运行态只由 /sandbox 创建，不能从项目 YAML 指定宿主路径或启动程序。
+    sandbox_session: SandboxSession | None = field(default=None, repr=False, compare=False)
 
     # ------------------------------------------------------------------ 载入
     @classmethod
@@ -515,7 +520,7 @@ class TrinaConfig:
             if len(parts) != 2:
                 raise ConfigError(f"覆盖键必须形如 section.field，得到 {dotted!r}")
             section, fname = parts
-            if not hasattr(cfg, section):
+            if section == "sandbox_session" or not hasattr(cfg, section):
                 raise ConfigError(f"未知配置段: {section}")
             obj = getattr(cfg, section)
             if fname not in obj.__dataclass_fields__:
@@ -608,6 +613,7 @@ class TrinaConfig:
 
         data = asdict(self)
         data.pop("path", None)
+        data.pop("sandbox_session", None)
         return data
 
 

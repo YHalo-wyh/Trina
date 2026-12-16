@@ -4,6 +4,10 @@
 
 ## 控制台
 
+需要隔离验收命令时，在开启团队前输入 `/sandbox on`。Windows 使用默认 WSL 发行版，Linux 直接使用 Bubblewrap。也可选 `/sandbox on docker`。沙箱使用新建的 Git 基线，原项目中已跟踪文件的当前修改会进入基线。请在副本仍干净时启动团队，计划文件也要在副本内。
+
+示例顺序为 `/sandbox on` → `/team` → `/team check python3 -B -m unittest` → 输入目标。每次验收单独复制候选版本，在断网的 Linux 环境中执行。验收回执的 `sandbox` 字段记录后端。用 `/team status` 记下总补丁路径，再用 `/sandbox off` 返回本机。任务板和会话按副本分开，重开沙箱会得到新的副本，不能直接续跑旧团队。
+
 输入 `/team` 开启团队模式，下一条普通消息直接作为编程目标启动。只想执行一次时用 `/team <目标>`。默认只读。用 `/team check python -m unittest` 设置本次会话的检查，也可用 `/team <目标> --check python -m unittest` 仅为本次执行指定检查。普通消息中的 `--check` 只作为目标文字传递。
 
 `/team status` 显示当前进度和交付物。`/team off` 退出团队模式并清除验收设置，正在运行的任务继续执行。用 `/team cancel` 取消未完成的任务。控制台每次运行一个团队，团队内部可以并行处理多个任务。任务之间共享同一轮的约定和验收摘要。下一次运行有自己的基线，若要接着修改上一个团队的成果，请先审阅、应用并提交补丁。

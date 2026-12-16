@@ -78,6 +78,24 @@ git status --short
 | 中断、超时、未启动 | 暂无完整结果 | 查进程与事件，区分执行错误、未落盘和预算耗尽 |
 | 工件或输入漂移 | 旧结论不能覆盖当前内容 | 重新绑定输入并复验 |
 
+### 编程沙箱复验
+
+先运行 `python -m unittest discover -s tests -p test_sandbox.py -v`。未指定后端时，实机用例会显示跳过。Windows 账户无权创建目录链接时，链接用例也会跳过，可在 Linux 文件系统上补跑。
+
+在 Windows PowerShell 中用下列命令核对 Windows 到默认 WSL 发行版的执行链。Linux 可直接用 `TRINA_TEST_SANDBOX=bwrap python3 -m unittest discover -s tests -p test_sandbox.py -v`。本地 Docker 引擎和 `python:3.12-slim` 镜像都就绪时，将后端换成 `docker` 即可复用同一套断言。
+
+```powershell
+$previous = $env:TRINA_TEST_SANDBOX
+try {
+    $env:TRINA_TEST_SANDBOX = 'bwrap'
+    python -m unittest discover -s tests -p test_sandbox.py -v
+} finally {
+    $env:TRINA_TEST_SANDBOX = $previous
+}
+```
+
+实机用例在临时 Git 项目中调用控制台，先修改已跟踪文件并保留一个未跟踪文件。隔离进程应读到前者的当前内容，看不到后者、原 Git 元数据和宿主测试环境变量。网络接口只有回环。命令写入随后消失，文件工具写入仍留在副本。接着用[团队固定回复](fixtures/team/plan.json)运行四项任务，首次验收退回 `core`，重试后应全部通过并生成补丁。模型回复来自文件，Git 操作和 Linux 验收命令实际执行。详见 [ADR-0060](../ADR/0060-coding-sandbox.md)。
+
 ## 6. 恢复和交接
 
 - **任务卡住。** 读 `/team status` 或 `trina team status <run_id>`。先找最早失败的前置任务，检查 `feedback` 与 `last_failure`。仍有有效租约时等待持有者完成或到期。恢复必须沿用原检查参数。

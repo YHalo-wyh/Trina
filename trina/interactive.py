@@ -43,6 +43,10 @@ from .terminal import (
 
 #: 已知命令名（用于区分"命令"与"对 Agent 说话"）
 COMMAND_NAMES = command_names() | {"y", "yes", "n", "no", "deny"}
+_SANDBOX_COMMANDS = {
+    "sandbox", "help", "?", "status", "team", "tools", "stop", "pause", "unpause", "hint",
+    "approve", "y", "yes", "n", "no", "deny", "new", "clear", "usage", "context", "queue", "tasks",
+}
 
 _TOOL_ACTIVITY = {
     "terminal_exec": "运行终端命令",
@@ -105,6 +109,8 @@ class Console:
         self._model_catalog = None
         self._recent_models: list[tuple[str, str]] = []
         self.registry = registry
+        self._host_context = None
+        self._sandbox_blocked = False
         self.autostart_lab = autostart_lab
         self._lock = threading.RLock()
         self._last_state: Any = None
@@ -428,7 +434,8 @@ class Console:
         from .console_ui import COMMANDS, select_option
         name = (args or [""])[0].lstrip("/")
         if not name and self._enhanced_input is not None:
-            choices = [ChoiceSpec(s.name, f"/{s.name:<13}  {s.description}") for s in COMMANDS]
+            choices = [ChoiceSpec(s.name, f"/{s.name:<13}  {s.description}") for s in COMMANDS
+                       if not self.config.sandbox_session or s.name in _SANDBOX_COMMANDS]
             while True:
                 chosen = select_option("命令索引", choices, subtitle="按名称或用途搜索，选择命令查看用法与示例",
                                        plain=self._plain or not self.color)
@@ -618,8 +625,13 @@ class Console:
                 cache_rate=self.view.usage_data().get("cache_hit_rate"),
                 threshold=llm.compaction_threshold, tps=self.view.tps(),
                 live=self.view.phase != "idle"))
+        sandbox = self.config.sandbox_session
+        if self._sandbox_blocked:
+            status = "沙箱启动失败 · 已暂停"
+        elif sandbox:
+            status = f"沙箱 {sandbox.engine} · {status}"
         return ConsoleContext(status=status + queued, model=_display_model(llm.model),
-                              directory=str(Path.cwd()), task=title or self._task_title or "新对话",
+                              directory=str(sandbox.project if sandbox else Path.cwd()), task=title or self._task_title or "新对话",
                               progress=progress, context_tokens=context_tokens,
                               context_window=llm.effective_context_window, duration_seconds=duration_seconds,
                               role=role, branch=self._branch,
@@ -635,10 +647,9 @@ class Console:
         return self.view.footer(width, compact, preset=self.config.ui.status_line_preset,
                                 separator=self.config.ui.status_line_separator)
 
-    @staticmethod
-    def _read_branch() -> str:
+    def _read_branch(self) -> str:
         """只读当前项目 Git HEAD，渲染帧不启动子进程；兼容 linked worktree。"""
-        directory = Path.cwd()
+        directory = self.config.sandbox_session.project if self.config.sandbox_session else Path.cwd()
         for parent in (directory, *directory.parents):
             git = parent / ".git"
             try:
@@ -667,6 +678,10 @@ class Console:
         return f"trina · {status} · {short} > " if terminal_width() >= 60 else f"trina · {status} > "
 
     def _completion_values(self, command: str, completed_args: list[str]) -> list[ChoiceSpec]:
+        if command == "sandbox" and completed_args == ["on"]:
+            return [ChoiceSpec("bwrap", "本机 Linux 或 WSL"), ChoiceSpec("docker", "本地 Docker 镜像")]
+        if self.config.sandbox_session and command not in _SANDBOX_COMMANDS:
+            return []
         if command == "setup" and len(completed_args) == 1:
             from .ui_preferences import PREFERENCES
             preference = PREFERENCES.get(completed_args[0])
@@ -795,7 +810,10 @@ class Console:
         if not line:
             self._show_help()
             return True
-        if not forced and self.team.enabled and not self.session.running:
+        if self._sandbox_blocked and line.split()[0] not in {"sandbox", "help", "status"}:
+            self._emit("沙箱启动失败，执行已暂停。用 /sandbox on 重试，或 /sandbox off 恢复本机执行")
+            return True
+        if not forced and self.team.enabled and not self.session.running and not self._sandbox_blocked:
             try:
                 self.team.launch(self.config, line)
             except Exception as exc:
@@ -828,6 +846,18 @@ class Console:
         spec = find_command(argv[0])
         command, args = (spec.name if spec is not None else argv[0]), argv[1:]
 
+        if command == "sandbox":
+            try:
+                self._cmd_sandbox(args)
+            except (KeyboardInterrupt, EOFError):
+                self._emit("已取消" + ("，执行暂停。用 /sandbox on 重试或 /sandbox off 恢复" if self._sandbox_blocked else ""))
+            except Exception as exc:
+                self._emit(str(exc), prefix="沙箱")
+            return True
+        if self.config.sandbox_session and (forced or command in COMMAND_NAMES):
+            if command not in _SANDBOX_COMMANDS or argv[0] in {"subworker", "subagent"}:
+                self._emit("编程沙箱未开放此命令。/sandbox 查看范围，/sandbox off 返回本机")
+                return True
         if command == "team":
             try:
                 if argv[0] in {"subworker", "subagent"} and args and args[0] in {
@@ -1434,7 +1464,72 @@ class Console:
             for role, text in sections:
                 self.output(f"    {role}: " + text.replace("\n", " ")[:220])
 
-    def _cmd_new(self) -> None:
+    def _cmd_sandbox(self, args: list[str]) -> None:
+        from .sandbox import SandboxSession, coding_registry
+        active = self.config.sandbox_session
+        if not args or args == ["status"]:
+            state = f"已开启 · {active.engine}" if active else ("自检失败 · 执行暂停" if self._sandbox_blocked else "关闭 · 本机执行")
+            actions = [("off", "关闭沙箱，返回本机")] if active else [
+                ("on", "开启 Bubblewrap（Linux / WSL）"), ("on docker", "开启本地 Docker")]
+            if self._sandbox_blocked:
+                actions.append(("off", "恢复本机执行"))
+            choice = self._page("编程沙箱", rows=[
+                ("状态", state), ("项目副本" if active else "当前项目", str(active.project if active else Path.cwd())),
+                ("文件工具", "只改副本，关闭后保留，原项目不变"),
+                ("命令与验收", "每次在断网的 Linux 临时目录执行，结束后丢弃命令写入"),
+                ("宿主进程", "对话、模型请求、Git 管理和审计仍在本机运行"),
+            ], sections=[("切换前", "切换将新开对话并重置 /team。Git 项目只复制已跟踪文件的当前内容。")],
+                actions=actions if not args else (),
+                footer="/sandbox on [bwrap|docker] · /sandbox status · /sandbox off")
+            if choice:
+                self._cmd_sandbox(choice.split())
+            return
+        if args not in (["on"], ["on", "bwrap"], ["on", "docker"], ["off"]):
+            raise ValueError("用法 /sandbox on [bwrap|docker] | status | off")
+        opening = args[0] == "on"
+        if active and opening:
+            self._emit(f"已在 {active.engine} 沙箱中。更换后端请先 /sandbox off")
+            return
+        if not active and not opening:
+            self._sandbox_blocked = False
+            self._emit("沙箱已关闭，当前在本机执行")
+            return
+        if not self._launch_lock.acquire(blocking=False):
+            raise ValueError("有任务正在启动或运行，请稍后切换")
+        try:
+            if (self.session.running or self.subworkers.running or self.team.running or self._planning
+                    or any(row.status in ACTIVE for row in self._background_rows())):
+                raise ValueError("请先结束当前任务和后台作业，再切换沙箱")
+            if self._drafts or self._plan_review:
+                raise ValueError("请先处理 /queue 中的草稿，或用 /plan cancel 结束计划")
+            if opening:
+                engine = args[1] if len(args) == 2 else "bwrap"
+                self._emit(f"正在检查 {engine} 并复制项目…", prefix="沙箱")
+                self._sandbox_blocked = True
+                try:
+                    session = SandboxSession.start(self.config, engine)
+                    config, registry = session.bind(self.config), coding_registry()
+                except Exception as exc:
+                    raise ValueError(f"{exc}。执行已暂停，用 /sandbox on 重试或 /sandbox off 恢复本机执行") from exc
+            else:
+                config, registry = self._host_context
+            self._cmd_new(announce=False)
+            self._host_context = (self.config, self.registry) if opening else None
+            self.config, self.registry = config, registry
+            self._active_worker = "commander"
+            self._worker_sessions.clear()
+            self._branch = self._read_branch()
+            self._git_branches, self._git_files = [self._branch], []
+            self._sandbox_blocked = False
+            if opening:
+                self._emit(f"已开启 {engine} · 文件只改副本 {session.project}\n"
+                           "命令和团队验收断网运行，命令写入随进程丢弃。模型仍可联网。/sandbox off 返回本机", prefix="沙箱")
+            else:
+                self._emit(f"已恢复本机执行。副本保留在 {active.project}，未自动写回", prefix="沙箱")
+        finally:
+            self._launch_lock.release()
+
+    def _cmd_new(self, *, announce: bool = True) -> None:
         if self.session.running:
             self._emit("有任务在跑：先 /stop 再开新会话")
             return
@@ -1448,7 +1543,9 @@ class Console:
         self.session.state = self._last_state = None
         self.view.reset()
         self._worker_sessions.pop(self._active_worker, None)
-        self._emit("已开启新对话会话；上一次对话已保存，可用 /resume 切换。")
+        if announce:
+            self._emit("已开启新对话，继续使用当前沙箱副本" if self.config.sandbox_session else
+                       "已开启新对话会话；上一次对话已保存，可用 /resume 切换。")
 
     def _cmd_setup(self, args: list[str]) -> None:
         """从分类页、搜索结果或直接参数进入同一组设置。"""
@@ -2003,6 +2100,9 @@ class Console:
             self._cmd_tool(args[1:])
             return
         if (args and args[0].startswith("-")) or (not args and self._enhanced_input is None):
+            if self.config.sandbox_session:
+                self._page("沙箱工具", rows=[(t["name"], t["summary"]) for t in self._tool_registry().describe()])
+                return
             self._delegate(["tools", *args])
             return
         if len(args) > 1:
@@ -2216,11 +2316,17 @@ class Console:
         """持久二进制/浏览器手工调用与当前聊天共用生命周期。"""
         registry = self._tool_registry()
         tool = registry.get(args[0]) if args else None
-        if tool is None or tool.spec.category not in {"binary", "browser"}:
+        if self.config.sandbox_session:
+            if tool is None:
+                raise ValueError("沙箱中没有此工具。用 /tools 查看可用工具")
+        elif tool is None or tool.spec.category not in {"binary", "browser"}:
             self._delegate(["tool", *args])
             return
         from .cli import build_parser, _literal
-        parsed = build_parser().parse_args(["tool", *args])
+        try:
+            parsed = build_parser().parse_args(["tool", *args])
+        except SystemExit:
+            return
         params = json.loads(parsed.params or "{}")
         if not isinstance(params, dict):
             raise ValueError("--params 必须是 JSON 对象")
@@ -2541,7 +2647,8 @@ class Console:
 
     def _start_scheduler(self) -> None:
         self._scheduler = TaskScheduler(self.task_store, execute=self._execute_scheduled,
-                                        ready=lambda: not self.session.running, log=self._agent_log)
+                                        ready=lambda: not (self.session.running or self.config.sandbox_session
+                                                           or self._sandbox_blocked), log=self._agent_log)
         def loop():
             while not self._scheduler.stop_event.is_set():
                 try:
@@ -2716,9 +2823,11 @@ class Console:
                 rows.append(("团队", "已开启 · 已设置验收" if self.team.check else "已开启 · 只读"))
             actions = [("refresh", "刷新"), ("tasks", "任务"), ("jobs", "后台"),
                        ("usage", "用量"), ("context", "上下文")]
+            if self.config.sandbox_session or self._sandbox_blocked:
+                actions = [("refresh", "刷新"), ("sandbox", "编程沙箱"), ("usage", "用量"), ("context", "上下文")]
             if team:
                 actions.insert(1, ("team", "团队进度"))
-            if ctx.branch and not self.session.running:
+            if ctx.branch and not self.session.running and not (self.config.sandbox_session or self._sandbox_blocked):
                 actions.insert(1, ("diff", "看改动"))
             selected = self._page("编程状态", rows=rows, actions=actions,
                                   footer="" if self._enhanced_input else "/tasks 任务 · /jobs 后台 · /usage 用量")
@@ -2764,6 +2873,8 @@ class Console:
 
     def _delegate(self, argv: list[str]) -> None:
         """把无状态命令交给 CLI 同一实现（保证行为一致）。"""
+        if self.config.sandbox_session or self._sandbox_blocked:
+            raise ValueError("沙箱不允许调用宿主 CLI")
         from . import cli
 
         if self._enhanced_input is not None:

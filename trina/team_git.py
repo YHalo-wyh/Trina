@@ -27,15 +27,22 @@ class TeamGit:
         self.patch = self.folder / "change.patch"
 
     def _checked(self, path: Path, *, write: bool = False) -> Path:
+        base = self.ctx.workspace
+        if self.ctx.config.sandbox_session and path == self.project:
+            base = self.project
         return Path(self.ctx.guard.check_workspace_path(
-            str(path), self.ctx.workspace, self.ctx.config.runtime_root, for_write=write))
+            str(path), base, self.ctx.config.runtime_root, for_write=write))
 
     def git(self, *args: str, repo: Path | None = None, write: bool = False) -> str:
         root = self._checked(repo or self.project, write=write)
         # 忽略外层 Git 调用继承的索引和工作树设置，所有路径均按字面处理。
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        binary = "git"
+        if self.ctx.config.sandbox_session:
+            from .sandbox import git_environment, host_program
+            binary, env = host_program("git"), git_environment()
         result = run_external(
-            ["git", "--literal-pathspecs", "--no-optional-locks", "-c", "color.ui=false",
+            [binary, "--literal-pathspecs", "--no-optional-locks", "-c", "color.ui=false",
              "-c", "core.quotepath=false", "-c", "core.hooksPath=" + str(self.folder / "no-hooks"),
              "-c", "commit.gpgSign=false", "-c", "user.name=Trina", "-c", "user.email=trina@localhost", *args],
             self.ctx, cwd=str(root), tool="team.git", env=env, stream_output=False,
@@ -69,6 +76,8 @@ class TeamGit:
 
     def file(self, name: str, *, write: bool = False) -> Path:
         path = self.tree / filename(name)
+        if self.ctx.config.sandbox_session:
+            self.ctx.config.sandbox_session.file(name)
         if (not path.resolve().is_relative_to(self.tree) or path.resolve() != path
                 or any(p.is_symlink() for p in (path, *path.parents) if p.is_relative_to(self.tree))):
             raise ValueError("不能通过链接访问其他路径")
@@ -110,6 +119,8 @@ class TeamGit:
         self.git("apply", "--index", "--", str(patch), repo=self.tree, write=True)
         commit = self._commit(task["id"])
         receipt = {"patch_sha256": result["patch_sha256"], "commit": commit, "check": check}
+        if self.ctx.config.sandbox_session:
+            receipt["sandbox"] = self.ctx.config.sandbox_session.engine
         test = run_external(check, self.ctx, tool="team.check", required_level="exploit",
                             cwd=str(self._checked(self.tree, write=True)), stream_output=False)
         output = "\n".join([test.error, test.stdout, test.stderr]).strip()

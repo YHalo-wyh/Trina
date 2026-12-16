@@ -52,7 +52,7 @@ def metrics(state: dict) -> dict:
 class CodeTeam:
     def __init__(self, config: TrinaConfig, run_id: str = ""):
         self.config = config
-        self.project = Path.cwd().resolve()
+        self.project = config.sandbox_session.project if config.sandbox_session else Path.cwd().resolve()
         project_id = hashlib.sha256(str(self.project).encode()).hexdigest()[:20]
         self.run_id = run_id or "team-" + uuid.uuid4().hex[:16]
         if not re.fullmatch(r"team-[0-9a-f]{16}", self.run_id):

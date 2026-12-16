@@ -97,7 +97,7 @@ COMMAND_SYMBOLS = {
     "context": "cx", "usage": "us", "history": "hs", "save": "sv",
     "branch": "br", "repo": "rp", "worktree": "wt", "role": "rl",
     "queue": "qu", "hint": "hn", "pause": "ps", "unpause": "up",
-    "stop": "sp", "quit": "qt",
+    "stop": "sp", "quit": "qt", "sandbox": "sb",
 }
 COMMAND_ICON_PALETTE = {
     "gold": ("#dbc19a", "#342b23"),
@@ -172,6 +172,10 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("grill-me", "任务", "动手前，先让 Trina 追问需求和边界", "grill-me [主题]",
                 aliases=("grill",),
                 examples=("/grill-me 重构配置加载与持久化方案",), availability="idle"),
+    CommandSpec("sandbox", "任务", "查看或切换编程沙箱，命令断网运行", "sandbox [on [bwrap|docker] | off | status]",
+                positional_choices=(ChoiceSpec("on", "在项目副本里开启隔离"), ChoiceSpec("off", "保留副本，返回本机"),
+                                    ChoiceSpec("status", "查看当前隔离范围")),
+                examples=("/sandbox", "/sandbox on", "/sandbox on docker", "/sandbox off"), availability="always"),
     CommandSpec("team", "并行任务", "开启多 Agent 编程，或直接输入目标", "team [目标 | 操作] [--review] [--check 命令]",
                 aliases=("teamwork", "subworker", "subagent"),
                 positional_choices=tuple(ChoiceSpec(k, v) for k, v in (
@@ -306,7 +310,7 @@ _LEGACY = (
 PANEL_COMMANDS = frozenset({
     "model", "tools", "skills", "setup", "role", "branch", "repo", "worktree", "diff",
     "help", "status", "usage", "context", "history", "tasks", "jobs", "queue", "goal",
-    "schedule", "plan", "theme", "footer",
+    "schedule", "plan", "theme", "footer", "sandbox",
 })
 COMMAND_BY_NAME = {spec.name: spec for spec in (*COMMANDS, *_LEGACY)}
 for _spec in (*COMMANDS, *_LEGACY):
@@ -1803,6 +1807,8 @@ class EnhancedConsoleInput:
             return False
         if tokens[0] in ("/skills", "/skill"):
             return len(tokens) <= 2 and "list" not in tokens and choice != "list"
+        if tokens[0] == "/sandbox":
+            return len(tokens) == 1 and choice == "status"
         return len(tokens) == 1 and (tokens[0] == "/help" or tokens[0] == "/tools" and choice != "run")
 
     def _move(self, direction: int) -> None:

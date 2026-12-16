@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.49",
+  "product_version": "0.6.50",
   "updated_at": "2026-12-16",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
@@ -51,6 +51,7 @@
         "ADR/0057-recovery-and-delivery.md",
         "ADR/0058-project-verification.md",
         "ADR/0059-evidence-and-redaction.md",
+        "ADR/0060-coding-sandbox.md",
         "design/README.md",
         "ADR/0001-brain-own-react-loop.md",
         "ADR/0002-text-json-action-protocol.md",
@@ -805,7 +806,7 @@
       "title": "编程控制台与标准技能",
       "priority": "P1",
       "status": "implemented",
-      "implementation": ["trina/interactive.py", "trina/console_panels.py", "trina/console_ui.py", "trina/model_ui.py", "trina/ui_preferences.py", "trina/skills.py", "trina/tools/profile.py"],
+      "implementation": ["trina/interactive.py", "trina/console_panels.py", "trina/console_ui.py", "trina/model_ui.py", "trina/ui_preferences.py", "trina/skills.py", "trina/tools/profile.py", "trina/sandbox.py", "trina/tools/external.py", "trina/tools/workspace.py", "trina/tools/search.py"],
       "verification": ["V-CONTRACT", "V-TESTS"],
       "rules": [
         {
@@ -849,6 +850,12 @@
           "level": "MUST",
           "statement": "设置页支持分类、搜索和返回定位。取消嵌套输入后主编辑器继续处理命令，取消或保存失败时保留原配置。",
           "tests": ["tests.test_console_panels.ConsolePanelTests.test_setup_cancel_context_returns_through_shared_loop_without_saving", "tests.test_console_panels.ConsolePanelTests.test_settings_tabs_mouse_search_and_return_position", "tests.test_console_panels.ConsolePanelTests.test_setup_supports_theme_aliases_and_failed_writes_leave_config_unchanged", "tests.test_model_context.ModelContextTests.test_setup_presets_and_custom_window_only_save_confirmed_changes"]
+        },
+        {
+          "id": "TR-25-R08",
+          "level": "MUST",
+          "statement": "编程沙箱须由用户开启，启动失败和运行失败不得改用宿主执行。文件只改副本，同步命令与团队验收断网执行，关闭后保留副本。",
+          "tests": ["tests.test_sandbox.SandboxTests.test_switch_and_catalog", "tests.test_sandbox.SandboxTests.test_failure_is_blocking_and_busy_switch_refused", "tests.test_sandbox.SandboxTests.test_file_tools_and_manual_entry", "tests.test_sandbox.SandboxTests.test_links_and_exclusions", "tests.test_sandbox.SandboxTests.test_launcher_and_no_host_fallback", "tests.test_sandbox.SandboxTests.test_live_console_and_team"]
         }
       ]
     },

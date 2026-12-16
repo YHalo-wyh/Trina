@@ -119,6 +119,12 @@ def _path(ctx, raw: str, root: str = "project", *, for_write: bool = False) -> P
     """所有文件路径统一交给 ScopeGuard 裁决，禁止跨项目/跨任务逃逸。"""
     if not raw or "\x00" in raw:
         raise ValueError("path 不能为空且不能包含 NUL")
+    sandbox = getattr(ctx.config, "sandbox_session", None)
+    if sandbox and not ctx.extra.get("team_session"):
+        if root != "project":
+            raise ValueError("沙箱仅开放项目副本")
+        return ctx.guard.check_workspace_path(str(sandbox.file(raw)), sandbox.project,
+                                              ctx.config.runtime_root, for_write=for_write)
     base = ctx.workspace if root == "run" else Path.cwd()
     candidate = Path(raw)
     if not candidate.is_absolute():
@@ -153,10 +159,18 @@ def _is_wsl_windows_path(path: Path) -> bool:
 
 
 def _atomic_write(path: Path, text: str) -> None:
+    if path.is_dir():
+        raise ValueError("写入目标必须是文件")
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".trina-tmp")
-    temporary.write_text(text, encoding="utf-8")
-    temporary.replace(path)
+    handle = temporary.open("x", encoding="utf-8")
+    try:
+        with handle:
+            handle.write(text)
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 class TerminalExec(Tool):
@@ -184,7 +198,9 @@ class TerminalExec(Tool):
         if len(input.encode("utf-8")) > 65_536:
             return ToolResult(ok=False, error="input 超过 64KiB")
         directory = Path.cwd() if cwd == "project" else ctx.workspace
-        if working_directory:
+        if getattr(ctx.config, "sandbox_session", None):
+            directory = _path(ctx, working_directory or ".", cwd, for_write=True)
+        elif working_directory:
             directory = _path(ctx, working_directory, for_write=True)
         if not directory.is_dir():
             return ToolResult(ok=False, error="执行目录不存在或不是目录")
@@ -219,7 +235,12 @@ class TerminalExec(Tool):
         import json
         import uuid
         evidence_id = "cmd-" + uuid.uuid4().hex
-        transcript = json.dumps({"argv": argv, "cwd": str(directory), "exit_code": call.code,
+        sandbox = getattr(ctx.config, "sandbox_session", None)
+        actual_cwd = str(directory)
+        if sandbox:
+            relative = directory.relative_to(sandbox.project).as_posix()
+            actual_cwd = "/tmp/project" + ("/" + relative if relative != "." else "")
+        transcript = json.dumps({"argv": argv, "cwd": actual_cwd, "exit_code": call.code,
                                  "stdout": call.stdout, "stderr": call.stderr}, ensure_ascii=False)
         artifact = ctx.save_artifact(evidence_id + ".json", transcript)
         verifier_facts, verifier_metadata = _authority_verifier_facts(
@@ -250,8 +271,10 @@ class TerminalExec(Tool):
             traffic_ids = [row["id"] for row in reversed(traffic_store.search(call_id=active_call_id, limit=50))]
         result_data: dict[str, Any] = {
             "exit_code": call.code, "stdout": output, "stderr": stderr,
-            "cwd": str(directory), "evidence_id": evidence_id,
+            "cwd": actual_cwd, "evidence_id": evidence_id,
         }
+        if sandbox:
+            result_data.update(sandbox=sandbox.engine, network="none", ephemeral=True)
         if traffic_ids:
             result_data["traffic_ids"] = traffic_ids
             summary += f"；捕获 {len(traffic_ids)} 条 HTTP 流量"
@@ -296,7 +319,7 @@ class WorkspaceRead(Tool):
             if int(start_line) < 1 or not 1 <= int(line_count) <= 1000:
                 return ToolResult(ok=False, error="start_line 必须大于 0，line_count 必须在 [1,1000]")
             code_route = ctx.extra.get("tool_route") == "code"
-            native = None if code_route else native_read(ctx, resolved, int(start_line), int(line_count))
+            native = None if code_route or ctx.config.sandbox_session else native_read(ctx, resolved, int(start_line), int(line_count))
             if native is not None:
                 numbered, total_lines = native
                 end = min(total_lines, int(start_line) - 1 + int(line_count))
@@ -361,7 +384,7 @@ class WorkspaceReadMany(Tool):
             else:
                 results = []
                 for _, item in readable:
-                    native = None if code_route else native_read(ctx, item, 1, count)
+                    native = None if code_route or ctx.config.sandbox_session else native_read(ctx, item, 1, count)
                     if native is None:
                         results.append(_read_source_lines(item, 1, count))
                     else:
@@ -401,7 +424,7 @@ class WorkspaceWrite(Tool):
                 return ToolResult(ok=False, error="content 超过 1MiB")
             resolved = _path(ctx, path, root, for_write=True)
             before = resolved.read_text(encoding="utf-8", errors="replace") if resolved.is_file() else ""
-            native = native_write(ctx, resolved, content)
+            native = None if ctx.config.sandbox_session else native_write(ctx, resolved, content)
             if native:
                 ctx.audit.append(
                     "workspace.write", decision="allow", path=str(resolved), bytes=len(content.encode("utf-8")),
@@ -447,7 +470,7 @@ class WorkspaceEdit(Tool):
             matches = source.count(old)
             if matches != int(expected) or int(expected) < 1:
                 return ToolResult(ok=False, error=f"匹配次数为 {matches}，期望 {expected}；未修改")
-            native = native_edit(ctx, resolved, old, new, int(expected))
+            native = None if ctx.config.sandbox_session else native_edit(ctx, resolved, old, new, int(expected))
             if native:
                 updated = resolved.read_text(encoding="utf-8", errors="strict")
                 ctx.audit.append(
@@ -599,9 +622,13 @@ class WorkspaceFind(Tool):
         from .registry import denied_result
 
         try:
-            root = ctx.guard.check_workspace_path(path or ".", ctx.workspace, ctx.config.workspace_dir)
+            sandbox = getattr(ctx.config, "sandbox_session", None)
+            root = (_path(ctx, path or ".") if sandbox else
+                    ctx.guard.check_workspace_path(path or ".", ctx.workspace, ctx.config.workspace_dir))
         except ScopeViolation as exc:
             return denied_result(exc.decision)
+        except ValueError as exc:
+            return ToolResult(ok=False, error=str(exc))
         if not root.exists():
             return ToolResult(ok=False, error=f"目录不存在: {path}")
         if not root.is_dir():
@@ -620,6 +647,7 @@ class WorkspaceFind(Tool):
             dirs[:] = sorted(
                 d for d in dirs
                 if d not in _FIND_IGNORED_DIRS and (include_hidden or not d.startswith("."))
+                and (not sandbox or sandbox.visible(Path(cur_dir) / d))
             )
             if depth >= depth_limit:
                 dirs[:] = []
@@ -630,6 +658,8 @@ class WorkspaceFind(Tool):
                 if not (fnmatch.fnmatch(fname, pat) or fnmatch.fnmatch(rel_path, pat)):
                     continue
                 full = Path(cur_dir) / fname
+                if sandbox and not sandbox.visible(full):
+                    continue
                 try:
                     st = full.stat()
                     matches.append((st.st_mtime, rel_path, int(st.st_size)))

@@ -263,6 +263,8 @@ Commander 通过 `trina/capabilities/catalog.py` 发现统一能力；`broker.py
 
 ## 10. 本地编程协作
 
+控制台可用 [`/sandbox`](GUARDRAILS.md#控制台中的编程沙箱) 显式改变编程执行环境。[SandboxSession](../trina/sandbox.py) 在自检通过后生成独立 Git 基线。新配置只存在于当前控制台，普通对话索引、团队任务板及工作树都绑定该副本。文件工具直接编辑副本。`run_external` 在宿主程序解析前把 `terminal_exec` 和 `team.check` 转交给隔离后端，启动器仍经原有护栏、超时和审计。每条命令使用新的只读输入与临时工作区。模型客户端、管理 Git 和审计位于宿主。详见 [ADR-0060](../ADR/0060-coding-sandbox.md)。
+
 [![协作设计中的模式选择、任务分派、Worker 消息、共享状态和验收反馈。](assets/trina-workflow.png)](assets/trina-workflow.svg)
 
 图中间是当前 `/team` 的团队路径。用户通过命令选择模式。图中的轻量 Subagent 表示一种委派设计，`/subagent` 作为兼容别名会进入团队模式。图中「未通过」表示将反馈交回处理，具体重试规则见下文。

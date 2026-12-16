@@ -134,7 +134,8 @@ class TeamConsole:
         if options[:1] == ["plan"]:
             if len(options) != 2:
                 raise ValueError("用法 /team plan <任务清单.json>")
-            tasks = json.loads(Path(options[1]).read_text(encoding="utf-8-sig"))
+            plan = config.sandbox_session.file(options[1]) if config.sandbox_session else Path(options[1])
+            tasks = json.loads(plan.read_text(encoding="utf-8-sig"))
             if not isinstance(tasks, list):
                 raise ValueError("计划需要 JSON 任务数组")
             options = []

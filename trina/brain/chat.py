@@ -84,7 +84,11 @@ class ChatAgent:
     ):
         self.config = config
         self.MAX_TOOL_STEPS = config.llm.max_steps
-        self.registry = registry or build_registry()
+        if config.sandbox_session:
+            from ..sandbox import coding_registry
+            self.registry = coding_registry()
+        else:
+            self.registry = registry or build_registry()
         self.backend = backend or make_backend(config.llm)
         self.logger = logger or (lambda message: None)
         self.on_tool = on_tool
@@ -97,7 +101,7 @@ class ChatAgent:
         self._controller = controller
 
         from ..chat_store import ChatStore
-        self.store = ChatStore(config.workspace_dir)
+        self.store = ChatStore(config.workspace_dir, project=config.sandbox_session.project if config.sandbox_session else None)
         self.run_id = run_id or f"chat-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
         self._file_lock = self.store.acquire(self.run_id)
         self._closed = False
@@ -453,6 +457,9 @@ class ChatAgent:
         from ..tools.profile import visible_tool_names
         visible_names = visible_tool_names(self.registry, task_route_key, browser=False,
                                            terminal_session=terminal_session_needed) - set(hidden_tools)
+        if self.config.sandbox_session:
+            task_route_key, terminal_session_needed = "code", False
+            visible_names = set(self.registry.names())
         self._contract_tool_names = visible_names
         self.ctx.extra["tool_allowlist"] = set(visible_names)
         self.ctx.extra["tool_route"] = task_route_key
@@ -482,6 +489,10 @@ class ChatAgent:
             contract = build_runtime_context(self.config.scope_prompt_block(), tool_block,
                                              include_hypothesis=self.use_ledger, chat=True, protocol=protocol,
                                              task_route=task_route)
+        if self.config.sandbox_session:
+            contract += ("\n当前为本地编程沙箱。用相对路径读写项目副本，原项目保持不变。"
+                         "每次 shell 从副本创建断网的临时 Linux 工作区 /tmp/project，命令结束后丢弃改动。"
+                         "请用文件工具保存修改。测试使用 python3，不依赖宿主工具、Git 元数据或网络。")
         self._messages = [
             {"role": "system", "content": system},
             {

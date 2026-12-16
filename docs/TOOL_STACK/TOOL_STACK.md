@@ -4,6 +4,8 @@ Trina 将通用脚本、HTTP 和浏览器结果接入统一成果链。实现独
 
 ## 编程工具设计
 
+控制台开启 [`/sandbox`](../CLI_UI.md#编程沙箱) 后，普通对话固定使用 `read`、`workspace_read_many`、`workspace_find`、`workspace_search`、`write`、`edit`、`workspace_edit_many` 和 `shell`。手动 `/tools run` 共用该注册表。文件工具保存副本，命令只改变本次临时目录。`/team` 继续使用角色工具，验收命令进入同一后端。
+
 用 `trina tools --route code` 查看编程路由的常驻工具。`trina tools --all --route code --json` 还会列出本轮未挂载的注册工具及原因。对话中的 `/tools` 显示当前实际清单。
 
 | 使用场景 | 工具选择 |

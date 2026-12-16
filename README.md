@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.49</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.50</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -60,18 +60,10 @@ Trina 将授权边界、任务级工具裁剪、统一执行出口、审计证�
 - **工具按任务裁剪。** `ToolProfile` 只向当前路由注入所需工具，`browser` 只预览项目内 HTML；未命中路由的工具不进入模型 Schema。
 - **执行出口统一。** HTTP 与外部进程经 `ctx.http` / `run_external` / `ctx.guard`，保留超时、限流和 SHA-256 审计链；重放只读取记录，不重新执行工具。
 - **控制面与证据分离。** TSecBench 的领题和提交使用独立白名单，不继承渗透目标的 trust；评测按 `scoped_classes` 统计 `GT / FP / out_of_scope / denied / errors`。
-- **可选的项目级容器沙箱。** 把 Trina、项目副本和验收命令一起放进同一个一次性容器或 VM；团队共享该边界，需要 Worker 级隔离时另配独立环境。
 
-<p align="center">
-  <a href="docs/assets/trina-pentest-testing-light.svg">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/trina-pentest-testing-dark.svg">
-      <img src="docs/assets/trina-pentest-testing-light.png" alt="授权渗透功能测试：授权目标进入 ScopeGuard，按 ToolProfile 裁剪工具，经统一执行出口、项目级容器沙箱、事件与审计证据，最终进入 TSecBench 六维评测矩阵。" width="100%">
-    </picture>
-  </a>
-</p>
+[![授权测试的预检、工具校验与审计。允许的请求进入执行流程，拒绝的请求直接记入审计。编程沙箱单独开启。](docs/assets/trina-pentest-testing.png)](docs/assets/trina-pentest-testing.svg)
 
-默认仍在启动 Trina 的环境中执行；项目级容器沙箱是部署隔离边界，不是自动为每个 Worker 创建容器。当前没有内置 CLI 或配置开关；使用时需在一次性容器或 VM 内启动 Trina。细节见[执行权限](docs/GUARDRAILS.md)、[工具栈与按任务裁剪](docs/TOOL_STACK/TOOL_STACK.md)和[评测](docs/EVAL.md)。
+[执行权限](docs/GUARDRAILS.md) · [工具栈与按任务裁剪](docs/TOOL_STACK/TOOL_STACK.md) · [评测](docs/EVAL.md)
 
 ## 快速开始
 
@@ -105,10 +97,26 @@ trina
 | 检查改了什么 | `/diff` 看未暂存的改动，`/diff --staged` 看已暂存的改动，`/repo` 管理仓库 |
 | 跟进长任务 | `/tasks` 看待办，`/jobs` 看后台作业，`/team status` 看团队验收结果 |
 | 了解工具 | `/tools` 搜索工具，点开查看参数、当前是否可用和调用耗时 |
+| 在副本里改代码 | `/sandbox` 查看隔离范围，选择 Bubblewrap 或 Docker |
 | 使用已有技能 | 把技能目录放进 `.agents/skills/`，用 `/skills` 阅读正文和参考文档 |
 | 找命令或调整界面 | `/help` 按用途搜索，[`/setup`](docs/CLI_UI.md#设置面板) 调整模型、上下文、主题、底栏和通知 |
 
 **把团队的检查清单放进仓库。** 先用 `/skills code-review` 看内置示例，点「参考文档」查看分页、异步结果等边界用例。也可以直接说「用 code-review 技能检查这次改动」。如果项目已有自己的审查流程，把标准 `SKILL.md` 放进 `.agents/skills/code-review/`，同名技能会优先使用项目版本。[技能目录和示例](docs/CLI_UI.md#复用已有技能)
+
+## 可选的编程沙箱
+
+想先试改代码、跑一轮测试，但保留手头的工作区，可以输入 **`/sandbox`**，用鼠标或回车选择后端。沙箱默认关闭，只对当前控制台生效。
+
+| 操作 | 效果 |
+| --- | --- |
+| `/sandbox on` | 用 Linux 上的 Bubblewrap 开启。Windows 使用默认 WSL 发行版，需要安装 `bwrap` 和 `python3` |
+| `/sandbox on docker` | 使用本地 Docker 引擎和已有的 `python:3.12-slim` 镜像，启动时不拉取镜像 |
+| `/sandbox status` | 查看后端、项目副本位置和隔离范围 |
+| `/sandbox off` | 返回本机执行，保留副本供审阅，原项目不自动合并改动 |
+
+Git 项目复制已跟踪文件的当前内容，包括尚未提交的编辑。用文件工具保存改动。每条 `shell` 命令和每次 `/team` 验收都从副本或候选版本开始，在断网的 Linux 临时目录中执行。**命令结束后，命令创建的文件随临时目录一起丢弃。** 团队交付的补丁路径见 `/team status`。
+
+切换会新开对话并重置团队模式。自检失败会暂停执行。模型请求、Git 管理和审计仍在宿主运行。需要隔离整个 Trina 进程时，参阅[隔离范围和环境要求](docs/GUARDRAILS.md#编程任务的隔离范围)。
 
 ## 团队协作
 

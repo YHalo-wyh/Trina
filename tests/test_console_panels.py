@@ -87,7 +87,8 @@ class ConsolePanelTests(unittest.TestCase):
                                           dynamic_values=lambda *_: [], plain=True)
             click = SimpleNamespace(event_type=MouseEventType.MOUSE_UP)
             with patch.object(editor, "_submit_input") as submit:
-                for prefix, expected in (("/stat", "/status"), ("/ski", "/skills"), ("/too", "/tools")):
+                for prefix, expected in (("/stat", "/status"), ("/ski", "/skills"), ("/too", "/tools"),
+                                         ("/sand", "/sandbox")):
                     editor.buffer.reset()
                     editor.buffer.insert_text(prefix)
                     button = next(f[2] for f in editor._menu() if len(f) == 3)

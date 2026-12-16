@@ -19,10 +19,8 @@ _MAX_FILE_BYTES = 2 * 1024 * 1024
 def _root(ctx, raw: str) -> Path:
     if not raw or "\x00" in raw:
         raise ValueError("path 不能为空且不能包含 NUL")
-    candidate = Path(raw)
-    if not candidate.is_absolute():
-        candidate = Path.cwd() / candidate
-    resolved = Path(ctx.guard.check_workspace_path(str(candidate), ctx.workspace, ctx.config.runtime_root))
+    from .workspace import _path
+    resolved = _path(ctx, raw)
     if not resolved.is_dir():
         raise ValueError("检索路径不存在或不是目录")
     return resolved
@@ -35,7 +33,7 @@ def _matches_globs(path: Path, globs: list[str]) -> bool:
 
 
 def _python_search(root: Path, query: str, *, globs: list[str], case_sensitive: bool,
-                   fixed: bool, hidden: bool, max_results: int) -> list[dict]:
+                   fixed: bool, hidden: bool, max_results: int, sandbox=None) -> list[dict]:
     """无 rg 时的有界降级；跳过大文件、二进制和依赖目录。"""
     import re
 
@@ -43,14 +41,17 @@ def _python_search(root: Path, query: str, *, globs: list[str], case_sensitive: 
     pattern = re.compile(re.escape(query) if fixed else query, flags)
     matches: list[dict] = []
     for current, dirs, files in os.walk(root):
-        dirs[:] = [name for name in dirs if name not in _SKIP_DIRS and (hidden or not name.startswith("."))]
         base = Path(current)
+        dirs[:] = [name for name in dirs if name not in _SKIP_DIRS and (hidden or not name.startswith("."))
+                   and (not sandbox or sandbox.visible(base / name))]
         for name in files:
             if len(matches) >= max_results:
                 return matches
             if not hidden and name.startswith("."):
                 continue
             path = base / name
+            if sandbox and not sandbox.visible(path):
+                continue
             relative = path.relative_to(root)
             if not _matches_globs(relative, globs):
                 continue
@@ -133,7 +134,8 @@ class WorkspaceSearch(Tool):
                 return ToolResult(ok=False, category="invalid", error="max_results 必须在 [1,500] 内")
             root = _root(ctx, path)
             native = None
-            if fixed and not globs and not hidden:
+            sandbox = getattr(ctx.config, "sandbox_session", None)
+            if not sandbox and fixed and not globs and not hidden:
                 native = native_search(ctx, root, query, limit, bool(case_sensitive))
             if native is not None:
                 matches = native
@@ -143,7 +145,7 @@ class WorkspaceSearch(Tool):
                                   data={"engine": "rust", "root": str(root), "matches": matches,
                                         "text": rendered, "truncated": len(matches) >= limit},
                                   metadata={"engine": "rust"})
-            rg = shutil.which("rg")
+            rg = None if sandbox else shutil.which("rg")
             if rg:
                 argv = [rg, "--json", "--max-filesize", "2M", "--max-columns", "1000",
                         "--max-columns-preview", "--no-messages"]
@@ -166,7 +168,7 @@ class WorkspaceSearch(Tool):
             else:
                 try:
                     matches = _python_search(root, query, globs=globs, case_sensitive=bool(case_sensitive),
-                                             fixed=bool(fixed), hidden=bool(hidden), max_results=limit)
+                                             fixed=bool(fixed), hidden=bool(hidden), max_results=limit, sandbox=sandbox)
                 except Exception as exc:  # 正则错误等输入问题
                     return ToolResult(ok=False, category="invalid", error=str(exc))
                 engine, command = "python", ""
