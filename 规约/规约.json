@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.51",
+  "product_version": "0.6.52",
   "updated_at": "2026-12-16",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",

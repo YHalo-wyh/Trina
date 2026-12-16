@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.51</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.52</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -61,8 +61,6 @@ Trina 将授权边界、任务级工具裁剪、统一执行出口、审计证�
 - **工具按任务裁剪。** `ToolProfile` 只向当前路由注入所需工具，`browser` 只预览项目内 HTML；未命中路由的工具不进入模型 Schema。
 - **执行出口统一。** HTTP 与外部进程经 `ctx.http` / `run_external` / `ctx.guard`，保留超时、限流和 SHA-256 审计链；重放只读取记录，不重新执行工具。
 - **控制面与证据分离。** TSecBench 的领题和提交使用独立白名单，不继承渗透目标的 trust；评测按 `scoped_classes` 统计 `GT / FP / out_of_scope / denied / errors`。
-
-[![授权测试的预检、工具校验与审计。允许的请求进入执行流程，拒绝的请求直接记入审计。编程沙箱单独开启。](docs/assets/trina-pentest-testing.png)](docs/assets/trina-pentest-testing.svg)
 
 [执行权限](docs/GUARDRAILS.md) · [工具栈与按任务裁剪](docs/TOOL_STACK/TOOL_STACK.md) · [评测](docs/EVAL.md)
 
@@ -168,6 +166,8 @@ trina team run --goal "让分页函数支持迭代器并补测试" --review --ch
 想查某次工具调用为什么失败，先按 `call_id` 找到请求和结果，再看中间有没有开始执行的记录。想从断开的地方接着看，用同一个事件流里的序号续读。重放只读取记录，不会再次执行命令。
 
 [![工具调用的事件时间线。EventBus 把每条事件写入 SQLite，提交后通知订阅者，支持实时查看、重放和断点续读。](docs/assets/trina-events.png)](docs/assets/trina-events.svg)
+
+[![授权测试的预检、工具校验与审计。允许的请求进入执行流程，拒绝的请求直接记入审计。编程沙箱单独开启。](docs/assets/trina-pentest-testing.png)](docs/assets/trina-pentest-testing.svg)
 
 [单次运行的执行细节](docs/ARCHITECTURE.md#单次-run-执行流程) · [事件字段与重放命令](docs/EVENTS.md#持久化与消费确认) · [从团队结论查到证据](docs/CODE_TEAM.md#从结论查到证据)
 
