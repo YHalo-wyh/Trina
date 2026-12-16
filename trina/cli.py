@@ -1101,7 +1101,7 @@ def cmd_update(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="trina", description="Trina · 本地 Coding Agent")
+    parser = argparse.ArgumentParser(prog="trina", description="Trina · 面向授权渗透与本地编程的确定性 Agent")
     parser.add_argument("--version", action="version", version=f"trina {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 

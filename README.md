@@ -7,7 +7,7 @@
 
 <p align="center">
   <strong>一切探索皆入图，一切结论皆溯源</strong><br>
-  Trina 是本地终端里的编程助手。用 <code>/team</code> 拆分任务，让多个 Worker 分组协作。
+  Trina 是面向授权渗透与本地编程的确定性 Agent。
 </p>
 
 <p align="center">
@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="#运行架构">协作架构</a> ·
+  <a href="#授权渗透与安全测试">授权渗透</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#日常编程">日常编程</a> ·
   <a href="#团队协作">工作流</a> ·
@@ -50,6 +51,27 @@
 [架构与模块契约](docs/ARCHITECTURE.md) · [编程工具设计](docs/TOOL_STACK/TOOL_STACK.md#编程工具设计)
 
 </details>
+
+## 授权渗透与安全测试
+
+Trina 将授权边界、任务级工具裁剪、统一执行出口、审计证据、固定输入/回放和评测矩阵串成一条可复核的渗透功能测试链。安全特有优化贯穿入口到结论：
+
+- **模型无权授权。** 配置与 `ScopeGuard` 按 `full` / `restricted` 判据检查目标、参数、HTTP 和外部进程；越界目标在预检阶段 `blocked`，不进入 LLM。
+- **工具按任务裁剪。** `ToolProfile` 只向当前路由注入所需工具，`browser` 只预览项目内 HTML；未命中路由的工具不进入模型 Schema。
+- **执行出口统一。** HTTP 与外部进程经 `ctx.http` / `run_external` / `ctx.guard`，保留超时、限流和 SHA-256 审计链；重放只读取记录，不重新执行工具。
+- **控制面与证据分离。** TSecBench 的领题和提交使用独立白名单，不继承渗透目标的 trust；评测按 `scoped_classes` 统计 `GT / FP / out_of_scope / denied / errors`。
+- **可选的项目级容器沙箱。** 把 Trina、项目副本和验收命令一起放进同一个一次性容器或 VM；团队共享该边界，需要 Worker 级隔离时另配独立环境。
+
+<p align="center">
+  <a href="docs/assets/trina-pentest-testing-light.svg">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/trina-pentest-testing-dark.svg">
+      <img src="docs/assets/trina-pentest-testing-light.png" alt="授权渗透功能测试：授权目标进入 ScopeGuard，按 ToolProfile 裁剪工具，经统一执行出口、项目级容器沙箱、事件与审计证据，最终进入 TSecBench 六维评测矩阵。" width="100%">
+    </picture>
+  </a>
+</p>
+
+默认仍在启动 Trina 的环境中执行；项目级容器沙箱是部署隔离边界，不是自动为每个 Worker 创建容器。细节见[执行权限](docs/GUARDRAILS.md)、[工具栈与按任务裁剪](docs/TOOL_STACK/TOOL_STACK.md)和[评测](docs/EVAL.md)。
 
 ## 快速开始
 

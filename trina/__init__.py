@@ -1,4 +1,4 @@
-"""Trina · 本地 Coding Agent 运行时（pi 底座）。
+"""Trina · 面向授权渗透与本地编程的确定性 Agent（pi 底座）。
 
 模块地图：
     trina.config    配置模型（同时是合规护栏的数据源）

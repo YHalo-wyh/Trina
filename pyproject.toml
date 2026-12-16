@@ -1,7 +1,7 @@
 [project]
 name = "trina"
 version = "0.6.49"
-description = "Trina · 本地 Coding Agent 运行时（pi 底座）"
+description = "Trina · 面向授权渗透与本地编程的确定性 Agent"
 requires-python = ">=3.10"
 dependencies = [
     "pyyaml>=6.0",
