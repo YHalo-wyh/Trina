@@ -1,0 +1,13 @@
+﻿trial,task,agent,model,effort,seconds,passed,checks,requests,tools,input_tokens,cached_input,uncached_input,output_tokens,total_tokens,omp_pre_message_s,tool_names
+1,trace,trina,deepseek-flash,max,2.3256,1,1,2,1,8384,4480,3904,285,8669,,workspace_read_many
+1,trace,omp,deepseek-flash,max,23.3886,1,1,3,4,35393,23296,12097,444,35837,19.7296,read read read read
+1,fix,trina,deepseek-flash,max,3.8684,8,8,4,3,19558,17024,2534,530,20088,,workspace_read_many workspace_edit terminal_exec
+1,fix,omp,deepseek-flash,max,8.0962,8,8,5,4,60388,59008,1380,636,61024,3.9001,bash bash write bash
+1,pair,trina,deepseek-flash,max,5.5973,9,9,4,3,20952,19200,1752,1016,21968,,workspace_read_many workspace_edit_many terminal_exec
+1,pair,omp,deepseek-flash,max,7.9076,9,9,5,7,60729,59136,1593,903,61632,3.4831,read read read read write write bash
+2,trace,trina,deepseek-flash,max,2.4990,1,1,2,1,8371,7680,691,239,8610,,workspace_read_many
+2,trace,omp,deepseek-flash,max,5.6545,1,1,3,4,35498,34432,1066,442,35940,3.1276,read read read read
+2,fix,trina,deepseek-flash,max,5.7720,8,8,4,3,20025,18816,1209,804,20829,,workspace_read_many workspace_edit terminal_exec
+2,fix,omp,deepseek-flash,max,10.5585,8,8,5,5,60377,58880,1497,826,61203,4.6946,read glob read edit bash
+2,pair,trina,deepseek-flash,max,10.1215,9,9,4,3,21306,19968,1338,1258,22564,,workspace_read_many workspace_edit_many terminal_exec
+2,pair,omp,deepseek-flash,max,13.9570,9,9,5,7,62606,60544,2062,1577,64183,7.0613,read read read glob read edit bash

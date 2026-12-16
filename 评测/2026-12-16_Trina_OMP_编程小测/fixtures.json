@@ -1,0 +1,31 @@
+{
+  "trace": {
+    "prompt": "Work only in this local Python project. No network, no delegation. Read the code in the current directory. Do not edit files and do not run Python. For the four rows in sample.json, what is the exact value of invoice.total(rows)? Return only the integer. You may use file reading tools.",
+    "files": {
+      "invoice.py": "from policy import cents, eligible\ndef total(rows):\n    return sum(cents(r) for r in rows if eligible(r))\n",
+      "policy.py": "def eligible(row):\n    return row.get(\"state\",\"ok\") != \"void\" and row[\"n\"] > 0\n\ndef cents(row):\n    subtotal = row[\"unit\"] * row[\"n\"]\n    discount = subtotal // 8 if row.get(\"vip\") else 0\n    return subtotal - discount + (35 if row[\"n\"] < 3 else 0)\n",
+      "sample.json": "[{\"unit\":149,\"n\":3,\"vip\":true},{\"unit\":200,\"n\":2,\"state\":\"void\"},{\"unit\":99,\"n\":2,\"vip\":true},{\"unit\":83,\"n\":1}]\n"
+    },
+    "holdout": "",
+    "answer": 719
+  },
+  "fix": {
+    "prompt": "Work only in this local Python project. No network, no delegation. Fix the bug in windows.py only, without changing its public signature. merge_ranges takes an iterable of valid, half-open integer pairs (start, end). Ignore empty ranges. Combine overlaps and touching intervals; return sorted tuples in a list, without mutating the input. Read the tests. Run python3 -B -m unittest -q before finishing. Answer briefly.",
+    "files": {
+      "windows.py": "def merge_ranges(ranges):\n    out = []\n    for start, end in ranges:\n        if out and start < out[-1][1]:\n            out[-1] = (out[-1][0], end)\n        else:\n            out.append((start, end))\n    return out\n",
+      "test_windows.py": "import unittest\nfrom windows import merge_ranges\nclass Cases(unittest.TestCase):\n    def test_merge(self):\n        self.assertEqual(merge_ranges([(7,9),(1,5),(2,3),(5,7)]), [(1,9)])\n    def test_empty(self):\n        self.assertEqual(merge_ranges([(3,3),(8,10)]), [(8,10)])\n    def test_gap(self):\n        self.assertEqual(merge_ranges([(0,1),(2,6)]), [(0,1),(2,6)])\n"
+    },
+    "holdout": "import unittest\nfrom windows import merge_ranges as m\nclass Holdout(unittest.TestCase):\n    def test_no_input(self): self.assertEqual(m([]), [])\n    def test_negative(self): self.assertEqual(m([(-2,0),(-6,-2),(2,2)]), [(-6,0)])\n    def test_iter(self): self.assertEqual(m(iter([(2,3),(0,1),(1,4)])), [(0,4)])\n    def test_nested(self): self.assertEqual(m([(5,8),(5,7),(5,8),(6,7)]), [(5,8)])\n    def test_mutation(self):\n        a=[(4,5),(1,2)]; b=a[:]; self.assertEqual(m(a),[(1,2),(4,5)]); self.assertEqual(a,b)\n",
+    "answer": null
+  },
+  "pair": {
+    "prompt": "Work only in this local Python project. No network, no delegation. Fix both Python functions. Edit only ids.py and pages.py. Keep signatures. unique_names strips whitespace, skips blanks and removes duplicates using casefold, keeping first spelling and input order. split_pages takes any iterable and a positive integer size, returns a list of nonempty lists, keeping the final partial page. For size <= 0 raise ValueError even for empty input. Read the tests. Run python3 -B -m unittest -q before finishing. Answer briefly.",
+    "files": {
+      "ids.py": "def unique_names(names):\n    return sorted(set(names))\n",
+      "pages.py": "def split_pages(items, size):\n    return [items[i:i+size] for i in range(0, len(items) - size + 1, size)]\n",
+      "test_format.py": "import unittest\nfrom ids import unique_names\nfrom pages import split_pages\nclass Cases(unittest.TestCase):\n    def test_names(self):\n        self.assertEqual(unique_names([\" Z \",\"\", \"B\", \"z\",\"b \"]), [\"Z\",\"B\"])\n    def test_pages(self):\n        self.assertEqual(split_pages([1,2,3],2), [[1,2],[3]])\n    def test_exact(self):\n        self.assertEqual(split_pages([1,2],2), [[1,2]])\n"
+    },
+    "holdout": "import unittest\nfrom ids import unique_names as n\nfrom pages import split_pages as p\nclass Holdout(unittest.TestCase):\n    def test_casefold(self): self.assertEqual(n([\" Straße \",\"STRASSE\",\"a\"]),[\"Straße\",\"a\"])\n    def test_gen(self): self.assertEqual(n(iter([\"  \",\"A\",\" A\",\"b\",\"a\"])),[\"A\",\"b\"])\n    def test_empty(self): self.assertEqual(p([],3),[])\n    def test_negative(self): self.assertRaises(ValueError,p,[],-1)\n    def test_zero(self): self.assertRaises(ValueError,p,iter([]),0)\n    def test_combo(self): self.assertEqual(p(iter(n([\"X\",\" Y \", \"x\", \"Z\"])),2),[[\"X\",\"Y\"],[\"Z\"]])\n",
+    "answer": null
+  }
+}

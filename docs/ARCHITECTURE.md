@@ -236,6 +236,8 @@ Commander 通过 `trina/capabilities/catalog.py` 发现统一能力；`broker.py
 
 ## 10. 本地编程协作
 
+[![普通对话的工具调用和团队的任务分配、补丁验收与共享状态](assets/trina-architecture.png)](assets/trina-architecture.svg)
+
 `trina team` 与控制台 `/team` 共用 `team.CodeTeam`。前者由 `cli.cmd_team` 同步运行，后者由 `team_console.TeamConsole` 在后台运行。控制台在启动时复制模型配置。切换角色、恢复普通对话或退出团队模式时清除后续任务的验收命令。旧 Swarm 检查点与编程任务板相互独立。命令、示例和故障恢复见[编程协作指南](CODE_TEAM.md)。
 
 | 模块 | 职责 |
