@@ -15,7 +15,9 @@
 
 从仓库根目录运行 `python -m scripts.verify_contract` 和 `python -m scripts.verify_course_pack` 检查规约、测试引用与文档链接。
 
-## 本版（0.6.28）验收口径
+## 当前版本验收标准
+
+验收版本取自 [pyproject.toml](../pyproject.toml) 的 `project.version`。下表列出预期结果，实际结果以对应提交的验证记录为准。
 
 | 事项 | 命令 | 期望 |
 |---|---|---|

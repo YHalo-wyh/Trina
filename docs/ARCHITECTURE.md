@@ -4,7 +4,7 @@
 
 ## V2：统一 Agent Runtime 与事件驱动任务层
 
-任务、对话与 Worker 共用 `AgentRuntime`：一次模型决策可以提交多个原生工具调用，执行器按顺序处理，并用 `_depends_on` 表达本批次前序依赖；每个动作仍独立经过控制器、`ToolRegistry`、护栏、审计和超时。JSON 兼容模式保持单动作。默认 CTF 路径按目标与证据推进，不启用固定 PTES 阶段或额外假设调度；两者只作为显式兼容配置保留。
+任务、对话与 Worker 共用 `AgentRuntime`。一次模型决策可以提交多个原生工具调用，`_depends_on` 表达对本批前序调用的依赖。执行器按提交顺序收集结果，符合条件的只读调用可以并发执行。每个动作仍独立经过控制器、`ToolRegistry`、护栏、审计和超时。JSON 兼容模式保持单动作。默认 CTF 路径按目标与证据推进，固定 PTES 阶段和额外假设调度仅用于显式兼容配置。
 
 `SwarmRuntime` 是统一 Task Scheduler 和 Worker Pool。`CoordinationRuntime.intents` 是任务状态唯一来源，`TaskRecord` 只是同一字典的兼容字段视图；Todo 与探索图是派生视图，事实索引只收工具验证结果。检查点 v4 不再保存第二份 `records`，恢复旧 v1–v3 时一次迁入 Intent。Bench 只负责平台启停、提交与计分，题目同样交给 Swarm 调度。Worker 的模型上下文、`RunState`、工作目录与事实按题隔离，Commander 只转发有来源的相关情报；Swarm Worker 可按需调用 `shared_context` 读取事实索引和待办前沿，仍不会把共享事实写入当前题的 `RunState`。详见 [Swarm 使用说明](SWARM.md)。
 
@@ -60,7 +60,7 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；浏览器采
 人工信号与任务剩余时间
     → GoalRequirements 缺口 + 状态差量（显式兼容配置才加入阶段/假设调度）
     → RunState 摘要 + 上一步观察 + 提示 + 预算
-    → LLM 返回标准 tool_calls → AgentRuntime.decode_batch()
+    → LLM 返回标准 tool_calls → trina.brain.runtime.decode_batch()
         ├─ 非法协议：记录错误并反馈下一轮
         ├─ finish：不得与工具调用混用；检查目标缺口后按事实收尾
         └─ actions：逐项检查本批前序依赖，提取 test_id / target，登记或引用假设
@@ -77,7 +77,11 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；浏览器采
              → 为每个 API call_id 写对应 tool 回执 → 下一轮或统一收尾
 ```
 
-批内动作当前顺序执行，目的是避免同一 `RunState` 上的数据竞争；不同 Worker 仍可并行。控制器允许发生在完整工具参数校验和实际完成之前，故 `executed` 不能直接用作成功覆盖证明。对话与任务共用同一模型—动作循环，只保留各自的展示与收尾适配。
+[运行时](../trina/brain/runtime.py)按提交顺序记录批内结果。部分只读调用的执行时间可以重叠，因此回执顺序不能证明实际完成顺序。跨 Worker 的并行由调度器管理。
+
+[行为规约](../规约/规约.md)第 19 节和机器规则 `TR-23-R02` 要求批内顺序执行。`v0.6.40` 的只读并发行为与该要求有差异，验收时应区分执行顺序和回执顺序。
+
+控制器在完整参数校验和实际执行之前作出授权决定。单凭 `executed` 无法证明调用成功。
 
 等待外部输出时，通过 `terminal_start` 返回句柄，让后续模型决策推进独立工作；依赖结果时再用 `terminal_status` 回收，独立分析分支用 `worker_tasks`。同步调用本身不触发并行模型决策。后台线程只维护作业状态和输出事件，`terminal_status` 在作业与输出流完成后经注册表归档证据，保持事实提交和执行租约契约。
 
