@@ -1,8 +1,8 @@
 # Trina · 本地 Coding Agent
 
-当前版本 `v0.6.43`
+当前版本 `v0.6.44`
 
-> **升级注意**　移除了旧原生二进制工具、持久浏览器会话和运行时浏览器采集。新版 `browser(action=...)` 只预览项目中的自包含 HTML。升级前请核对[迁移说明](docs/BROWSER_TOOLS.md#挂载与迁移)。
+> **本版更新**　在控制台输入 `/team` 即可开启多 Agent 编程，再输入目标。通过 `/team status` 查看进度，`/team off` 返回普通对话。详见[协作与验收](docs/CODE_TEAM.md)。
 
 ```text
     ▄     ▀     ▄
@@ -12,7 +12,7 @@
    ▀█████████████▀      █   █     █  █  █ ▄▀▀▀█
       ▀▀▀▀▀▀▀▀▀         █   █    ▄█▄ █  █ ▀▄▄▄█
    ▀▀▀▀▄▄▄▄▄▄▄▀▀▀▀
-        ▄▄▄▄▄         v0.6.43
+        ▄▄▄▄▄         v0.6.44
 ```
 
 Trina 是面向本地开发与自动化任务的 Coding Agent 运行时。它把模型推理、工具调用、多 Worker 调度、会话状态、事件流、持久化存储和结果交付连接成一条可恢复闭环，支持单任务、交互对话和并行子 Worker。底层沿用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
@@ -109,7 +109,29 @@ trina goal set "修复并验证登录流程"  # 保存当前项目目标
 trina run --goal "修复并验证登录流程"
 ```
 
-交互控制台支持 `/model` 管理模型与供应商，`/plan` 澄清任务与验收条件，`/repo`、`/branch`、`/worktree` 管理仓库，`/resume` 恢复历史会话，`/tools` 查看工具可见性与参数，`/subworker` 管理并行任务。详见 [使用说明](docs/CLI_UI.md)。
+交互控制台支持 `/model` 管理模型与供应商，`/plan` 澄清任务与验收条件，`/repo` 管理仓库，`/resume` 恢复历史会话，`/tools` 查看工具可见性与参数，`/role` 切换对话角色，`/team` 开启多 Agent 编程。详见[使用说明](docs/CLI_UI.md)。
+
+## 多 Worker 编程协作
+
+在控制台中可以直接执行一项团队任务，也可以开启连续团队模式。默认只读。要修改代码，显式提供可信的验收命令。
+
+```text
+/team
+/team check python -m unittest discover -s tests
+修复日期解析并补充回归测试
+/team status
+/team off
+```
+
+在干净的 Git 仓库根目录运行 `trina team`。Commander 可以根据目标拆分任务，也可以读取手写的 JSON 计划。写任务在独立工作树中生成补丁，验收者把补丁应用到最新集成提交，运行你指定的检查。所有任务通过后，Trina 输出集成提交和总补丁，保留当前分支与工作区。
+
+```bash
+trina team run --goal "梳理项目配置的加载顺序并标注源码依据"
+trina team run --goal "修复日期解析并补充回归测试" --review --check python -m unittest discover -s tests
+trina team status <run_id>
+```
+
+`--check` 放在最后。检查会在本机执行候选代码，适用于受信任的项目。并行上限、验收回执、恢复和补丁使用见[编程协作指南](docs/CODE_TEAM.md)。
 
 ## 运行时工具
 

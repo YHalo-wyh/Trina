@@ -9,6 +9,7 @@ from .tools.profile import (
     CTF_BINARY_COORDINATION_TOOLS,
     CTF_BINARY_WEB_TOOLS,
     BROWSER_TOOLS,
+    CODE_OPTIONAL,
     CTF_PRUNED_TOOLS,
 )
 from .tools.registry import ToolRegistry, ToolSpec
@@ -109,6 +110,11 @@ def _hidden_reason(name: str, route: str, *, browser: bool, terminal_session: bo
         return "后台终端按需加载；当前请求没有声明后台作业"
     if name in BROWSER_TOOLS:
         return "本地 HTML 预览按需加载，当前未启用"
+    if route == "code" and name in CODE_OPTIONAL:
+        return "编程对话按轮加载，当前未请求" + {
+            "workspace_git": " Git 操作", "bash": " Bash", "eval": "交互内核",
+            "list_skills": "技能", "read_skill": "技能",
+        }[name]
     if route == "binary" and name in CTF_BINARY_WEB_TOOLS:
         return "Binary 路由隐藏 Web/浏览器分支，减少无关 Schema"
     if route == "binary" and name in CTF_BINARY_COORDINATION_TOOLS:

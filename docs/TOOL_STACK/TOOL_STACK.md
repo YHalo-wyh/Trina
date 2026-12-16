@@ -2,6 +2,36 @@
 
 Trina 将通用脚本、HTTP 和浏览器结果接入统一成果链。实现独立于 ARTEX；参考其“观察—发现—流量—复测”分工，不引入其源码或角色系统。
 
+## 编程工具设计
+
+用 `trina tools --route code` 查看编程路由的常驻工具。`trina tools --all --route code --json` 还会列出本轮未挂载的注册工具及原因。对话中的 `/tools` 显示当前实际清单。
+
+| 使用场景 | 工具选择 |
+| --- | --- |
+| 定位和阅读 | `workspace_find` 查文件名，`workspace_search` 查内容，`read` 和 `workspace_read_many` 支持单文件与批量读取 |
+| 文件修改 | `edit` 精确替换，`workspace_edit_many` 先校验一组编辑，`write` 新建或覆盖 |
+| 执行与跟踪 | `shell` 运行参数数组，`todo` 记录当前会话待办 |
+| 按轮加载 | 用户提到 Git 操作时挂载 `workspace_git`，明确需要 Bash 或 PTY 时挂载 `bash`，提到 Jupyter 等交互内核时挂载 `eval`，询问技能时挂载 `list_skills` 和 `read_skill` |
+| 本地页面 | 前端渲染需求继续按[浏览器配置](../BROWSER_TOOLS.md)加载 `browser` |
+
+普通编程对话保留批量读取与批量编辑，减少反复调用和多文件编辑到一半才发现匹配失败的情况。五个扩展工具从常驻清单移出。每轮开始时同步更新模型声明和执行白名单，恢复对话会清除上一轮的临时挂载。核心工具定义保持相同的字节顺序。
+
+在 v0.6.44 的默认注册表上，编程工具从 14 项降为 9 项。以 `tool_schemas(..., include_finish=False)` 的 UTF-8 紧凑 JSON 字节计，14 项共 14,219 字节，9 项共 8,833 字节，减少约 38%。此项只测量工具声明，未测量模型实际计费或任务通过率。
+
+### 编程 Worker 的局部注册表
+
+团队用 `task(action=context|files|search)` 查看前置任务的验收摘要、筛选文件名、按字面量定位源码。内容搜索每个文件返回首个命中和行号，每页最多 30 个命中。按 `next_offset` 续查，读取源码时按 `next_line` 翻页。单次搜索扫描至多 500 个文件，达到 8 MB 读取预算后停止打开下一个文件。跳过链接、二进制和超过 1 MB 的文件。
+
+多任务协作才向执行者提供 `agent` 和 `memory`。前者发送、收取和确认定向消息，后者读取约定或提交带版本号的提议。只读审查者只获得 `task` 和 `read`。写任务可以在分配给自己的文件中使用 `edit` 与 `write`，覆盖旧文件前必须先读，文件内容已变化时要求重读。验收命令由用户指定，Worker 没有通用命令执行或递归委派工具。
+
+### 参考依据
+
+- [Claude Code Agent Teams](https://code.claude.com/docs/en/agent-teams) 介绍共享任务、独立上下文与验收钩子。Trina 将验收结果绑定到具体 Git 提交。
+- [OpenCode 工具](https://opencode.ai/docs/tools/)和[角色权限](https://opencode.ai/docs/agents/)分别说明路径搜索、文本搜索和只读复核。Trina 按角色构造不同的注册表。
+- [Oh My Pi 的 read](https://github.com/can1357/oh-my-pi/blob/main/docs/tools/read.md) 与 [task](https://github.com/can1357/oh-my-pi/blob/main/docs/tools/task.md) 提供续读位置和批量派发设计。Trina 把续查位置放入返回值，批量分工由任务图表示。
+- [DeepSeek Harness 的跨会话消息](https://deepseek-harness.github.io/deepseek-harness/en/guide/session-control)区分消息投递和处理。Trina 通过收件箱明确确认已读，任务验收另行记录。
+- [sapper-v2 的协作说明](https://github.com/N1nEmAn/sapper-v2)区分直接消息和按需查阅的历史。Trina 将定向消息、工程约定与任务事件分别保存。
+
 ## 安装
 
 Windows PowerShell：

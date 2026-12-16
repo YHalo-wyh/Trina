@@ -348,6 +348,37 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0 if state.status in ("success", "partial") else 1
 
 
+def cmd_team(args: argparse.Namespace) -> int:
+    """启动或恢复本地 Git 项目的编程任务。"""
+    import sqlite3
+
+    from .team import CodeTeam
+
+    try:
+        team = CodeTeam(build_config(args), args.run_id)
+        if args.team_action in ("run", "resume"):
+            print(f"Trina team {team.run_id}", file=sys.stderr, flush=True)
+        if args.team_action == "run":
+            tasks = None
+            if args.plan:
+                tasks = json.loads(Path(args.plan).read_text(encoding="utf-8-sig"))
+                if not isinstance(tasks, list):
+                    raise ValueError("--plan 需要 JSON 任务数组")
+            state = team.start(tasks=tasks, goal=args.goal or "", workers=args.workers, check=args.check,
+                               review=args.review)
+        elif args.team_action == "resume":
+            state = team.resume(args.check, args.retry)
+        else:
+            if args.team_action == "cancel":
+                team.board.control(args.task_id)
+            state = team.status(args.after)
+        print(json.dumps(state, ensure_ascii=False, indent=2))
+        return int(args.team_action in ("run", "resume") and not state.get("finished"))
+    except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+        print(f"team 执行失败: {exc}", file=sys.stderr)
+        return 2
+
+
 def cmd_swarm(args: argparse.Namespace) -> int:
     """运行 RASC 任务图或从任务级检查点继续。"""
     from .swarm import SwarmRuntime, default_tasks, load_manifest
@@ -1183,6 +1214,31 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--no-report", action="store_true", help="不生成报告")
     run.add_argument("--teardown", action="store_true", help="结束后关闭自建环境")
     run.set_defaults(func=cmd_run)
+
+    team = sub.add_parser("team", help="本地编程协作，使用独立 Git 工作树和集成验收")
+    actions = team.add_subparsers(dest="team_action", required=True)
+    for name, label in (("run", "新建计划并执行"), ("resume", "继续未完成的计划"),
+                        ("status", "查看任务板和事件"), ("cancel", "取消任务并撤销租约")):
+        node = actions.add_parser(name, help=label)
+        add_common(node)
+        node.set_defaults(func=cmd_team, run_id="")
+        if name == "run":
+            source = node.add_mutually_exclusive_group(required=True)
+            source.add_argument("--goal", help="由 Commander 拆分的编程目标")
+            source.add_argument("--plan", help="JSON 任务数组文件")
+            node.add_argument("--workers", type=int, choices=range(1, 5), default=4)
+            node.add_argument("--review", action="store_true", help="测试通过后追加独立模型审查")
+        else:
+            node.add_argument("run_id")
+        if name == "resume":
+            node.add_argument("--retry", action="append", default=[], metavar="TASK")
+        if name == "cancel":
+            node.add_argument("task_id")
+        if name in ("run", "resume"):
+            node.add_argument("--replay", help="按角色匹配的离线模型回放文件")
+            node.add_argument("--check", nargs=argparse.REMAINDER, default=[], help="验收命令及参数，须放在最后")
+        else:
+            node.add_argument("--after", type=int, default=0, help="仅显示指定序号之后的事件")
 
     swarm = sub.add_parser("swarm", help="可复用 Worker 并行执行任务 DAG")
     add_common(swarm)

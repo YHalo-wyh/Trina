@@ -49,9 +49,23 @@ CTF_BINARY_WEB_TOOLS = frozenset({
 CTF_BINARY_COORDINATION_TOOLS = frozenset({"list_goals", "workspace_git", "worker_tasks"})
 
 CODE_CORE_TOOLS = frozenset({
-    "terminal_exec", "bash", "eval", "workspace_read", "workspace_read_many", "workspace_find", "workspace_search",
-    "workspace_write", "workspace_edit", "workspace_edit_many", "workspace_git", "todo", "list_skills", "read_skill",
+    "terminal_exec", "workspace_read", "workspace_read_many", "workspace_find", "workspace_search",
+    "workspace_write", "workspace_edit", "workspace_edit_many", "todo",
 })
+
+CODE_OPTIONAL = {
+    "workspace_git": ("git ", "git\n", "commit", "diff", "worktree", "git仓库", "版本控制", "提交", "分支", "推送", "暂存", "变更历史"),
+    "bash": ("bash", "pty", "交互终端", "交互式终端"),
+    "eval": ("ipython", "notebook", "jupyter", "eval 工具", "代码内核", "持久化内核"),
+    "list_skills": ("skill", "技能"),
+    "read_skill": ("skill", "技能"),
+}
+
+
+def code_tools_for_turn(text: str) -> set[str]:
+    """只按本轮用户输入选择编程扩展，避免工具输出触发下一轮挂载。"""
+    request = text.casefold() + " "
+    return {name for name, terms in CODE_OPTIONAL.items() if any(term in request for term in terms)}
 
 
 def needs_preview(text: str, target: str = "") -> bool:

@@ -17,9 +17,12 @@ class ConsoleSessionTests(unittest.TestCase):
         from prompt_toolkit.document import Document
         from trina.console_ui import SlashCommandCompleter, command_help_sections, find_command
 
-        self.assertEqual(find_command("/subagent").name, "subworker")
+        for name in ("/team", "/teamwork", "/subworker", "/subagent"):
+            self.assertEqual(find_command(name).name, "team")
+        self.assertEqual(find_command("/worker").name, "role")
         sections = dict(command_help_sections())
-        self.assertIn("/subworker", sections["并行任务"])
+        self.assertIn("/team", sections["并行任务"])
+        self.assertNotIn("/subworker", sections["并行任务"])
         self.assertIn("/repo", sections["工作区"])
         self.assertIn("/setup", sections["设置"])
         completer = SlashCommandCompleter(running=lambda: True)
@@ -27,7 +30,7 @@ class ConsoleSessionTests(unittest.TestCase):
         for query in ("/", "/sub", "/subagent"):
             with self.subTest(query=query):
                 first = next(completer.get_completions(Document(query), None))
-                self.assertEqual(first.display_text, "/subworker")
+                self.assertEqual(first.display_text, "/team")
 
     def test_command_icons_are_display_only_and_fit_narrow_terminal(self):
         from prompt_toolkit.application.current import create_app_session
@@ -471,7 +474,7 @@ class ConsoleSessionTests(unittest.TestCase):
             self.assertEqual(Console(TrinaConfig(), plain=True).run(), 0)
         check.assert_called_once_with()
 
-    def test_running_console_opens_subworker_and_ctrl_c_stops_before_exit(self):
+    def test_running_console_enables_team_and_ctrl_c_stops_before_exit(self):
         import tempfile
         from pathlib import Path
         from prompt_toolkit.application.current import create_app_session
@@ -512,11 +515,10 @@ class ConsoleSessionTests(unittest.TestCase):
                 nonlocal interrupt_frame
                 try:
                     pipe.send_text("/")
-                    await until(lambda: "/subworker" in stream.getvalue(), "运行中菜单首屏应显示 /subworker")
+                    await until(lambda: "/team" in stream.getvalue(), "运行中菜单首屏应显示 /team")
                     pipe.send_text("\r\r")
-                    await until(lambda: "SUBWORKERS" in stream.getvalue(), "运行中应能打开 Worker 面板")
-                    pipe.send_text("\x1b")
-                    await until(lambda: not editor.app._running_in_terminal, "应能返回主会话")
+                    await until(lambda: console.team.enabled, "运行中应能开启团队模式")
+                    self.assertFalse(editor.app._running_in_terminal)
                     editor.buffer.text = "保留草稿"
                     interrupt_frame = stream.tell()
                     pipe.send_text("\x03")

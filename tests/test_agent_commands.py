@@ -40,8 +40,9 @@ class TestAgentCommands(unittest.TestCase):
         names = command_names()
         for removed in ("lab", "ranges", "hypotheses", "graph", "guard", "board", "report", "review", "audit", "play", "run"):
             self.assertNotIn(removed, names)
-        for added in ("btw", "grill-me", "teamwork", "boost", "goal", "compact", "schedule", "plan"):
+        for added in ("btw", "grill-me", "team", "role", "boost", "goal", "compact", "schedule", "plan"):
             self.assertIn(added, names)
+        self.assertFalse({"subworker", "subagent", "teamwork", "worker"} & {s.name for s in COMMANDS})
 
     def test_btw_answers_without_polluting_main_chat_history(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -59,7 +60,32 @@ class TestAgentCommands(unittest.TestCase):
             # /btw 不创建也不污染主会话历史
             self.assertIsNone(console.chat)
 
-    def test_grill_me_teamwork_and_boost_route_prompts_and_restore_reasoning(self) -> None:
+    def test_team_mode_keeps_commands_separate_from_plain_input(self) -> None:
+        cfg = TrinaConfig()
+        console = Console(cfg, output=lambda _: None, backend=_EchoBackend(), registry=ToolRegistry([]),
+                          autostart_lab=False)
+        self.addCleanup(console._cleanup)
+        with mock.patch.object(console.team, "launch") as launch:
+            console.handle("/team 阅读代码 --review --check python -m unittest")
+            self.assertFalse(console.team.enabled)
+            self.assertTrue(launch.call_args.kwargs["review"])
+            self.assertEqual(launch.call_args.kwargs["check"], ["python", "-m", "unittest"])
+            self.assertFalse(console.team.check)
+            console.handle("/subagent")
+            self.assertTrue(console.team.enabled)
+            console.handle(r'/team check "C:\Program Files\Python\python.exe" -m unittest')
+            self.assertEqual(console.team.check, [r"C:\Program Files\Python\python.exe", "-m", "unittest"])
+            console.handle("了解项目 --check example")
+            launch.assert_called_with(cfg, "了解项目 --check example")
+            console.handle("/team off")
+            self.assertFalse(console.team.enabled)
+            self.assertFalse(console.team.check)
+            console.handle("/subworker")
+            self.assertTrue(console.team.enabled)
+            console.handle("/new")
+            self.assertFalse(console.team.enabled)
+
+    def test_grill_me_and_boost_route_prompts_team_dispatches_separately(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cfg = TrinaConfig.load().with_overrides(
                 run__workspace=str(Path(tmp) / "runs"),
@@ -70,14 +96,15 @@ class TestAgentCommands(unittest.TestCase):
             console = Console(cfg, output=out.append, backend=_EchoBackend(), registry=ToolRegistry([]), autostart_lab=False)
             self.addCleanup(console._cleanup)
             captured: list[str] = []
-            with mock.patch.object(console, "_handle_chat_input", side_effect=captured.append):
+            with mock.patch.object(console, "_handle_chat_input", side_effect=captured.append), \
+                    mock.patch.object(console.team, "launch") as launch:
                 console.handle("/grill-me 登录模块重构")
                 console.handle("/teamwork 拆分前后端并行重构")
                 console.handle("/boost 排查内存泄漏根因")
-            self.assertEqual(len(captured), 3)
+            self.assertEqual(launch.call_args.args[1], "拆分前后端并行重构")
+            self.assertEqual(len(captured), 2)
             self.assertIn("/grill-me", captured[0])
-            self.assertIn("worker_tasks", captured[1])
-            self.assertIn("/boost", captured[2])
+            self.assertIn("/boost", captured[1])
             # /boost 执行完毕后思考档位必须自动恢复
             self.assertEqual(cfg.llm.reasoning_effort, "default")
 

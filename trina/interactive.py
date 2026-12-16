@@ -134,6 +134,8 @@ class Console:
         self._git_files: list[str] = []
         from .subworkers import Subworkers
         self.subworkers = Subworkers(self._subworker_summary, on_finished=self._background_notice)
+        from .team_console import TeamConsole
+        self.team = TeamConsole(lambda text: self._emit(text, prefix="团队"))
 
     # ------------------------------------------------------------------ 输出
     def _display(self, text: str) -> None:
@@ -511,6 +513,8 @@ class Console:
             count, elapsed = waiting
             return "background_wait", f"等待 {count} 项后台任务 · Esc 退出等待", elapsed
         if not self.session.running:
+            if self.team.running:
+                return "background", "团队运行中 · /team status", 0
             worker_badge = self.subworkers.badge if self.subworkers.running else ""
             if self.chat is not None:
                 jobs = self.chat.ctx.extra.get("background_jobs")
@@ -597,7 +601,7 @@ class Console:
                               context_window=llm.effective_context_window, duration_seconds=duration_seconds,
                               role=role, branch=self._branch,
                               preset=ui.status_line_preset, separator=ui.status_line_separator, context_bar=ui.context_bar,
-                              metrics=self.view.metrics(), workers=self.subworkers.badge, background=background,
+                              metrics=self.view.metrics(), workers=self.team.badge or self.subworkers.badge, background=background,
                               provider=llm.profile or llm.backend, thinking=llm.reasoning_effort, session=session,
                               custom_fields=ui.status_line_custom,
                               ascii_mode=ascii_mode(ui.output_palette),
@@ -662,19 +666,14 @@ class Console:
             return [ChoiceSpec(name, "本地分支") for name in self._git_branches]
         if command == "repo" and completed_args in (["stage"], ["unstage"], ["diff"]):
             return [ChoiceSpec(name, "最近状态中的文件") for name in self._git_files]
-        if command == "subworker":
-            if completed_args == ["inspect"]:
-                return [ChoiceSpec(item["id"], item["goal"]) for item in self.subworkers.rows()]
-            if completed_args == ["settings"]:
-                return [ChoiceSpec(key, label) for key, label in (("workers", "并发数"), ("max_steps", "每任务步数"), ("max_seconds", "每任务秒数"))]
-            if completed_args == ["thinking"]:
-                from .llm.reasoning import reasoning_support
-                from .swarm import task_llm
-                support = reasoning_support(task_llm(self.config))
-                return [ChoiceSpec(level, support.label(level)) for level in support.levels]
-            if completed_args == ["provider"]:
-                from .providers import ProfileStore
-                return [ChoiceSpec(profile.id, profile.model) for profile in ProfileStore().profiles.values()]
+        if command == "team" and self.team.team and completed_args in (["cancel"], ["retry"]):
+            try:
+                rows = self.team.team.status()["tasks"]
+            except ValueError:
+                return []
+            retry = completed_args == ["retry"]
+            return [ChoiceSpec(t["id"], t["goal"]) for t in rows if t["status"] != "accepted"
+                    and (t["status"] in {"cancelled", "failed", "changes_requested"}) == retry]
         if command == "resume" and not completed_args:
             from .chat_store import ChatStore
             try:
@@ -761,6 +760,12 @@ class Console:
         if not line:
             self._show_help()
             return True
+        if not forced and self.team.enabled and not self.session.running:
+            try:
+                self.team.launch(self.config, line)
+            except Exception as exc:
+                self._emit(str(exc), prefix="团队")
+            return True
         raw_parts = line.split(maxsplit=2)
         if raw_parts[:2] == ["queue", "add"] and len(raw_parts) == 3:
             self._enqueue_draft(raw_parts[2])
@@ -769,7 +774,12 @@ class Console:
             self._send_live_note(line[1:].strip())
             return True
         try:
-            argv = shlex.split(line)
+            if forced and raw_parts[0] in {"team", "teamwork", "subagent", "subworker"}:
+                lexer = shlex.shlex(line, posix=True)
+                lexer.whitespace_split, lexer.commenters, lexer.escape = True, "", ""
+                argv = list(lexer)
+            else:
+                argv = shlex.split(line)
         except ValueError:
             if not forced and self.session.running:
                 self._enqueue_draft(line, on_enter=True)
@@ -783,9 +793,23 @@ class Console:
         spec = find_command(argv[0])
         command, args = (spec.name if spec is not None else argv[0]), argv[1:]
 
-        if command in {"subworker", "queue", "plan", "jobs", "resume", "tasks", "todo"}:
+        if command == "team":
             try:
-                {"subworker": self._cmd_subworker, "queue": self._cmd_queue,
+                if argv[0] in {"subworker", "subagent"} and args and args[0] in {
+                    "start", "run", "add", "grid", "list", "message", "queue", "cancel", "inspect",
+                    "model", "thinking", "provider", "settings", "pause", "continue", "stop", "resume",
+                }:
+                    self._cmd_subworker(args)
+                else:
+                    self.team.command(self.config, args, busy=self.session.running or self.subworkers.running)
+            except (KeyboardInterrupt, EOFError):
+                self._emit("已返回主会话")
+            except Exception as exc:
+                self._emit(str(exc), prefix="团队")
+            return True
+        if command in {"queue", "plan", "jobs", "resume", "tasks", "todo"}:
+            try:
+                {"queue": self._cmd_queue,
                  "plan": self._cmd_plan, "jobs": self._cmd_jobs, "resume": self._cmd_resume,
                  "tasks": self._cmd_tasks, "todo": self._cmd_tasks}[command](args)
             except (KeyboardInterrupt, EOFError):
@@ -809,15 +833,13 @@ class Console:
             "btw": lambda: self._cmd_btw(args),
             "grill-me": lambda: self._cmd_grill_me(args),
             "grill": lambda: self._cmd_grill_me(args),
-            "teamwork": lambda: self._cmd_teamwork(args),
-            "team": lambda: self._cmd_teamwork(args),
             "boost": lambda: self._cmd_boost(args),
             "status": self._show_status,
             "approve": lambda: self._cmd_approve(args),
             "hint": lambda: self._emit("当前没有运行中的任务"),
             "pause": lambda: self._emit("当前没有运行中的任务"),
             "unpause": lambda: self._emit("当前没有运行中的任务"),
-            "stop": lambda: self._emit("当前没有运行中的任务"),
+            "stop": lambda: self.team.command(self.config, ["cancel"]) if self.team.running else self._emit("当前没有运行中的任务"),
             "revoke": lambda: self._cmd_revoke(args, True),
             "grant": lambda: self._cmd_revoke(args, False),
             "y": lambda: self._emit("当前没有待审批的动作"),
@@ -830,7 +852,7 @@ class Console:
             "eng": lambda: self._cmd_engagement(args),
             "model": lambda: self._cmd_model(args),
             "setup": lambda: self._cmd_setup(args),
-            "worker": lambda: self._cmd_worker(args),
+            "role": lambda: self._cmd_worker(args),
             "branch": lambda: self._cmd_branch(args),
             "repo": lambda: self._cmd_repo(args),
             "worktree": lambda: self._cmd_worktree(args),
@@ -1360,6 +1382,7 @@ class Console:
         if self.session.running:
             self._emit("有任务在跑：先 /stop 再开新会话")
             return
+        self.team.reset()
         self._job_wait.cancel()
         if self.chat is not None:
             self.chat.close()
@@ -1491,15 +1514,15 @@ class Console:
                    for key, (label, _) in WORKER_ROLES.items()]
         if not args:
             if self._input is None and not self._custom_output and enhanced_input_available():
-                selected = select_option("切换 Worker", choices, subtitle="每个角色保留独立会话 · Esc 返回")
+                selected = select_option("切换角色", choices, subtitle="每个角色保留独立会话 · Esc 返回")
                 if selected is None:
                     return
                 args = [selected]
             else:
-                self._display(render_panel("Worker 会话", rows=[(item.value, item.description) for item in choices], color=self.color))
+                self._display(render_panel("对话角色", rows=[(item.value, item.description) for item in choices], color=self.color))
                 return
         if len(args) != 1 or args[0] not in WORKER_ROLES:
-            raise ValueError("用法：/worker " + "|".join(WORKER_ROLES))
+            raise ValueError("用法：/role " + "|".join(WORKER_ROLES))
         selected = args[0]
         if selected == self._active_worker:
             self._emit(f"当前角色：{WORKER_ROLES[selected][0]}")
@@ -1515,6 +1538,7 @@ class Console:
             self.chat.close()
         self.chat = None
         self._todo_snapshot = {}
+        self.team.reset()
         self._active_worker = selected
         self._task_config = None
         self._task_title = ""
@@ -1696,7 +1720,7 @@ class Console:
     def _launch_subworkers(self, tasks, *, checkpoint: str = "") -> None:
         from .llm import make_backend
         self.subworkers.start(self.config, tasks, checkpoint=checkpoint, backend_factory=self._backend_factory or make_backend)
-        self._emit(f"{self.subworkers.runtime.run_id} 已启动 · /subworker 查看 · 主会话可继续输入", prefix="Subworker")
+        self._emit(f"{self.subworkers.runtime.run_id} 已启动 · /jobs 查看 · 主会话可继续输入", prefix="后台")
 
     def _cmd_branch(self, args: list[str]) -> None:
         from .console_ui import edit_field, select_option
@@ -1727,10 +1751,10 @@ class Console:
 
     def _execute_repo(self, params: dict) -> Any:
         from .tools.git import READ_ACTIONS
-        if params.get("action") not in READ_ACTIONS and (self.session.running or self.subworkers.running):
+        if params.get("action") not in READ_ACTIONS and (self.session.running or self.subworkers.running or self.team.running):
             raise ValueError("任务运行中不能修改仓库；等待当前任务与子 Worker 结束")
         chat = self._ensure_chat()
-        chat.ctx.extra["repository_busy"] = lambda: self.subworkers.running
+        chat.ctx.extra["repository_busy"] = lambda: self.subworkers.running or self.team.running
         result = chat.registry.execute("workspace_git", params, chat.ctx)
         self._branch = self._read_branch()
         if result.ok and params.get("action") == "branches" and params.get("repository", ".") == ".":
@@ -2027,20 +2051,6 @@ class Console:
         )
         self._handle_chat_input(prompt)
 
-    def _cmd_teamwork(self, args: list[str]) -> None:
-        """多 Agent 团队协同攻坚入口：主动拆解独立子任务并并发派发 Worker。"""
-        task = " ".join(args).strip()
-        if not task:
-            self._emit("用法：/teamwork <大型任务描述>（自动拆分独立模块并并发派发多 Agent 协作）")
-            return
-        prompt = (
-            f"[模式：/teamwork 多 Agent 协同攻坚]\n"
-            f"任务：{task}\n"
-            "请先将任务拆分为可并行推进的独立子分支，优先通过 worker_tasks 并发派发多个 Worker 协作执行，"
-            "统一回收核验证据并整合最终交付结果。"
-        )
-        self._handle_chat_input(prompt)
-
     def _cmd_boost(self, args: list[str]) -> None:
         """深度思考与严格验证模式：单轮自动拉满思考强度，执行完自动恢复原档位。"""
         task = " ".join(args).strip()
@@ -2187,6 +2197,8 @@ class Console:
             raise
         self._job_wait.cancel()
         self.chat = restored
+        self.team.reset()
+        restored.ctx.extra["repository_busy"] = lambda: self.subworkers.running or self.team.running
         self._todo_snapshot = restored.todo.view()
         self._active_worker = restored.worker_role
         self._worker_sessions[self._active_worker] = restored.run_id
@@ -2437,6 +2449,7 @@ class Console:
             )
             self.chat.worker_role = self._active_worker
         self.chat.ctx.extra["subworkers"] = self.subworkers
+        self.chat.ctx.extra["repository_busy"] = lambda: self.subworkers.running or self.team.running
         self.chat.ctx.extra["subworker_backend_factory"] = self._backend_factory
         return self.chat
 
@@ -2728,9 +2741,14 @@ class Console:
             if self._scheduler is not None:
                 shutdown.call("调度器", self._scheduler.stop_event.set)
             shutdown.call("当前任务", self.session.request_stop)
+            team = getattr(self, "team", None)
+            if team is not None:
+                shutdown.call("编程团队", team.close)
             shutdown.call("Subworker", lambda: self.subworkers.close(timeout=0))
             shutdown.join(self.session.thread)
             shutdown.join(self.subworkers.thread)
+            if team is not None:
+                shutdown.join(team.thread)
             shutdown.join(self._scheduler_thread)
             if self.chat is not None:
                 shutdown.call("会话", self.chat.close)

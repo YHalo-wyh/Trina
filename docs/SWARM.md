@@ -6,7 +6,7 @@
 
 ## 快速运行
 
-交互入口为 `/subworker`。任务树直接复用下面的 Swarm Runtime，支持后台运行、模型/思考强度配置、追加任务、暂停/继续、停止、查看证据和检查点恢复；详见 [子 Worker 面板](CLI_UI.md#子-worker-面板)。主会话用量和子任务总用量分别显示，不能把主会话账本复制到每个 Worker。
+本页介绍独立的 Swarm Runtime 及其历史任务。新建编程团队请使用 [`/team`](CODE_TEAM.md)。旧面板可通过 `/subworker grid` 兼容访问，见[旧命令兼容](CLI_UI.md#旧命令兼容)。
 
 清单中的任务可填写 `model`、`reasoning_effort`、`profile` 和 `max_attempts`。`max_attempts` 只针对 Worker 异常退出或执行器抛错，默认 1。达到 2 或更高时，Commander 会回收租约、记录 `task.retry` 并重新领取，达到上限后才记为 `failed`。优先级为任务配置、`subworker` 默认配置、主模型；选择供应商先载入其连接，再应用本层模型/档位。仅相同 LLM 配置的空闲后端优先复用，不相同则换后端；每项任务仍新建 Agent。有效模型身份固定在检查点，恢复不因主会话切模型而漂移；凭据由当前供应商存储解析，不写进任务快照。
 

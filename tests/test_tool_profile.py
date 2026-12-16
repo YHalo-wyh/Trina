@@ -9,6 +9,62 @@ from trina.tools.schema import tool_schemas
 
 
 class ToolProfileTests(unittest.TestCase):
+    def test_code_extensions_follow_current_turn_without_changing_prefix(self):
+        import tempfile
+        from pathlib import Path
+        from trina.brain.chat import ChatAgent
+        from trina.config import TrinaConfig
+        from trina.llm import LLMResponse
+        from trina.llm.base import ToolCall
+        from trina.llm.replay_backend import ReplayBackend
+        from trina.tools.profile import CODE_OPTIONAL
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        registry = build_registry()
+        core = visible_tool_names(registry, "code")
+        self.assertEqual(len(core), 9)
+        self.assertFalse(core.intersection(CODE_OPTIONAL))
+        for protocol in ("json", "native"):
+            config = TrinaConfig().with_overrides(run__workspace=str(Path(tmp.name) / "runs"),
+                                                  audit__dir=str(Path(tmp.name) / "logs"),
+                                                  llm__backend="replay", llm__tool_protocol=protocol)
+            backend = ReplayBackend(config.llm)
+            observations = []
+            def respond(rows, **kwargs):
+                observations.append(rows[-1]["content"])
+                if protocol == "native":
+                    return LLMResponse(tool_calls=[ToolCall("end", "finish", '{"summary":"ok"}')])
+                return LLMResponse(text="ok")
+            backend.complete_messages = respond
+            chat = ChatAgent(config, registry=registry, backend=backend)
+            self.addCleanup(chat.close)
+            prefix = None
+            for question, wanted in [
+                ("阅读代码并解释测试", set()), ("查看 git diff", {"workspace_git"}),
+                ("用 Bash 查看技能 skill", {"bash", "list_skills", "read_skill"}),
+                ("查看 Jupyter 内核", {"eval"}), ("继续解释代码", set()),
+            ]:
+                chat.ask(question)
+                self.assertEqual(chat.ctx.extra["tool_allowlist"], core | wanted)
+                if protocol == "native":
+                    payload = chat.ctx.extra["_chat_tool_payload"]
+                    prefix = prefix or payload[:len(core)]
+                    self.assertEqual(payload[:len(core)], prefix)
+                    self.assertEqual({s["function"]["name"] for s in payload[len(core):-1]}, wanted)
+                    self.assertEqual(payload[-1]["function"]["name"], "finish")
+                else:
+                    for name in CODE_OPTIONAL:
+                        self.assertEqual("### " + name + " " in observations[-1], name in wanted)
+            self.assertTrue(registry.execute("workspace_git", {"action": "status"}, chat.ctx).denied)
+            chat.ask("查看 git diff")
+            chat.close()
+            resumed = ChatAgent.resume(config, chat.run_id, registry=registry, backend=backend)
+            self.addCleanup(resumed.close)
+            self.assertNotIn("workspace_git", resumed.ctx.extra["tool_allowlist"])
+            resumed.ask("查看 git diff")
+            self.assertIn("workspace_git", resumed.ctx.extra["tool_allowlist"])
+
     def test_general_ctf_profile_does_not_expose_pruned_or_binary_tools(self):
         registry = build_registry()
         visible = visible_tool_names(registry, "general")

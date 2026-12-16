@@ -1,0 +1,108 @@
+# 多 Worker 编程协作
+
+在有初始提交且工作区干净的 Git 仓库根目录执行。请把计划、回放脚本和临时配置放在仓库外或已忽略的目录中。命令会拒绝未提交的修改和未忽略的新文件。
+
+## 控制台
+
+输入 `/team` 开启团队模式，下一条普通消息直接作为编程目标启动。只想执行一次时用 `/team <目标>`。默认只读。用 `/team check python -m unittest` 设置本次会话的检查，也可用 `/team <目标> --check python -m unittest` 仅为本次执行指定检查。普通消息中的 `--check` 只作为目标文字传递。
+
+`/team status` 显示当前进度和交付物。`/team off` 退出团队模式并清除验收设置，正在运行的任务继续执行。用 `/team cancel` 取消未完成的任务。控制台每次运行一个团队，团队内部可以并行处理多个任务。任务之间共享同一轮的约定和验收摘要。下一次运行有自己的基线，若要接着修改上一个团队的成果，请先审阅、应用并提交补丁。
+
+更多命令见[控制台说明](CLI_UI.md#多-agent-编程)。工具取舍、资料来源和可见范围见[编程工具设计](TOOL_STACK/TOOL_STACK.md#编程工具设计)。
+
+## 从目标启动
+
+```bash
+trina team run --goal "查明金额舍入规则在哪里生效，给出文件和行号"
+trina team run --goal "让金额格式化支持负数并补测试" --review --check python -m unittest discover -s tests
+```
+
+Commander 依据目标和基线文件索引的前 1200 项生成计划。省略 `--check` 时只允许调研。写任务必须提供一条检查命令，`--check` 后面的所有参数都会传给该命令。选择能验证整个集成版本的检查，每份补丁都要单独通过它。彼此依赖且无法独立通过检查的修改应放在同一个任务里。
+
+工作树隔离 Git 文件和索引。检查在本机运行，仍能访问本机资源。只在信任项目及其检查脚本时运行。Worker 没有终端或递归委派工具。文件操作经过工具注册表，Git 与检查命令经过 `run_external`、护栏和审计。受限配置拒绝创建工作树时，本次任务会停止并保留原因。
+
+## 指定任务图
+
+把以下数组保存为仓库外的 `../team-plan.json`，把示例文件名替换为项目的实际路径。
+
+```json
+[
+  {
+    "id": "format",
+    "goal": "统一金额显示规则，增加负数用例。通过 memory 提议 amount-format 约定，说明返回格式。",
+    "files": ["src/money.py", "tests/test_money.py"],
+    "weight": 3
+  },
+  {
+    "id": "export",
+    "goal": "根据已验收的 amount-format 约定更新 CSV 导出和测试。",
+    "files": ["src/export.py", "tests/test_export.py"],
+    "needs": ["format"],
+    "watch": ["amount-format"]
+  },
+  {
+    "id": "view",
+    "goal": "根据 amount-format 约定更新预览组件和测试。",
+    "files": ["src/view.py", "tests/test_view.py"],
+    "needs": ["format"],
+    "watch": ["amount-format"]
+  }
+]
+```
+
+```bash
+trina team run --plan ../team-plan.json --workers 4 --review --check python -m unittest discover -s tests
+```
+
+每个计划接受 1 至 64 项任务。`id` 使用英文字母、数字、下划线或连字符。`kind` 默认为 `write`，只读调研使用 `explore` 并省略 `files`。写任务必须列出可新建或编辑的 UTF-8 文件，用相对路径和正斜杠。当前文件工具支持读取、精确替换和整文件写入。任务不能通过符号链接访问文件。
+
+`needs` 是必须通过验收的前置任务。`watch` 订阅本次运行的共享约定，不决定执行顺序。约定缺失时版本为 0。Worker 提交新值时必须携带读取的版本，约定随任务验收一起生效。其他订阅者收到更新消息。定向消息支持逐条确认，消息内容不能直接改变任务状态。
+
+## 调度和验收
+
+| 模式 | 选择条件 |
+| --- | --- |
+| `single` | 一个写任务 |
+| `explore` | 全部为只读任务 |
+| `parallel` | 多个写任务相互独立，文件范围无交集 |
+| `team` | 混合角色、存在前置依赖或文件重叠 |
+
+默认总并发为 4。最多同时运行 2 个写任务、3 个只读任务、1 个验收任务，受总并发限制。`--workers` 可设为 1 到 4。调度器优先处理已提交的产物，其次处理下游最长路径权重较高的就绪任务。`weight` 可设为 1 到 10，默认 1。同一文件的写任务串行执行，直到前一份产物完成验收或退回。
+
+1. Worker 从认领时的集成提交创建独立工作树。写任务生成补丁并记录摘要。只读任务要有成功的源码读取记录。
+2. 验收者检查基线变动。若其他任务改过这份产物读取或声明写入的文件，任务进入 `changes_requested`。
+3. 验收者在最新集成提交上应用补丁，检查差异，创建候选提交并运行用户指定的命令。检查需要返回 0，且不能改变候选提交或跟踪文件。
+4. `--review` 让独立模型会话复核写任务。只读调研始终独立复核。只有 `accepted` 会解锁下游。汇报部分完成、检查失败和过期结果都无法通过验收。
+
+## 查看与恢复
+
+启动后终端显示 `team-...` 编号。将下列占位符替换为实际编号和任务名。恢复写任务时重新提供原检查命令及参数。
+
+```bash
+trina team status <run_id>
+trina team status <run_id> --after 12
+trina team cancel <run_id> <task_id>
+trina team resume <run_id> --check python -m unittest discover -s tests
+trina team resume <run_id> --retry export --check python -m unittest discover -s tests
+```
+
+租约持续 90 秒，每 30 秒续租。进程中断后，恢复命令会等待尚有效的租约。过期的执行任务从新工作树重新开始，过期的验收任务重用已提交的补丁。取消会立即撤销提交资格，已经发出的模型请求或检查可能继续运行至返回或超时。
+
+`failed`、`changes_requested` 和 `cancelled` 需要显式 `--retry`，可重复指定。下游任务在等待返工时标记为 `blocked`。先查看任务的 `feedback`。若检查命令执行失败，`last_failure` 会保留候选提交、退出码、输出末尾和审计路径。重试会带上上次反馈，从当前已验收提交重新工作。若项目 HEAD 已改变，请从新基线重新创建计划。
+
+## 使用交付物
+
+运行结果以 JSON 输出。返回码 0 表示全部验收通过，1 表示仍有未通过任务，2 表示参数或启动错误。`base` 是原始提交，`head` 是最后通过验收的集成提交。写计划全部通过后，`patch` 指向总补丁。原分支不会自动合并。可先查看变更，再根据需要应用补丁。
+
+```bash
+git diff <base> <head>
+git apply --check <patch>
+git apply <patch>
+```
+
+- `runs/teams/<项目标识>/board.sqlite3` 保存任务与事件。每次运行单独维护集成版本。
+- `runs/<run_id>/state.json` 和 `reports/<run_id>_report.{md,html}` 保存调度结束时的状态与验收记录。运行中以 `team status` 为准。
+- `logs/` 中的主控、Worker 和验收审计文件独立记录。失败补丁保留在该次执行的目录中。清理使用非强制的 Git 操作，未能清理的工作树路径见审计事件 `team.worktree_retained`。
+- `metrics` 给出总耗时、通过数、返工、冲突、依赖任务通过率和模型调用次数。供应商没有完整上报时，成本与缓存命中率为 `null`。
+
+离线验证可运行 `python -m unittest -v tests.test_team`。测试使用临时 Git 仓库和模型回放。各会话独立加载 `--replay` 文件，可以按输入中的任务 id 和角色匹配响应。

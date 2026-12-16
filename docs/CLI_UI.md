@@ -121,43 +121,38 @@ ui:
 
 旧的 `binary` 角色名仅用于兼容历史会话，不再提供专用工具。
 
-`/worker` 选择角色，或直接输入 `/worker code|web|binary|review|general|commander`。每个角色有独立 ChatAgent、消息、事实、用量、目录和审计；当前进程可来回切换并恢复历史，重启后用 `/resume` 恢复并显示原角色。切换会关闭旧任务后台进程，保留已保存记录，不复制聊天。运行中先停止再切换。真正的并行任务由 `/subworker` 或 `trina swarm` 调度。
+`/role` 切换当前对话角色。各角色保留独立上下文、用量和审计记录。可以用 `/role code` 切到编程，`/role commander` 回到主会话。原来的 `/worker` 仍可用。
 
-### 子 Worker 面板
+### 多 Agent 编程
 
-`/subworker` 默认打开实时网格，`/subagent` 是兼容入口。宽屏每屏最多展示四张 Worker 会话卡片，窄屏和放大视图显示单卡。滚轮或拖动右侧滚动条可浏览当前批次中的所有 Worker。Tab 或左右键切换任务，G 切换列表和网格，Z 放大，PageUp/PageDown 浏览选中对话，End 回到最新。F 补充时选择立即发送或加入草稿，C 取消所选任务，Esc 返回主会话。Worker 草稿绑定原批次和任务。原始 JSON/DSML 不进入对话窗格。
-
-列表模式保留目标、费用、请求数、工具数、Token 与执行时间。M 改模型 ID、T 选支持的思考强度、P 选择已保存供应商；D 默认行、N 新建、S 并发与预算、空格暂停/继续、X 整场停止、Enter 查看结果。模型修改仅作用于等待任务。
-
-控制台底部不再显示“继续输入筛选命令 · ↑↓ 选择 · Tab 补全 · Enter 执行”这类教学行，命令候选菜单及补全按键保留。Commander 使用普通字重的淡紫文字，不再使用加粗底色标签。
+`/team` 开启团队模式。直接输入目标即可在后台启动，`/team off` 恢复普通对话并清除当前验收命令。已启动的团队会继续工作。只想执行一次时，直接输入 `/team <目标>`，模式保持不变。无需先选角色或手工创建 Worker。
 
 ```text
-/subworker model deepseek-chat
-/subworker thinking high
-/subworker settings workers 2
-/subworker start web localhost 检查 Web 服务
-/subworker add code ./src 检查组件布局 --model gpt-5.2 --thinking high
-/subworker thinking max queued-task
-/subworker run tasks.yaml
-/subworker inspect web
-/subworker grid
-/subworker message web 优先核验已经发现的接口
-/subworker cancel code
-/subworker stop
-/subworker resume runs/<swarm-id>/swarm.json
+/team
+/team check python -m unittest discover -s tests
+重构日期处理并补齐边界用例
+/team status
+/team off
 ```
 
-命令修改内存默认配置，持久值写入 `configs/trina.yaml` 的 `subworker` 段。支持 `workers/max_steps/max_seconds/model/reasoning_effort/profile`；空模型、档位或供应商继承主会话。`profile` 引用 `/model` 中保存的整条供应商连接，不另存 Key；选择子模型不会改写主会话或已保存供应商。清单单项可覆盖模型、档位和 profile，实际并发取配置值与主机并发上限的较小值。
+| 操作 | 命令 |
+| --- | --- |
+| 只读调研 | `/team 查找项目配置的加载顺序` |
+| 一次性修改并独立复核 | `/team 修复金额舍入 --review --check python -m unittest` |
+| 执行 JSON 计划 | `/team plan ../team-plan.json --check python -m unittest` |
+| 查看或清除验收命令 | `/team check`、`/team check off` |
+| 查看当前或指定批次 | `/team status`、`/team status <运行编号>` |
+| 撤销一个任务或整批未完成任务 | `/team cancel <任务名>`、`/team cancel` |
+| 补做失败任务 | `/team retry <任务名>` |
+| 继续上次运行 | `/team resume <运行编号> --check python -m unittest` |
 
-运行中的任务不能改模型；等待任务的配置由 Commander 在领取前原子更新，若修改时任务已启动则明确拒绝。收尾后新提交不会悄悄丢失。模型的实际传输能力仍由现有供应商适配器校验，不靠提示词模拟思考强度。取消在既有执行取消点生效，正在等待的模型网络请求可能要等传输超时。
+写任务在干净的 Git 项目中进行。检查命令直接在本机运行，放在命令最后。恢复或重试时使用与启动时相同的检查。任务完成后输出集成提交和补丁，保留当前分支。详见[编程协作指南](CODE_TEAM.md)。
 
-### Agent 自主委派
+`/tasks` 查看普通对话的待办，`/jobs` 管理后台作业，`/team status` 查看团队任务板。三者各自保留自己的状态。
 
-控制台 Chat 和控制台 `/run` / `/play` 的 Commander 可使用注册工具 `worker_tasks`：`spawn` 创建独立分支，`list/result` 读取状态与证据，`wait` 最多等待 10 秒，`message` 将补充放进指定任务队列，`cancel` 请求取消指定任务。工具响应区分已接受与已完成，子任务事实不自动合并到主状态。最近 128 项结束结果可在同一控制台跨批次查询，名称需唯一；完整历史留在运行目录。
+### 旧命令兼容
 
-委派工具出现在当前路由的工具清单时，由主 Commander 决定是否使用。继续历史对话时恢复首轮公布的工具清单，并与当前注册表核对。旧记录从初始合同恢复清单。
-
-系统提示词要求把可独立验证的分析/编码分支委派，说明目标、文件范围、依赖和验收；主 Agent 推进关键路径并核对子结果。没有委派宿主的单独 ChatAgent/CLI 入口明确报不可用，子 Worker 不递归创建 Worker。依赖只可引用本次任务图；跨批次使用已有结果作为候选情报，而非旧任务依赖。
+帮助和补全只展示 `/team` 和 `/role`。原 `/teamwork`、裸 `/subworker` 和 `/subagent` 进入编程团队。已有脚本中的 `/subworker grid`、`/subworker run` 等旧操作仍交给原有 Swarm，原有检查点和模型设置只用于该入口。历史对话中的 `worker_tasks` 沿用旧会话协议，不会自动转换成 Git 工作树或编程任务板。
 
 `/branch` 列出并选择本地分支，`/branch main` 切换，`/branch new feature/name` 创建并切换。`workspace_git` 是真实注册工具，使用当前项目和 `run_external`，Git 正常拒绝冲突时显示原错误，不使用强制覆盖。main 和其他分支使用同一组文件编辑工具；界面不在每帧启动 Git 子进程。
 

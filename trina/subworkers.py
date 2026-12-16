@@ -306,7 +306,7 @@ class Subworkers:
                     runtime.run()
                     statuses = [record.status for record in runtime.records.values()]
                     message = (f"{runtime.run_id} · {statuses.count('completed')}/{len(statuses)} 项执行完成"
-                               f" · /subworker 查看结果")
+                               f" · /jobs 查看结果")
                 except Exception as exc:
                     message = f"{runtime.run_id} · 运行失败: {type(exc).__name__}: {exc}"
                     with self._lock:

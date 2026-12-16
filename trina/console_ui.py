@@ -90,12 +90,12 @@ COMMAND_SYMBOLS = {
     # 全部采用主等宽字体原生内置的 2 字符语义短标（零跨字库回退、零重复、像素级笔直对齐）。
     "model": "md", "status": "st", "setup": "cf", "help": "hp",
     "resume": "rs", "new": "nw", "btw": "bw", "goal": "gl",
-    "plan": "pl", "grill-me": "gr", "teamwork": "tm", "boost": "bs",
+    "plan": "pl", "grill-me": "gr", "team": "tm", "boost": "bs",
     "compact": "cp", "schedule": "sc", "tasks": "tk", "jobs": "jb",
     "tools": "tl", "tool": "ex", "skill": "sk", "engagement": "eg",
     "context": "cx", "usage": "us", "history": "hs", "save": "sv",
-    "branch": "br", "repo": "rp", "worktree": "wt", "worker": "wk",
-    "subworker": "sw", "approve": "ap", "notify": "nt", "footer": "ft",
+    "branch": "br", "repo": "rp", "worktree": "wt", "role": "rl",
+    "approve": "ap", "notify": "nt", "footer": "ft",
     "queue": "qu", "hint": "hn", "pause": "ps", "unpause": "up",
     "stop": "sp", "quit": "qt",
 }
@@ -171,9 +171,14 @@ COMMANDS: tuple[CommandSpec, ...] = (
     CommandSpec("grill-me", "任务", "交互式深度访谈，逐条对齐需求与架构设计决策", "grill-me [主题]",
                 aliases=("grill",),
                 examples=("/grill-me 重构配置加载与持久化方案",), availability="idle"),
-    CommandSpec("teamwork", "并行任务", "召集多 Agent 团队并行协同攻克复杂项目", "teamwork <任务描述>",
-                aliases=("team",),
-                examples=("/teamwork 并行重构后端 API、补齐单测并更新文档",), availability="idle"),
+    CommandSpec("team", "并行任务", "开启多 Agent 编程，或直接输入目标", "team [目标 | 操作] [--review] [--check 命令]",
+                aliases=("teamwork", "subworker", "subagent"),
+                positional_choices=tuple(ChoiceSpec(k, v) for k, v in (
+                    ("status", "查看进度与产物"), ("check", "设置验收命令，off 切回只读"),
+                    ("plan", "执行 JSON 任务清单"), ("cancel", "取消任务或整批"),
+                    ("retry", "重试未通过的任务"), ("resume", "恢复运行编号"), ("off", "返回普通对话"))),
+                examples=("/team", "/team 梳理配置加载流程", "/team 修复分页并补测试 --review --check python -m unittest",
+                          "/team status", "/team off"), availability="always"),
     CommandSpec("boost", "任务", "开启高思考强度与严格验证模式攻克复杂问题", "boost <任务描述>",
                 examples=("/boost 排查并发竞态 Bug 并给出根因修复",), availability="idle"),
     CommandSpec("tasks", "任务", "查看当前会话的实时任务清单", "tasks [show|clear]", aliases=("todo",),
@@ -255,16 +260,8 @@ COMMANDS: tuple[CommandSpec, ...] = (
         positional_choices=APPROVAL_CHOICES,
     ),
     CommandSpec("usage", "会话与模型", "查看模型调用、Token 和成本", "usage"),
-    CommandSpec("worker", "会话与模型", "切换独立 Worker 会话和当前角色", "worker [commander|general|code|web|binary|review]",
+    CommandSpec("role", "会话与模型", "切换当前对话角色和独立上下文", "role [角色]", aliases=("worker",),
                 positional_choices=tuple(ChoiceSpec(key, value[0]) for key, value in WORKER_ROLES.items())),
-    CommandSpec("subworker", "并行任务", "子 Agent 面板、模型与思考强度、并发和任务管理", "subworker [操作] [参数]",
-                positional_choices=tuple(ChoiceSpec(k, v) for k, v in (("start", "名称 目标 任务：启动"), ("run", "从 YAML 任务图启动"),
-                    ("add", "追加并行任务"), ("grid", "九宫格实时对话"), ("list", "查看任务"), ("message", "立即补充指定任务"),
-                    ("queue", "预存给指定任务的补充"), ("cancel", "取消指定任务"), ("inspect", "查看结果与证据"), ("model", "设置子模型 ID"),
-                    ("thinking", "设置思考强度"), ("provider", "选择已保存供应商"), ("settings", "并发、步数、超时"),
-                    ("pause", "暂停"), ("continue", "继续"), ("stop", "停止与回收"), ("resume", "恢复 Swarm 检查点"))),
-                examples=("/subworker", "/subagent", "/subworker start audit localhost 检查服务", "/subworker thinking high", "/subworker model deepseek-flash", "/subworker run tasks.yaml"),
-                aliases=("subagent",), availability="always"),
     CommandSpec("branch", "工作区", "查看、切换或创建本地 Git 分支", "branch [分支名|new <名称>]",
                 positional_choices=(ChoiceSpec("new", "创建并切换分支"), ChoiceSpec("list", "列出分支"),
                                     ChoiceSpec("switch", "切换分支"), ChoiceSpec("delete", "删除已合并分支"))),
@@ -347,7 +344,7 @@ def find_command(name: str) -> CommandSpec | None:
 def command_help_sections() -> list[tuple[str, str]]:
     """生成分类帮助页，和补全菜单共享同一目录。"""
     sections: list[tuple[str, str]] = [("常用工作流",
-        "开始对话：直接输入任务\n切换模型：Alt+P 或 /model\n查看 Worker：/subworker\n"
+        "开始对话：直接输入任务\n切换模型：Alt+P 或 /model\n多 Agent 编程：/team · /team off 返回对话\n"
         "审阅计划：/plan <任务>，完成后 /plan show\n运行中补充：直接输入后排队，或 !文本 立即发送\n"
         "中断/继续：/pause · /unpause · /stop\n命令导航：Ctrl+K 或输入 /")]
     for category in CATEGORY_ORDER:
@@ -420,9 +417,9 @@ class SlashCommandCompleter(_Completer):
     def _matching_commands(self, query: str) -> list[CommandSpec]:
         ranked = []
         if self.running():
-            priority = ("subworker", *self.recent, "status", "stop", "jobs", "queue", "help")
+            priority = ("team", *self.recent, "status", "stop", "jobs", "queue", "help")
         else:
-            priority = (*self.recent, "model", "status", "setup", "help", "resume", "new")
+            priority = (*self.recent, "model", "team", "status", "setup", "help", "resume", "new")
         for spec in self._visible_commands():
             names = (spec.name, *spec.aliases)
             if not query:
@@ -1667,7 +1664,9 @@ class EnhancedConsoleInput:
                 spec = find_command(command)
                 command = spec.name if spec is not None else command
                 # 模型表单暂时接管终端，结束后恢复同一内容区和未提交输入。
-                modal = command in {"model", "models", "tools", "setup", "worker", "subworker", "branch", "repo", "worktree", "wt", "theme", "colors", "footer"} and (not self.running() or command == "subworker")
+                modal = command in {"model", "tools", "setup", "role", "branch", "repo", "worktree", "theme", "footer"} and not self.running()
+                if len(words) > 1 and words[0] in {"subworker", "subagent"}:
+                    modal = words[1] in {"grid", "list", "model", "thinking", "provider", "settings"}
                 modal = modal or (command == "plan" and not self.running())
                 keep = await run_in_terminal(call, in_executor=True) if modal else await run_in_executor_with_context(call)
                 if not keep:

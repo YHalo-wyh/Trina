@@ -240,7 +240,7 @@ class ChatAgent:
         self.context.remember_user(text)
         self.last_reply_streamed = False
         self._initialize_messages()
-        self._sync_preview()
+        self._sync_turn_tools()
         self.audit.append("chat.user", decision="allow", message=text[:400])
         self.ctx.emit("user.message", text=text)
         self.logger(f"[用户] {text}")
@@ -408,9 +408,9 @@ class ChatAgent:
         return self._summarize_budget_exhaustion(runtime.steps)
 
     # ------------------------------------------------------------------ 内部
-    def _sync_preview(self) -> None:
-        """逐轮切换预览，保留其余工具的冻结前缀及当前执行白名单。"""
-        from ..tools.profile import needs_preview
+    def _sync_turn_tools(self) -> None:
+        """保持稳定的核心前缀，按轮更新预览和代码工具的声明及执行白名单。"""
+        from ..tools.profile import CODE_OPTIONAL, code_tools_for_turn, needs_preview
         from .prompts import infer_task_route_key
 
         enabled = False
@@ -422,11 +422,15 @@ class ChatAgent:
             enabled = route == "web" or (
                 route in {"general", "code"} and needs_preview(self.current_request, self.state.target)
             )
+        managed = {"browser"}
+        current = {"browser"} if enabled else set()
+        if self.ctx.extra.get("tool_route") == "code":
+            managed.update(CODE_OPTIONAL)
+            current.update(code_tools_for_turn(self.current_request).intersection(self.registry.names()))
         for names in (self._contract_tool_names, self.ctx.extra["tool_allowlist"]):
-            if enabled:
-                names.add("browser")
-            else:
-                names.discard("browser")
+            names.difference_update(managed)
+            names.update(current)
+        self.ctx.extra["turn_tools"] = current
         self.ctx.extra["tool_route_browser"] = enabled
 
     def _initialize_messages(self) -> None:
@@ -514,8 +518,9 @@ class ChatAgent:
         )
         if status:
             runtime_parts.append(status)
-        if step == 1 and self.ctx.extra.get("tool_route_browser") and not self._native_tools_enabled():
-            runtime_parts.append(self.registry.prompt_block(include={"browser"}))
+        turn_tools = set(self.ctx.extra.get("turn_tools", ())).intersection(self.ctx.extra.get("tool_allowlist", ()))
+        if step == 1 and turn_tools and not self._native_tools_enabled():
+            runtime_parts.append(self.registry.prompt_block(include=turn_tools))
         if step == 1 and self.turns == 1 and code_route and "workspace_read_many" in self._contract_tool_names:
             project_index = _small_project_index(self.store.project)
             if project_index:
@@ -544,12 +549,12 @@ class ChatAgent:
                 self.ctx.extra["_frozen_schemas"] = frozen
             candidate_schemas = tool_schemas(
                 self.registry,
-                include=set(self.ctx.extra.get("tool_allowlist", ())) - {"browser"},
+                include=set(self.ctx.extra.get("tool_allowlist", ())) - turn_tools,
                 exclude=() if self.ctx.extra.get("subworkers") else ("worker_tasks",),
             )
             tool_payload = frozen.freeze(candidate_schemas)
-            if tool_payload and "browser" in self.ctx.extra.get("tool_allowlist", ()):
-                tool_payload[-1:-1] = tool_schemas(self.registry, include={"browser"}, include_finish=False)
+            if tool_payload and turn_tools:
+                tool_payload[-1:-1] = tool_schemas(self.registry, include=turn_tools, include_finish=False)
             self.ctx.extra["_chat_tool_payload"] = tool_payload
         from ..events import ModelEventStream
         self._message_id = uuid.uuid4().hex
@@ -878,6 +883,9 @@ class ChatAgent:
             tool_names = {name for name in tool_names
                           if not name.startswith(("browser_", "binary_", "debug_"))
                           and name not in {"browser", "api_recon_runtime"}}
+            if data.get("tool_route") == "code":
+                from ..tools.profile import CODE_OPTIONAL
+                tool_names.difference_update(CODE_OPTIONAL)
             self._contract_tool_names = tool_names
             self.ctx.extra["tool_allowlist"] = tool_names.intersection(self.registry.names())
             self.ctx.extra["tool_route"] = str(data.get("tool_route") or "general")
