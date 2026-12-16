@@ -66,7 +66,8 @@ verified与复测结论仍由 Agent 判断语义，程序约束的是来源、�
 
 `ToolRegistry` 执行窗口内经 `ctx.http.request/get/post` 与 `arequest` 发出的交互写入
 `runs/<run_id>/traffic.sqlite3`，包括同步重定向的实际各跳；HTTP结果携带 `traffic_id`。
-请求和响应正文各最多保存200000字符（异步响应最多200000字节解码），超过上限返回截断标记；它不是无限保存的原始PCAP。
+请求和响应正文各最多保存200000字符（异步响应最多200000字节解码），超过上限返回截断标记；它不是无限保存的原始PCAP。正文、截图和大型事件载荷以内容寻址方式写入任务目录的 `blobs/`，SQLite 只保留结构化字段、短摘要、SHA-256 与 blob 相对路径，通过 `traffic_get` / `traffic_blob` 或事件重放读取时自动校验还原。
+SQLite 连接首先安装 `PRAGMA busy_timeout`，再分步启用 WAL 与 Schema；`SQLITE_BUSY` 族有界退避重试。`engagement.sqlite3`、`events.sqlite3`、`traffic.sqlite3` 均支持 `:memory:` 内存后端用于压测与单测。
 SQLite 按任务和工具调用编号隔离，可在历史运行目录中读取，不恢复旧进程。
 
 浏览器网络仍由 `browser_requests` 和浏览器工件读取；运行时API样本按需进入资产台账。

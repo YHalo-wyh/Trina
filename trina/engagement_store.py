@@ -24,6 +24,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .blobs import BlobStore
+from .sqlite_support import SQLiteKeeper, connect_sqlite, initialize_sqlite, is_memory_path, sqlite_retry_method as _sqlite_retry
+
 
 def _now() -> float:
     return round(time.time(), 3)
@@ -31,15 +34,6 @@ def _now() -> float:
 
 def _dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
-
-
-def _loads(raw: str | None, default: Any) -> Any:
-    if not raw:
-        return default
-    try:
-        return json.loads(raw)
-    except Exception:
-        return default
 
 
 def _stable_id(prefix: str, *parts: Any) -> str:
@@ -130,25 +124,45 @@ class EngagementStore:
     """线程安全的 SQLite WAL 双图持久化存储。"""
 
     def __init__(self, path: str | Path):
-        self.path = Path(path).resolve()
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._memory = is_memory_path(path)
+        if self._memory:
+            self._keeper: SQLiteKeeper | None = SQLiteKeeper("trina-engagement", row_factory=sqlite3.Row)
+            self.path = Path(":memory:")
+            self._db_label = ":memory:"
+            self._blobs = BlobStore(None, memory=True)
+        else:
+            self._keeper = None
+            self.path = Path(path).resolve()
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._db_label = str(self.path)
+            self._blobs = BlobStore(self.path.parent / "blobs")
         self._lock = threading.RLock()
-        with self._lock, closing(self._connect()) as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.executescript(_SCHEMA)
-            db.commit()
+        db = self._connect()
+        try:
+            initialize_sqlite(db, _SCHEMA, db_path=self._db_label, wal=not self._memory)
+        finally:
+            db.close()
 
     def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=15)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA synchronous=NORMAL")
-        db.execute("PRAGMA temp_store=MEMORY")
-        db.execute("PRAGMA cache_size=-8192")
-        return db
+        if self._keeper is not None:
+            return self._keeper.connect(row_factory=sqlite3.Row)
+        return connect_sqlite(self.path, row_factory=sqlite3.Row)
+
+    def close(self) -> None:
+        """关闭内存后端的保活连接；文件后端为无状态短连接，无需处理。"""
+        if self._keeper is not None:
+            self._keeper.close()
+
+    def _pack(self, value: Any) -> str:
+        return self._blobs.pack_json(value)
+
+    def _unpack(self, raw: str | None, default: Any) -> Any:
+        return self._blobs.unpack_json(raw, default)
 
     # ------------------------------------------------------------------
     # Engagement 生命周期
     # ------------------------------------------------------------------
+    @_sqlite_retry
     def get_or_create_engagement(
         self,
         target: str,
@@ -176,13 +190,13 @@ class EngagementStore:
                 ).fetchone()
             if row is not None:
                 eid = row["engagement_id"]
-                merged_meta = _loads(row["meta_json"], {})
+                merged_meta = self._unpack(row["meta_json"], {})
                 if meta:
                     merged_meta.update(meta)
                 new_goal = goal.strip() or row["goal"]
                 db.execute(
                     "UPDATE engagements SET goal=?, updated_at=?, meta_json=? WHERE engagement_id=?",
-                    (new_goal, now, _dumps(merged_meta), eid),
+                    (new_goal, now, self._pack(merged_meta), eid),
                 )
                 db.commit()
                 return self._row_to_engagement(
@@ -195,13 +209,14 @@ class EngagementStore:
                     (engagement_id, target, target_key, workspace, goal, status, created_at, updated_at, meta_json)
                 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)
                 """,
-                (eid, str(target or ""), tkey, ws, str(goal or ""), now, now, _dumps(meta or {})),
+                (eid, str(target or ""), tkey, ws, str(goal or ""), now, now, self._pack(meta or {})),
             )
             db.commit()
             return self._row_to_engagement(
                 db.execute("SELECT * FROM engagements WHERE engagement_id=?", (eid,)).fetchone()
             )
 
+    @_sqlite_retry
     def find_engagement(self, target: str, *, workspace: str = "") -> dict[str, Any] | None:
         tkey = normalize_target_key(target)
         if not tkey:
@@ -219,6 +234,7 @@ class EngagementStore:
                 ).fetchone()
             return self._row_to_engagement(row) if row is not None else None
 
+    @_sqlite_retry
     def get_engagement(self, engagement_id: str) -> dict[str, Any] | None:
         with self._lock, closing(self._connect()) as db:
             row = db.execute(
@@ -231,6 +247,7 @@ class EngagementStore:
             item["counts"] = self._counts(db, engagement_id)
             return item
 
+    @_sqlite_retry
     def list_engagements(self, limit: int = 30) -> list[dict[str, Any]]:
         with self._lock, closing(self._connect()) as db:
             rows = db.execute(
@@ -244,6 +261,7 @@ class EngagementStore:
                 items.append(item)
             return items
 
+    @_sqlite_retry
     def set_status(self, engagement_id: str, status: str) -> None:
         with self._lock, closing(self._connect()) as db:
             db.execute(
@@ -252,6 +270,7 @@ class EngagementStore:
             )
             db.commit()
 
+    @_sqlite_retry
     def delete_engagement(self, engagement_id: str) -> bool:
         with self._lock, closing(self._connect()) as db:
             cur = db.execute("DELETE FROM engagements WHERE engagement_id=?", (engagement_id,))
@@ -265,6 +284,7 @@ class EngagementStore:
     # ------------------------------------------------------------------
     # 原子 Upsert 原语
     # ------------------------------------------------------------------
+    @_sqlite_retry
     def upsert_asset(
         self,
         engagement_id: str,
@@ -280,6 +300,7 @@ class EngagementStore:
             db.commit()
             return aid
 
+    @_sqlite_retry
     def upsert_exploration_node(
         self,
         engagement_id: str,
@@ -296,6 +317,7 @@ class EngagementStore:
             db.commit()
             return nid
 
+    @_sqlite_retry
     def upsert_finding(self, engagement_id: str, finding: dict[str, Any]) -> str:
         with self._lock, closing(self._connect()) as db:
             fid = self._upsert_finding_tx(db, engagement_id, finding)
@@ -303,6 +325,7 @@ class EngagementStore:
             db.commit()
             return fid
 
+    @_sqlite_retry
     def add_edge(self, engagement_id: str, src_id: str, dst_id: str, relation: str) -> None:
         if not (src_id and dst_id and relation):
             return
@@ -313,6 +336,7 @@ class EngagementStore:
     # ------------------------------------------------------------------
     # 与 RunState / CoordinationRuntime 的增量双向同步
     # ------------------------------------------------------------------
+    @_sqlite_retry
     def sync_from_run_state(self, engagement_id: str, state: Any) -> dict[str, int]:
         """将 RunState 的资产、凭据、发现、探索与 casebook 增量幂等写入 SQLite。"""
         counts = {"assets": 0, "nodes": 0, "findings": 0, "edges": 0}
@@ -429,6 +453,7 @@ class EngagementStore:
             db.commit()
         return counts
 
+    @_sqlite_retry
     def sync_from_coordination(self, engagement_id: str, runtime: Any) -> dict[str, int]:
         """将 CoordinationRuntime 的双图（asset_graph / exploration_graph）与 Intent 增量落盘。"""
         counts = {"assets": 0, "nodes": 0, "edges": 0}
@@ -465,6 +490,7 @@ class EngagementStore:
             db.commit()
         return counts
 
+    @_sqlite_retry
     def hydrate_run_state(self, engagement_id: str, state: Any) -> dict[str, int]:
         """从持久化双图恢复历史资产、凭据与发现到新 RunState，支持断点续跑。"""
         restored = {"hosts": 0, "credentials": 0, "findings": 0, "flags": 0}
@@ -475,7 +501,7 @@ class EngagementStore:
             ).fetchall()
             for row in asset_rows:
                 kind = row["kind"]
-                data = _loads(row["data_json"], {})
+                data = self._unpack(row["data_json"], {})
                 if kind == "host" and hasattr(state, "host"):
                     host = state.host(str(row["asset_key"]))
                     if data.get("alive") is not None and host.alive is None:
@@ -501,7 +527,7 @@ class EngagementStore:
                 (engagement_id,),
             ).fetchall()
             for row in finding_rows:
-                fd = _loads(row["data_json"], {})
+                fd = self._unpack(row["data_json"], {})
                 if isinstance(fd, dict) and fd.get("title") and hasattr(state, "add_finding"):
                     state.add_finding(fd)
                     restored["findings"] += 1
@@ -511,7 +537,7 @@ class EngagementStore:
                 (engagement_id,),
             ).fetchall()
             for row in flag_rows:
-                flag = _loads(row["data_json"], {})
+                flag = self._unpack(row["data_json"], {})
                 val = str(flag.get("value") or flag.get("flag") or "") if isinstance(flag, dict) else ""
                 if val and hasattr(state, "absorb"):
                     state.absorb({"flags": [{"value": val, "source": str(flag.get("source") or "engagement_store")}]})
@@ -521,6 +547,7 @@ class EngagementStore:
     # ------------------------------------------------------------------
     # 查询与跨会话精炼摘要
     # ------------------------------------------------------------------
+    @_sqlite_retry
     def query(
         self,
         engagement_id: str,
@@ -554,13 +581,14 @@ class EngagementStore:
                 for r in rows:
                     if kind and r["kind"] != kind:
                         continue
-                    if kw and kw not in r["asset_key"].casefold() and kw not in r["data_json"].casefold():
+                    data = self._unpack(r["data_json"], {})
+                    if kw and kw not in r["asset_key"].casefold() and kw not in _dumps(data).casefold():
                         continue
                     items.append({
                         "asset_id": r["asset_id"],
                         "kind": r["kind"],
                         "key": r["asset_key"],
-                        "data": _loads(r["data_json"], {}),
+                        "data": data,
                         "last_seen": r["last_seen"],
                     })
                     if len(items) >= lim:
@@ -578,14 +606,15 @@ class EngagementStore:
                         continue
                     if status and r["status"] != status:
                         continue
-                    if kw and kw not in r["summary"].casefold() and kw not in r["data_json"].casefold():
+                    data = self._unpack(r["data_json"], {})
+                    if kw and kw not in r["summary"].casefold() and kw not in _dumps(data).casefold():
                         continue
                     items.append({
                         "node_id": r["node_id"],
                         "kind": r["kind"],
                         "status": r["status"],
                         "summary": r["summary"],
-                        "data": _loads(r["data_json"], {}),
+                        "data": data,
                         "updated_at": r["updated_at"],
                     })
                     if len(items) >= lim:
@@ -603,7 +632,8 @@ class EngagementStore:
                         continue
                     if status and r["status"] != status:
                         continue
-                    if kw and kw not in r["title"].casefold() and kw not in r["data_json"].casefold():
+                    data = self._unpack(r["data_json"], {})
+                    if kw and kw not in r["title"].casefold() and kw not in _dumps(data).casefold():
                         continue
                     items.append({
                         "finding_id": r["finding_id"],
@@ -612,7 +642,7 @@ class EngagementStore:
                         "severity": r["severity"],
                         "status": r["status"],
                         "version_hash": r["version_hash"],
-                        "data": _loads(r["data_json"], {}),
+                        "data": data,
                         "updated_at": r["updated_at"],
                     })
                     if len(items) >= lim:
@@ -628,6 +658,7 @@ class EngagementStore:
 
         return result
 
+    @_sqlite_retry
     def render_resume_digest(self, engagement_id: str, *, max_chars: int = 2000) -> str:
         """生成可注入首轮动态上下文的精炼历史摘要；无历史数据时返回空字符串。"""
         with self._lock, closing(self._connect()) as db:
@@ -658,7 +689,7 @@ class EngagementStore:
             if hosts:
                 host_summaries = []
                 for h in hosts:
-                    hd = _loads(h["data_json"], {})
+                    hd = self._unpack(h["data_json"], {})
                     ports = ",".join(sorted((hd.get("ports") or {}).keys())[:8])
                     host_summaries.append(f"{h['asset_key']}({ports or 'no-ports'})")
                 lines.append("- 已知主机：" + ", ".join(host_summaries))
@@ -692,14 +723,14 @@ class EngagementStore:
             (engagement_id, kind, asset_key),
         ).fetchone()
         if existing is not None:
-            merged = _loads(existing["data_json"], {})
+            merged = self._unpack(existing["data_json"], {})
             if isinstance(merged, dict) and isinstance(data, dict):
                 merged.update(data)
             else:
                 merged = data
             db.execute(
                 "UPDATE assets SET data_json=?, last_seen=? WHERE asset_id=?",
-                (_dumps(merged), now, existing["asset_id"]),
+                (self._pack(merged), now, existing["asset_id"]),
             )
             return existing["asset_id"]
         aid = asset_id or _stable_id("ast", engagement_id, kind, asset_key)
@@ -708,7 +739,7 @@ class EngagementStore:
             INSERT INTO assets (asset_id, engagement_id, kind, asset_key, data_json, first_seen, last_seen)
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (aid, engagement_id, kind, asset_key, _dumps(data), now, now),
+            (aid, engagement_id, kind, asset_key, self._pack(data), now, now),
         )
         return aid
 
@@ -735,7 +766,7 @@ class EngagementStore:
                 data_json=excluded.data_json,
                 updated_at=excluded.updated_at
             """,
-            (nid, engagement_id, kind, status, summary[:500], _dumps(data or {}), now),
+            (nid, engagement_id, kind, status, summary[:500], self._pack(data or {}), now),
         )
         return nid
 
@@ -768,7 +799,7 @@ class EngagementStore:
                     str(finding.get("severity") or "medium"),
                     str(finding.get("status") or "detected"),
                     version_hash,
-                    _dumps(finding),
+                    self._pack(finding),
                     now,
                     fid,
                 ),
@@ -790,7 +821,7 @@ class EngagementStore:
                 str(finding.get("severity") or "medium"),
                 str(finding.get("status") or "detected"),
                 version_hash,
-                _dumps(finding),
+                self._pack(finding),
                 now,
             ),
         )
@@ -822,8 +853,7 @@ class EngagementStore:
             for table in ("assets", "exploration_nodes", "findings", "edges")
         }
 
-    @staticmethod
-    def _row_to_engagement(row: sqlite3.Row) -> dict[str, Any]:
+    def _row_to_engagement(self, row: sqlite3.Row) -> dict[str, Any]:
         return {
             "engagement_id": row["engagement_id"],
             "target": row["target"],
@@ -833,5 +863,5 @@ class EngagementStore:
             "status": row["status"],
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
-            "meta": _loads(row["meta_json"], {}),
+            "meta": self._unpack(row["meta_json"], {}),
         }

@@ -13,6 +13,14 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from .audit import DEFAULT_REDACT_KEYS, redact
+from .blobs import PAYLOAD_LIMIT, BlobMissingError, BlobStore
+from .sqlite_support import (
+    SQLiteKeeper,
+    connect_sqlite,
+    initialize_sqlite,
+    is_memory_path,
+    retry_sqlite,
+)
 
 
 @dataclass(frozen=True)
@@ -42,47 +50,72 @@ class EventBus:
     哈希链审计分别保存；事件重放只恢复观察，不重新执行任何工具。
     """
 
+    _SCHEMA = """
+        CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS events (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS consumers (
+            name TEXT PRIMARY KEY, cursor INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS runtime_state (
+            seq INTEGER PRIMARY KEY, payload TEXT NOT NULL);
+    """
+
     def __init__(self, path: str | Path, stream_id: str, *, create: bool = True, redact_keys: Iterable[str] = DEFAULT_REDACT_KEYS):
-        self.path = Path(path).resolve()
+        self._memory = is_memory_path(path)
+        if self._memory:
+            self._keeper: SQLiteKeeper | None = SQLiteKeeper("trina-events")
+            self.path = Path(":memory:")
+            self._db_label = ":memory:"
+        else:
+            self._keeper = None
+            self.path = Path(path).resolve()
+            self._db_label = str(self.path)
         self.stream_id = stream_id
         self.redact_keys = tuple(key.lower() for key in redact_keys)
         self._condition = threading.Condition(threading.RLock())
         self._local = threading.local()
         self._subscribers: list[EventSubscription] = []
         self.errors: list[str] = []
-        if not create and not self.path.is_file():
+        self.recovery_warnings: list[str] = []
+        self.blobs = BlobStore(None if self._memory else self.path.parent / "blobs",
+                               memory=self._memory)
+        if not create and not self._memory and not self.path.is_file():
             raise FileNotFoundError(self.path)
-        if create:
+        if create and not self._memory:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connection() as db:
+        db = self._connect()
+        try:
             if create:
-                db.execute("PRAGMA journal_mode=WAL")
-                db.executescript("""
-                    CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-                    CREATE TABLE IF NOT EXISTS events (
-                        seq INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL);
-                    CREATE TABLE IF NOT EXISTS consumers (
-                        name TEXT PRIMARY KEY, cursor INTEGER NOT NULL);
-                    CREATE TABLE IF NOT EXISTS runtime_state (
-                        seq INTEGER PRIMARY KEY, payload TEXT NOT NULL);
-                """)
-                db.execute("INSERT OR IGNORE INTO metadata VALUES ('stream_id', ?)", (stream_id,))
-                db.execute("INSERT OR IGNORE INTO metadata VALUES ('version', '1')")
-                db.commit()
-            stored = dict(db.execute("SELECT key, value FROM metadata"))
+                initialize_sqlite(db, self._SCHEMA, db_path=self._db_label, wal=not self._memory)
+
+                def seed() -> None:
+                    db.execute("INSERT OR IGNORE INTO metadata VALUES ('stream_id', ?)", (stream_id,))
+                    db.execute("INSERT OR IGNORE INTO metadata VALUES ('version', '1')")
+                    db.commit()
+
+                retry_sqlite(seed, db_path=self._db_label, label="metadata")
+            stored = retry_sqlite(
+                lambda: dict(db.execute("SELECT key, value FROM metadata")),
+                db_path=self._db_label, label="metadata-read",
+            )
             if stored.get("version") != "1" or stored.get("stream_id") != stream_id:
                 raise ValueError("事件存储版本或 stream_id 不匹配")
+        finally:
+            db.close()
         self._published_seq = self.last_seq
 
     def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=15)
+        if self._keeper is not None:
+            return self._keeper.connect()
+        db = connect_sqlite(self.path)
         # 运行事件不是授权审计链。审计日志仍由 AuditLog 单独 fsync，事件流
         # 采用 WAL + NORMAL，避免每个思考/正文批次都等待一次完整磁盘同步。
         # 提交顺序、哈希链和最终状态仍由原有事务保证。
-        db.execute("PRAGMA synchronous=NORMAL")
-        db.execute("PRAGMA temp_store=MEMORY")
-        db.execute("PRAGMA cache_size=-8192")
         return db
+
+    def close(self) -> None:
+        if self._keeper is not None:
+            self._keeper.close()
 
     @contextmanager
     def _connection(self):
@@ -112,16 +145,30 @@ class EventBus:
         resolved = Path(path).resolve()
         if not resolved.is_file():
             raise FileNotFoundError(resolved)
-        with closing(sqlite3.connect(f"{resolved.as_uri()}?mode=ro", uri=True)) as db:
-            row = db.execute("SELECT value FROM metadata WHERE key='stream_id'").fetchone()
+
+        def read_stream() -> tuple[Any, ...] | None:
+            db = connect_sqlite(f"{resolved.as_uri()}?mode=ro", uri=True)
+            try:
+                return db.execute("SELECT value FROM metadata WHERE key='stream_id'").fetchone()
+            finally:
+                db.close()
+
+        row = retry_sqlite(read_stream, db_path=str(resolved), label="open-existing")
         if row is None:
             raise ValueError("缺少事件 stream_id")
         return cls(resolved, row[0], create=False)
 
     @property
     def last_seq(self) -> int:
-        with self._connection() as db:
-            return int(db.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()[0])
+        def read() -> int:
+            with self._connection() as db:
+                return int(db.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()[0])
+
+        return retry_sqlite(read, db_path=self._db_label, label="last-seq")
+
+    def _warn(self, message: str) -> None:
+        self.recovery_warnings.append(message)
+        del self.recovery_warnings[:-50]
 
     def publish(self, kind: str, *, run_id: str = "", source: str = "runtime", task_id: str = "",
                 worker_id: str = "", call_id: str = "", **payload: Any) -> RuntimeEvent:
@@ -138,23 +185,35 @@ class EventBus:
             return value
 
         original = json.dumps(payload, ensure_ascii=False, default=str)
-        snapshot = safe(json.loads(original))
-        body = dict(stream_id=self.stream_id, run_id=run_id or self.stream_id, kind=kind,
-                    time=time.time(), source=source, task_id=task_id, worker_id=worker_id,
-                    call_id=call_id, payload=snapshot, version=1)
+        original_obj = json.loads(original)
+        snapshot = safe(original_obj)
+        stored_payload = self.blobs.externalize(snapshot, wrap_limit=PAYLOAD_LIMIT)
+        identity = dict(stream_id=self.stream_id, run_id=run_id or self.stream_id, kind=kind,
+                        time=time.time(), source=source, task_id=task_id, worker_id=worker_id,
+                        call_id=call_id, version=1)
+        body = dict(identity, payload=stored_payload)
         encoded = json.dumps(body, ensure_ascii=False, separators=(",", ":"), default=str)
-        with self._condition:
+        runtime_text = ""
+        if kind in {"state.updated", "runtime.checkpoint"}:
+            # 恢复状态与 state.json 具有相同保真度；大状态整体进 blob，公开事件仍按配置脱敏。
+            stored_original = self.blobs.externalize(original_obj, wrap_limit=PAYLOAD_LIMIT)
+            runtime_text = json.dumps(stored_original, ensure_ascii=False, separators=(",", ":"), default=str)
+
+        def write() -> int:
             with self._connection() as db:
                 with db:
                     cursor = db.execute("INSERT INTO events(body) VALUES (?)", (encoded,))
                     seq = int(cursor.lastrowid)
-                    if kind in {"state.updated", "runtime.checkpoint"}:
-                        # 恢复状态与 state.json 具有相同保真度；公开事件仍按配置脱敏。
-                        db.execute("INSERT INTO runtime_state VALUES (?, ?)", (seq, original))
+                    if runtime_text:
+                        db.execute("INSERT INTO runtime_state VALUES (?, ?)", (seq, runtime_text))
+            return seq
+
+        with self._condition:
+            seq = retry_sqlite(write, db_path=self._db_label, label="publish")
             self._published_seq = seq
             subscribers = tuple(self._subscribers)
             self._condition.notify_all()
-        event = RuntimeEvent(seq=seq, **json.loads(encoded))
+        event = RuntimeEvent(seq=seq, **identity, payload=snapshot)
         for subscription in subscribers:
             subscription.deliver_live(event)
         return event
@@ -165,9 +224,20 @@ class EventBus:
             raise ValueError("事件不属于当前流")
         if event.kind not in {"state.updated", "runtime.checkpoint"}:
             return event.payload
-        with self._connection() as db:
-            row = db.execute("SELECT payload FROM runtime_state WHERE seq=?", (event.seq,)).fetchone()
-        return json.loads(row[0]) if row else event.payload
+
+        def read() -> Any:
+            with self._connection() as db:
+                return db.execute("SELECT payload FROM runtime_state WHERE seq=?", (event.seq,)).fetchone()
+
+        row = retry_sqlite(read, db_path=self._db_label, label="runtime-payload")
+        if not row:
+            return event.payload
+        try:
+            value = self.blobs.unpack_json(row[0], default=event.payload)
+        except BlobMissingError as exc:
+            self._warn(f"runtime_state artifact missing (seq={event.seq}, db={self._db_label}): {exc}")
+            return event.payload
+        return value if isinstance(value, dict) else event.payload
 
     def replay(self, after: int = 0, *, limit: int = 1000, kinds: Iterable[str] = (),
                task_id: str | None = None) -> list[RuntimeEvent]:
@@ -176,16 +246,32 @@ class EventBus:
             raise ValueError("after 必须非负，limit 必须为正")
         patterns = tuple(kinds)
         rows: list[RuntimeEvent] = []
-        with self._connection() as db:
-            for seq, body in db.execute("SELECT seq, body FROM events WHERE seq > ? ORDER BY seq", (after,)):
-                event = RuntimeEvent(seq=seq, **json.loads(body))
-                if patterns and not any(fnmatch.fnmatchcase(event.kind, pattern) for pattern in patterns):
-                    continue
-                if task_id is not None and event.task_id != task_id:
-                    continue
-                rows.append(event)
-                if len(rows) == limit:
-                    break
+
+        def read_rows() -> list[Any]:
+            with self._connection() as db:
+                return db.execute(
+                    "SELECT seq, body FROM events WHERE seq > ? ORDER BY seq", (after,)
+                ).fetchall()
+
+        for seq, body in retry_sqlite(read_rows, db_path=self._db_label, label="replay"):
+            try:
+                data = json.loads(body)
+                if not isinstance(data, dict) or not isinstance(data.get("payload"), dict):
+                    raise ValueError("事件行缺少 JSON payload 对象")
+                data["payload"] = self.blobs.rehydrate(data["payload"])
+                event = RuntimeEvent(seq=seq, **data)
+            except (BlobMissingError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                self._warn(
+                    f"跳过损坏事件 seq={seq} (db={self._db_label}): {type(exc).__name__}: {exc}"
+                )
+                continue
+            if patterns and not any(fnmatch.fnmatchcase(event.kind, pattern) for pattern in patterns):
+                continue
+            if task_id is not None and event.task_id != task_id:
+                continue
+            rows.append(event)
+            if len(rows) == limit:
+                break
         return rows
 
     def wait(self, after: int, timeout: float = 1.0) -> bool:

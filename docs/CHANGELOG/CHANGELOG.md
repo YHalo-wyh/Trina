@@ -1,5 +1,13 @@
 # Trina 更新日志
 
+## 0.6.41 · 2026-12-16 · SQLite WAL 启动竞态修复与大载荷外置化
+
+- 修复 SQLite WAL 启动竞态：连接创建后的第一条语句固定为 `PRAGMA busy_timeout=5000`，之后才分步启用 WAL 与逐条 Schema；`SQLITE_BUSY` 族（含 `_RECOVERY`、`_SNAPSHOT`、`_TIMEOUT`）做有界指数退避重试，重试耗尽时报错带出具体 DB 路径。
+- 新增内容寻址的 blob 存储：`engagement.sqlite3`、`events.sqlite3`、`traffic.sqlite3` 只保留结构化字段、短摘要、SHA-256 与相对路径；大正文、截图、DOM 快照和原始输出落到 `blobs/<sha256>`，读取与重放时校验还原，配合既有 SHA-256 审计链。
+- 支持 `:memory:` 内存后端：`EngagementStore`、`EventBus`、`TrafficStore` 可在压测和单测中使用纯内存存储，不产生磁盘文件。
+- 事件重放支持选择性行恢复：遇到截断、损坏或缺少 blob 的事件行时跳过并记入 `EventBus.recovery_warnings`，继续恢复后续有效事件，避免整场任务恢复失败。
+- 同步更新 README、事件流说明、工具栈文档与新增的存储弹性测试。
+
 ## 0.6.40 · 2026-12-16 · 基础工具与运行时：bash / ssh / 持久化内核
 
 - 公开基础工具补齐 `read`、`write`、`edit`、`bash`：`workspace_edit` 增加公开别名 `edit`，新增 `bash`（`bash -lc`，POSIX 优先 PTY，Windows 走已安装的 bash）。

@@ -54,7 +54,9 @@ coordination.* → runtime.checkpoint / runtime.finished
 
 ## 持久化与消费确认
 
-SQLite 使用 WAL 和 `synchronous=FULL`。生产者先提交事务，再通知订阅者；订阅者异常不会回滚已经执行的动作，错误保存在 `EventBus.errors`。回放与实时消费都从同一份事件表读取，不在两种模式之间切换临时队列。
+SQLite 连接创建后的第一条语句固定为 `PRAGMA busy_timeout=5000`，之后才在独立步骤中启用 WAL 并逐条执行 Schema；`SQLITE_BUSY` 族（包括 `_RECOVERY`、`_SNAPSHOT`、`_TIMEOUT`）做有界指数退避重试，重试耗尽时错误信息带出 DB 路径。WAL 事务先提交，再通知订阅者；订阅者异常不会回滚已经执行的动作，错误保存在 `EventBus.errors`。回放与实时消费都从同一份事件表读取，不在两种模式之间切换临时队列。
+
+大于内联阈值的事件字段和大状态会外置到 `blobs/<sha256[:2]>/<sha256>`，事件行只保留结构化字段、短摘要、SHA-256 和相对路径；`replay` / `runtime_payload` 读取时校验并还原。重放遇到被截断、损坏或缺少 blob 的事件行时跳过该行并把原因记入 `EventBus.recovery_warnings`，继续恢复后续有效事件，不中断整场任务。`EventBus(":memory:", stream_id)` 可切换到纯内存后端，供压测与单测使用。
 
 公开事件及 CLI 输出按配置脱敏；`state.updated` 和 `runtime.checkpoint` 在同一事务的内部状态表保留完整快照，供 Commander 投影与恢复使用。内部状态与原有 `state.json/swarm.json` 保存同等完整的任务数据，避免脱敏后的凭据改变事实身份或失去可用性。事件库按运行工件保管，公开重放不导出内部状态表。
 

@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.40`
+当前版本 `v0.6.41`
 
 ```text
     ▄     ▀     ▄
@@ -10,7 +10,7 @@
    ▀█████████████▀      █   █     █  █  █ ▄▀▀▀█
       ▀▀▀▀▀▀▀▀▀         █   █    ▄█▄ █  █ ▀▄▄▄█
    ▀▀▀▀▄▄▄▄▄▄▄▀▀▀▀
-        ▄▄▄▄▄         v0.6.40
+        ▄▄▄▄▄         v0.6.41
 ```
 
 Trina 是面向 CTF 与授权攻防环境的本地自动化 Agent 运行时。它把模型推理、任务调度、工具执行、范围控制、事件流、证据链和报告交付连接成一条可恢复闭环，支持单任务、交互对话和多 Worker Swarm。底层继续使用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
@@ -25,6 +25,7 @@ README 采用“项目定位、文档导航、运行架构、使用说明与能�
 |---|---|
 | [使用说明](docs/CLI_UI.md) | 控制台、命令、模型、任务与子 Worker 操作 |
 | [运行时工具](docs/RUNTIME_TOOLS.md) | bash、ssh/SSHFS、持久化 IPython 与 Bun 内核 |
+| [事件流与重放](docs/EVENTS.md) | 事件持久化、消费确认与损坏行恢复 |
 | [产品需求](需求/README.md) | 当前能力、优先级、状态与验收目标 |
 | [行为规约](规约/README.md) · [机器规约](规约/规约.json) | 状态转换、规则 ID、实现路径与验证方法 |
 | [架构决策记录](ADR/README.md) | 按编号查阅 ADR、适用范围和验证入口 |
@@ -86,6 +87,8 @@ Worker 产出的资产、凭据和漏洞发现会回流给 Commander，成为下
 | 事实与假设 | `RunState` + `HypothesisLedger` + `Skills` | 区分已观测事实、推断与待验证；按需调用 `list_skills` / `read_skill` 加载领域方法论 |
 | 持久化双图 | `EngagementStore`（`engagement.sqlite3` WAL） | 资产图 + 探索图 + 发现版本哈希增量落盘，崩溃不丢进度，支持 `/engagement resume` 续跑 |
 | 复核与交付 | `AuditLog` + `Review` + `Report` | SHA-256 审计链、独立证据复核、Markdown / 自包含 HTML 报告 |
+
+SQLite 连接在创建后第一条语句固定为 `PRAGMA busy_timeout=5000`，随后才分步启用 WAL 与逐条 Schema；`SQLITE_BUSY` 族（含 `_RECOVERY`、`_SNAPSHOT`、`_TIMEOUT`）做有界指数退避重试，耗尽时报错带 DB 路径。`engagement.sqlite3` / `events.sqlite3` / `traffic.sqlite3` 只保存结构化字段、短摘要、内容哈希与相对路径，大正文、截图和原始输出以 `blobs/<sha256>` 内容寻址落盘，读取时校验还原。事件重放遇到截断或损坏行会跳过并写入 `EventBus.recovery_warnings`，不会让整场恢复失败。存储层支持 `:memory:` 内存后端供压测与单测使用。
 
 架构契约、模块边界与恢复规则见 [架构与模块契约](docs/ARCHITECTURE.md)。Swarm 的事件、租约、双图与 Worker 隔离见 [Swarm 使用说明](docs/SWARM.md)，计划背景与评测入口见 [项目计划](docs/PLAN.md)。
 
