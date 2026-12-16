@@ -1,6 +1,6 @@
 # Trina · 全自动渗透测试 Agent
 
-当前版本 `v0.6.38`
+当前版本 `v0.6.39`
 
 ```text
     ▄     ▀     ▄
@@ -10,7 +10,7 @@
    ▀█████████████▀      █   █     █  █  █ ▄▀▀▀█
       ▀▀▀▀▀▀▀▀▀         █   █    ▄█▄ █  █ ▀▄▄▄█
    ▀▀▀▀▄▄▄▄▄▄▄▀▀▀▀
-        ▄▄▄▄▄         v0.6.38
+        ▄▄▄▄▄         v0.6.39
 ```
 
 Trina 是面向 CTF 与授权攻防环境的本地自动化 Agent 运行时。它把模型推理、任务调度、工具执行、范围控制、事件流、证据链和报告交付连接成一条可恢复闭环，支持单任务、交互对话和多 Worker Swarm。底层继续使用 [pi](https://github.com/badlogic/pi-mono) 的运行能力，并在 Trina 内部统一工具、状态与审计契约。
@@ -41,6 +41,18 @@ README 采用“项目定位、文档导航、运行架构、使用说明与能�
 ## 运行架构
 
 Trina 将一次任务拆分为 **入口与控制 → 统一运行时与断连恢复 → 确定性执行控制 → 能力与技能适配 → SQLite WAL 双图持久化与交付** 五层。`AgentRuntime` / `ChatAgent` 负责流式推理、断连自动重连（`Retry-After` + 指数退避 + Jitter）与批量并发动作；`SwarmRuntime` 负责事件驱动调度与标准/战术 Worker 编排；所有动作经 `ToolRegistry` / `AuthorizationController` / `ScopeGuard` 确定性拦截并写入 SHA-256 `AuditLog`，结果实时增量落盘至 `RunState`、`events.sqlite3` 与 ARTEX 风格双图库 `engagement.sqlite3`。
+
+### 主控大脑、Swarm 分发与执行护栏
+
+<p align="center">
+  <img src="docs/assets/arch-commander-mission.png" alt="Trina 主控大脑、Swarm 分发与执行护栏架构图" width="100%" />
+</p>
+
+一次任务从 `trina goal` / `/plan` 开始：Commander 拆解高层目标、评估 PTES 状态并生成战术策略，Task Intent Generator 依据已验证事实产出有界任务意图（Bounded Intent），全局 System Prompt 负责统一状态与审计契约。意图经事件总线进入 `SwarmRuntime` 调度，`Lease & Token Manager` 分配租约、限定并发配额与时长，长时间没有新信息就提前释放租约。
+
+调度器按 1→N 并行分发到不同分身：Web（Playwright 交互、DOM 快照、接口侦察）、二进制逆向（radare2 / GDB-MI 调试、本地会话隔离）、API 与网络侦察（HttpClient 流量嗅探、API 覆盖、ScopeSentry）和战术验证（漏洞复测、凭据测试、动态续做）。每个 Worker 独立运行，动作统一经 `ScopeGuard` + `ToolRegistry` 确定性门禁（CIDR 范围校验、载荷过滤、超时控制、ToolSpec 契约），结果增量写入 `RunState` 与 SQLite WAL 双图库（`events.sqlite3`、`engagement.sqlite3`），崩溃可无损续跑，最后由 Evidence & Review Engine 串起 SHA-256 审计链、证据复核、Mermaid 攻击链与报告交付。
+
+Worker 产出的资产、凭据和漏洞发现会回流给 Commander，成为下一轮意图的依据；没有新发现时租约提前释放，分支收敛结束。
 
 ### 总体运行与护栏门禁
 

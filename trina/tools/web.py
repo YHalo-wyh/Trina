@@ -582,7 +582,7 @@ class ParamReflectScanTool(Tool):
             facts={"findings": findings},
             evidence=evidence[:10],
             next_hints=(
-                ["使用浏览器/PoC 页面确认可执行上下文，再升级为 verified"]
+                ["使用浏览器/页面确认可执行上下文，再升级为 verified"]
                 if findings
                 else ["尝试其他参数或改用 POST 方式重测"]
             ),

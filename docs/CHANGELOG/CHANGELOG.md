@@ -1,5 +1,11 @@
 # Trina 更新日志
 
+## 0.6.39 · 2026-12-16 · 运行架构补主控—Swarm 总览图
+
+- README「运行架构」新增一张总览图 `docs/assets/arch-commander-mission.png`：Commander 主控大脑 → Swarm 分发与租约调度 → 1→N 分身 → 执行护栏与双图归档 → 事实回流。
+- 同步补了对应文字说明，串起 `trina goal` / `plan`、Bounded Intent、`Lease & Token Manager`、ScopeGuard + ToolRegistry 门禁、RunState 与双图库、Evidence & Review Engine。
+- 清理 `trina/tools/web.py` 提示语里最后一处 PoC 措辞。
+
 ## 0.6.38 · 2026-12-16 · 下线内置 PoC 扫描与 nuclei 封装
 
 - 移除 `poc_scan`（21 条硬编码只读 PoC）与 `nuclei_scan`（外部 nuclei 封装、缺失时降级内置引擎）两个工具，删除 `trina/tools/vuln.py`，并从工具装配的模块列表里去掉 `vuln`。
