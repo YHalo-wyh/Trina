@@ -7,11 +7,11 @@
 
 <p align="center">
   <strong>一切探索皆入图，一切结论皆溯源</strong><br>
-  Trina 是面向授权渗透与本地编程的确定性 Agent。
+  Trina 是基于 <a href="https://github.com/badlogic/pi-mono">pi</a> 底座的确定性 Agent，面向授权渗透与本地编程。
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.50</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.51</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -42,6 +42,7 @@
 
 | 组件 | 职责 |
 | --- | --- |
+| [pi 底座](docs/ARCHITECTURE.md#pi-底座) | 用 Python 实现每轮决策的生命周期、执行中转向和收尾前追加任务。对话、单次任务和编程 Worker 共用同一个循环实现 |
 | `ChatAgent` 与 `AgentRuntime` | 组织本轮上下文，调用工具并接收结果。编程请求默认带 9 个常用工具，涉及 Git、技能或页面预览时再加对应工具 |
 | `ToolRegistry` | 校验工具名和参数，统一处理执行范围检查、超时和审计 |
 | `Commander` | 读取目标和仓库文件索引，列出任务、依赖关系和可修改的文件 |
@@ -198,6 +199,5 @@ OMP 首次只读运行耗时 23.39 秒，第二次为 5.65 秒。表中保留了
 | 使用 Trina | [控制台与快捷键](docs/CLI_UI.md) · [连接模型](docs/MODELS.md) · [团队协作](docs/CODE_TEAM.md) |
 | 工具与执行 | [运行时工具](docs/RUNTIME_TOOLS.md) · [本地页面预览](docs/BROWSER_TOOLS.md) · [执行权限](docs/GUARDRAILS.md) |
 | 架构与规约 | [编程运行时规约](规约/编程运行时.md) · [架构决策 ADR](ADR/README.md) · [行为规约总览](规约/README.md) |
+| pi 底座 | [调用链与职责](docs/ARCHITECTURE.md#pi-底座) · [为什么这样设计](ADR/0061-pi-runtime-boundaries.md) · [离线验证](harness/pi-runtime.md) |
 | 开发与验证 | [项目级 Harness](harness/README.md) · [四任务离线复现](harness/coding-verification.md) · [本机终端截图](harness/evidence.md) · [事件与重放](docs/EVENTS.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md) |
-
-Trina 的[运行时事件模型](trina/pi_core.py)参考了 [pi](https://github.com/badlogic/pi-mono) 的设计。项目名与五瓣睡莲取意于《艾尔登法环》中的托莉娜。首页字标和终端共用[同一套像素图案](trina/logo.py)。

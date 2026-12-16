@@ -8,6 +8,7 @@ Trina 的 Runtime Harness 负责把一轮轮模型响应接到工具、权限、
 
 | 控制面 | Runtime Harness：产品实际执行 | Project Harness：仓库工程活动 |
 |---|---|---|
+| pi 底座 | `AgentRuntime` 对每次请求计轮，按位置提交和归并动作，在调度和收尾时分别读队列 | 用[固定模型响应](pi-runtime.md)分别记录请求次数、执行位置、跳过回执和停止条件 |
 | 任务与上下文 | ChatAgent 处理普通对话，CodeTeam 按任务图分配工作，TeamBoard 保存共享状态 | 需求、规约、ADR、输入基线、失败反例和验收条件 |
 | 模型路由 | 标准 API 流式端点、ReplayBackend；按配置构造后端 | 教师验证采用固定后端，不要求商业模型账号 |
 | 工具与权限 | ToolRegistry、AuthorizationController、ScopeGuard、可选审批 | AGENTS、允许目录、差异审查、文档追踪检查 |
@@ -25,6 +26,8 @@ Instructions 提供方向和作用域，核心系统提示词保持精简四段�
 
 ## 3. Host Contract
 
+pi 底座由 Trina 在 Python 进程内实现。接入新入口时，先说明谁持有模型消息和预算、哪个回调提交工具、哪个回调接收结果、谁可以确认任务完成。入口允许并发时，还要声明哪些读取能够重叠，已提交的一组在转向后怎样收齐回执。依据见 [ADR-0061](../ADR/0061-pi-runtime-boundaries.md)。
+
 Host 在此指维护者控制的 Python 程序、配置、工具装配和运行会话。Host 读取目标与检查注册项，持有审批通道、状态写入和审计出口，决定最终事实如何保存。Agent 可以解释任务、提出候选动作、生成未批准草稿、报告不确定性；Agent 不能把自己的文字升级为授权，也不能直接回写课程验收状态。
 
 本地控制台没有多人身份管理或可信审批数据库，批准者身份由宿主使用场景保障。撤权目前位于控制器进程内存，进程重启后不能假定撤权及旧预算已经持久恢复。报告是事实派生视图，模型的 final 只是声明。教师和同行审查者的接受结果只能由真实人员提供。
@@ -35,6 +38,7 @@ Host 在此指维护者控制的 Python 程序、配置、工具装配和运行�
 
 | ID | 命令 | 观察与退出标准 | 运行副作用 |
 |---|---|---|---|
+| pi 底座 | `python -m unittest -v tests.test_pi_core tests.test_agent_runtime` | 回执与调用 ID 配对，转向不重放已执行动作，追加消息受原预算约束，异常退出也产生结束通知 | 固定响应与内存回调，无需外部模型 |
 | V-CONTRACT | `python -m scripts.verify_contract` | 退出 0：六类交付物、当前需求、规则 ID、实现路径和测试声明一致 | 只读静态解析 JSON、Markdown、路径和测试 AST |
 | V-COURSE | `python -m scripts.verify_course_pack` | 文档、编号、测试引用和检查范围内的链接有效。旧资料称 V-DOC | 静态发现测试，不运行用例 |
 | 工作单回归 | `python -m unittest tests.test_project_verification tests.test_contract` | 输入绑定、受限命令、超时、锁、证据和结构反例通过 | 临时工作单及测试数据 |

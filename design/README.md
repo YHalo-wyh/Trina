@@ -11,9 +11,9 @@
 
 ## ADR 一览
 
-当前共有 **50 份 ADR**。`Accepted / 已实施` 表示仍是当前契约；“历史基线”保留当时证据与取舍，但默认行为以其注明的后续 ADR 为准。新增能力必须更新索引和关联 ADR。
+当前共有 **61 份 ADR**。维护者可从[决策索引](../ADR/README.md)进入当前实现。历史记录保留当时的证据与取舍，后续决定注明了变更范围。pi 底座的安装边界见 [0046](../ADR/0046-pi-base-and-host-extension-boundary.md)，生命周期和队列的引入见 [0050](../ADR/0050-pi-core-kernel-and-saturn-model-probe.md)。
 
-### 本地编程与项目验收（ADR-0051—0059）
+### 本地编程与项目验收（ADR-0051 至 0061）
 
 | 决策 | 主要问题 | 关联需求 |
 | --- | --- | --- |
@@ -26,6 +26,8 @@
 | [0057 · 重试、中断恢复和补丁交付](../ADR/0057-recovery-and-delivery.md) | 中断、重试、取消、原分支与总补丁 | TR-27 |
 | [0058 · 工程验证如何绑定输入和证据](../ADR/0058-project-verification.md) | 规则映射、工作单、预算与证否 | TR-28 |
 | [0059 · 运行截图的采集、脱敏与复核](../ADR/0059-evidence-and-redaction.md) | 真实终端输出、遮盖、截图和公开范围 | 证据规范 |
+| [0060 · 当前会话的编程沙箱](../ADR/0060-coding-sandbox.md) | 运行副本、命令隔离、验收和退出 | TR-25、TR-27 |
+| [0061 · pi 底座怎样驱动每轮决策](../ADR/0061-pi-runtime-boundaries.md) | 调用身份、转向、并发、续跑预算、回执与持久化 | TR-04、TR-22、TR-26、TR-27 |
 
 [阅读顺序与历史边界](../ADR/README.md) · [项目级 Harness](../harness/README.md)
 

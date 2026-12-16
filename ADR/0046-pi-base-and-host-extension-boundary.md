@@ -4,6 +4,16 @@
 
 ## 背景
 
+**2026-12-16 补充。** 产品首页统一写“基于 pi 底座”。这里的底座具体指 [pi_core.py](../trina/pi_core.py) 与 [AgentRuntime](../trina/brain/runtime.py) 中的 Python 实现。安装边界、实现归属和对外兼容性分别核对。
+
+| 问题 | 当前决定 | 怎样验证 |
+| --- | --- | --- |
+| 用户安装 Trina 时需要什么 | 由 Python 包提供事件流、队列和决策循环。用户可以单独配置项目需要的编译器或外部工具 | 核对 [pyproject.toml](../pyproject.toml)，在仓库运行 `python -m unittest tests.test_pi_core` |
+| 工具或主题变化会不会改变底座 | 主题负责显示，扩展影响可用能力。运行时仍保留调用回执和预算检查 | 比较 [控制台](../trina/interactive.py) 与[运行时](../trina/brain/runtime.py) 的实际调用位置 |
+| 当前保证到什么程度 | 以项目中可复验的事件、队列及调用行为为准。未逐版本验证上游所有接口 | [ADR-0061](0061-pi-runtime-boundaries.md) 列出适配器和例外，[Harness](../harness/pi-runtime.md) 给出复验步骤 |
+
+以下保留 2026-12-09 的归档决定及当时的验证结果。
+
 仓库此前的对外描述是「omp 二开」，仓库根目录还带着 `.omp/`：一个 TypeScript 宿主扩展、若干 CTF 技能和项目级配置，共 767 个文件、约 12 MB。机器规约把这份技能清单写成 `TR-21`（P1，implemented），`tests/test_contract.py` 逐条断言文件存在。
 
 实际运行时不依赖这些文件：`trina` 是纯 Python 包，出网与执行都经 `ctx.guard` / `run_external`；`.omp/` 只在把 Trina 当工具挂进另一个宿主时才用得上。把宿主扩展写进仓库，等于让「可选集成」变成「必需交付物」，也把底座说成了 omp。

@@ -1,6 +1,22 @@
 # 架构与模块契约
 
-当前编程流程的设计理由、备选方案和验证方法见 [ADR-0051 至 0059](../ADR/README.md)。输入与状态边界见[编程运行时规约](../规约/编程运行时.md)。按步骤操作见[项目级 Harness](../harness/README.md)。更早的任务引擎记录保留在[设计决策](设计决策/设计决策.md)。
+当前编程流程的设计理由、备选方案和验证方法见[架构决策索引](../ADR/README.md)。输入与状态边界见[编程运行时规约](../规约/编程运行时.md)。按步骤操作见[项目级 Harness](../harness/README.md)。更早的任务引擎记录保留在[设计决策](设计决策/设计决策.md)。
+
+## pi 底座
+
+Trina 基于 pi 底座，用 Python 实现决策循环。以“读完两个文件后先停下，别改代码”为例，底座负责在下一次调度前检查补充指令，收齐已经发出的读取结果，并给尚未执行的动作留下回执。文件能否修改、哪个版本可以交付，分别由工具执行层与团队验收决定。
+
+| 层次 | 代码入口 | 输入、输出与责任 |
+| --- | --- | --- |
+| 生命周期与队列 | [pi_core.py](../trina/pi_core.py) | `PiEventStream` 将事件交给当前进程的订阅者。`SteeringQueue` 保存改变当前方向的消息，`FollowUpQueue` 保存收尾前追加的消息 |
+| 模型与动作循环 | [brain/runtime.py](../trina/brain/runtime.py) | `AgentRuntime.run()` 调用入口提供的请求函数，解码单次响应，检查依赖与预算，交还每个调用的结果 |
+| 入口适配 | [chat.py](../trina/brain/chat.py)、[agent.py](../trina/brain/agent.py)、[team_agent.py](../trina/team_agent.py) | 普通对话保存会话，单次任务维护运行状态，Worker 检查角色、读集及交付格式。三者各有自己的运行时实例 |
+| 工具执行 | [ToolRegistry](../trina/tools/registry.py) | 校验实际工具、参数和可用权限，落实超时、执行与审计。被运行时跳过的位置不会进入工具执行 |
+| 持久化与协作 | [EventBus](../trina/events.py)、[TeamBoard](../trina/team_board.py) | 前者提供事件续读和重放，后者保存任务认领、依赖、验收与集成版本 |
+
+一次普通提问可以引发多轮模型请求，一轮请求可以提出多个动作。对话和单次任务可以在明确允许的读取操作上并发提交。团队内部的并发由 CodeTeam 在多个 Worker 之间调度。Commander 根据目标调用 `decompose()` 生成任务清单，用户直接提供清单时跳过这一步。
+
+[逐项决策与代价](../ADR/0061-pi-runtime-boundaries.md) · [运行时契约](../规约/编程运行时.md#pi-底座的运行契约) · [离线复验](../harness/pi-runtime.md)
 
 ## 编程请求如何执行
 
@@ -29,7 +45,13 @@
 ```mermaid
 flowchart TB
     CLI["trina.cli<br/>run/tool/guard/eval/report/lab/audit"]
-    AGENT["trina.brain.runtime.AgentRuntime<br/>统一批量动作循环"]
+    subgraph PI["pi 底座 · Python 实现"]
+        AGENT["AgentRuntime<br/>请求模型、调度动作、归并结果"]
+        QUEUES["SteeringQueue / FollowUpQueue<br/>运行中转向、收尾前追加"]
+        STREAM["PiEventStream<br/>当前进程内的生命周期通知"]
+        QUEUES -->|检查待处理消息| AGENT
+        AGENT -->|发出事件| STREAM
+    end
     SCHED["SwarmRuntime / CoordinationRuntime<br/>任务队列、租约、Worker Pool"]
     PROMPTS["trina.brain.prompts<br/>通用 Agent system + 运行协议 + 容错解析"]
     POLICY["AuthorizationController<br/>注册、预算、撤权"]
@@ -50,7 +72,7 @@ flowchart TB
 
     CLI --> AGENT
     CLI --> SCHED --> COORD
-        SCHED --> AGENT --> PROMPTS
+    SCHED --> AGENT --> PROMPTS
     AGENT --> LLM
     COORD --> AGENT
     AGENT --> POLICY --> APPROVAL --> REG
@@ -134,7 +156,9 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；预览截图
 | `trina.capabilities` / 外部任务模块 | `CapabilityCatalog`、`CapabilityFabric`、`CapabilityRuntime`、`AGENT.md` | 平台能力放在仓库外清单中，按 Worker/Task 租约 JIT 加载；`AGENT.md` 只进入 user 任务合同，不修改全局 system；见[临时任务模块](TASK_MODULES.md) |
 | `trina.tools.http` | `HttpClient.request/get/post`、`HttpResult.as_evidence()` | 出网唯一出口：护栏 → 限速 → 请求 → 证据化；护栏拒绝时返回带 `error` 的结果而不是抛异常 |
 | `trina.tools.external` | `run_external(argv, ctx, …)`、`which/have` | `shell=False`、先护栏后执行、命令与输出摘要进审计 |
-| `trina.brain.runtime` / `trina.brain.agent` / `trina.brain.chat` | `AgentRuntime.run/decode_batch`、任务 Agent 的 `run`、`ChatAgent.ask` | 同一核心循环执行原生批量调用并完整配对 tool 回执；依赖只引用本批前序编号；任务/聊天只适配状态、显示与收尾 |
+| `trina.pi_core` | `PiEventStream`、`SteeringQueue`、`FollowUpQueue` | 进程内订阅、有限历史、转向和追加消息。跨重启读取见 `trina.events` |
+| `trina.brain.runtime` | `AgentRuntime.run`、`decode_batch` | 解码同批调用，校验前序依赖，按原顺序交还工具结果。分别统计模型轮数与动作步数 |
+| `trina.brain.agent`、`trina.brain.chat`、`trina.team_agent` | 任务 Agent 的 `run`、`ChatAgent.ask`、`work` | 入口负责请求、执行、显示与交付要求。各实例独立持有本次消息与回调，规划函数 `decompose` 单独生成任务清单 |
 | `trina.brain.planner` | `Planner.tick/objective_met/force_advance/should_finish` | 旧 PTES 兼容模块；默认 `run.phases=[]` 不进入核心路径，显式配置阶段后才启用 |
 | `trina.brain.goal` | `GoalRequirements.parse(goal)`、`unsatisfied(state)/soft_hints/satisfied` | 任务类别与显式 `port:数字` / `host:port` 形成硬条件；`AUTHORED-*`、UUID、文件路径数字不参与端口解析。路径在没有类要求时为硬条件，否则为提示；凭据形成验证提示。最终成功依据已表达的条件，不读取 ground truth；关键词解析不能表达全部自然语言语义 |
 | `trina.hypotheses` | `HypothesisLedger.add/from_action/record_tool_outcome/record_outcome/prompt_block/finalize/summary` | 假设的排序/状态机与证据判定；任务/对话共用验证对象匹配；`hypothesis_id` 复用台账；无新信息只降优先级，明确反证才能否定；默认不额外接管动作调度 |

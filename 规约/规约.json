@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.50",
+  "product_version": "0.6.51",
   "updated_at": "2026-12-16",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
@@ -42,6 +42,8 @@
       "status": "complete",
       "required_paths": [
         "ADR/README.md",
+        "ADR/0046-pi-base-and-host-extension-boundary.md",
+        "ADR/0050-pi-core-kernel-and-saturn-model-probe.md",
         "ADR/0051-console-command-routing.md",
         "ADR/0052-tools-and-standard-skills.md",
         "ADR/0053-coding-task-graph.md",
@@ -52,6 +54,7 @@
         "ADR/0058-project-verification.md",
         "ADR/0059-evidence-and-redaction.md",
         "ADR/0060-coding-sandbox.md",
+        "ADR/0061-pi-runtime-boundaries.md",
         "design/README.md",
         "ADR/0001-brain-own-react-loop.md",
         "ADR/0002-text-json-action-protocol.md",
@@ -73,6 +76,7 @@
         "harness/README.md",
         "harness/project-verification.md",
         "harness/coding-verification.md",
+        "harness/pi-runtime.md",
         "harness/evidence.md",
         "harness/fixtures/team/plan.json",
         "harness/fixtures/team/first.json",
@@ -248,7 +252,7 @@
       "title": "单 Agent 逐步研究",
       "priority": "P0",
       "status": "implemented",
-      "implementation": ["trina/brain/agent.py", "trina/brain/chat.py", "trina/brain/prompts.py", "trina/runtime_status.py", "trina/conversation.py", "trina/llm/openai_backend.py"],
+      "implementation": ["trina/pi_core.py", "trina/brain/runtime.py", "trina/brain/agent.py", "trina/brain/chat.py", "trina/team_agent.py", "trina/brain/prompts.py", "trina/runtime_status.py", "trina/conversation.py", "trina/llm/openai_backend.py"],
       "verification": ["V-CONTRACT", "V-TESTS"],
       "rules": [
         {
@@ -298,6 +302,24 @@
           "level": "MUST",
           "statement": "Chat 工具动作预算耗尽且尚无答复时必须追加一次不携带 tools 的标准请求生成阶段性结论；不得执行新工具或留下未配对调用，托管平台硬调用预算不得越界。",
           "tests": ["tests.test_interactive.TestChatAgent.test_tool_budget_reserves_a_tool_free_summary_call"]
+        },
+        {
+          "id": "TR-04-R09",
+          "level": "MUST",
+          "statement": "pi 事件流须隔离单个监听器的失败。历史容量只限制留存，重复退订安全。请求抛出异常时发出 agent_end 并保留原异常。",
+          "tests": ["tests.test_pi_core.TestPiCore.test_event_stream_subscribe_unsubscribe_and_isolation", "tests.test_pi_core.TestPiCore.test_history_limit_does_not_limit_delivery", "tests.test_pi_core.TestPiCore.test_request_exception_closes_lifecycle_and_propagates"]
+        },
+        {
+          "id": "TR-04-R10",
+          "level": "MUST",
+          "statement": "运行时在批内检查到转向时，须按原顺序保留已提交组的结果，为跳过的原生调用返回未执行回执。跳过的调用不得占用动作步数。",
+          "tests": ["tests.test_pi_core.TestPiCore.test_agent_runtime_emits_pi_lifecycle_and_handles_steering_mid_batch", "tests.test_pi_core.TestPiCore.test_steer_preserves_submitted_parallel_group", "tests.test_agent_runtime.AgentRuntimeTests.test_failed_dependency_is_skipped_without_consuming_action_budget", "tests.test_parallel_tool_calls.ParallelToolCallTests.test_failure_isolated_and_call_ids_stay_in_model_order"]
+        },
+        {
+          "id": "TR-04-R11",
+          "level": "MUST",
+          "statement": "运行时在可收尾分支接收 follow_up 后沿用当前生命周期和预算。RETRY 消耗决策轮数，注入追加消息不得绕过轮数上限。",
+          "tests": ["tests.test_pi_core.TestPiCore.test_followup_queue_continues_without_restarting_agent", "tests.test_pi_core.TestPiCore.test_retry_and_followup_share_round_budget"]
         }
       ]
     },

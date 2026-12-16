@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import unittest
 
-from trina.brain.runtime import ActionOutcome, AgentRuntime
+from trina.brain.runtime import RETRY, ActionOutcome, AgentRuntime
 from trina.llm.base import LLMResponse, ToolCall
-from trina.pi_core import FollowUpQueue, PiEvent, PiEventStream, SteeringQueue
+from trina.pi_core import PiEvent, PiEventStream
 
 
 class TestPiCore(unittest.TestCase):
@@ -20,6 +20,21 @@ class TestPiCore(unittest.TestCase):
         stream.emit("agent_end", turn=1)
         self.assertEqual(seen, ["agent_start", "turn_start"])
         self.assertEqual([e.type for e in stream.history], ["agent_start", "turn_start", "agent_end"])
+
+    def test_history_limit_does_not_limit_delivery(self) -> None:
+        for limit in (0, 2):
+            with self.subTest(limit=limit):
+                stream = PiEventStream(max_history=limit)
+                received = []
+                unsubscribe = stream.subscribe(received.append)
+                for turn in (1, 2, 3):
+                    stream.emit("turn_start", turn=turn)
+                self.assertEqual([e.turn for e in received], [1, 2, 3])
+                self.assertEqual([e.turn for e in stream.history], [2, 3] if limit else [])
+                unsubscribe()
+                unsubscribe()
+                stream.emit("agent_end", turn=3)
+                self.assertEqual(len(received), 3)
 
     def test_agent_runtime_emits_pi_lifecycle_and_handles_steering_mid_batch(self) -> None:
         messages: list[dict] = [{"role": "user", "content": "start"}]
@@ -69,6 +84,43 @@ class TestPiCore(unittest.TestCase):
         self.assertEqual(event_types[-1], "agent_end")
         self.assertIn("steering_injected", event_types)
         self.assertTrue(any(m.get("content") == "改查 B 目标" for m in messages))
+        self.assertEqual((runtime.rounds, runtime.steps), (2, 1))
+        self.assertEqual([e.payload["call_id"] for e in events if e.type == "tool_execution_start"], ["c1"])
+        self.assertEqual([(e.payload["call_id"], e.payload["ok"]) for e in events if e.type == "tool_execution_end"],
+                         [("c1", True), ("c2", False)])
+        self.assertEqual([m["tool_call_id"] for m in messages if m["role"] == "tool"], ["c1", "c2"])
+        self.assertIn("未执行", messages[3]["content"])
+        self.assertEqual(messages[4], {"role": "user", "content": "改查 B 目标"})
+
+    def test_steer_preserves_submitted_parallel_group(self) -> None:
+        """已提交的一组按原序收齐结果，下一组不再发出。"""
+        calls = [ToolCall(f"c{i}", "read", "{}") for i in (1, 2, 3)]
+        responses = iter([LLMResponse(tool_calls=calls), LLMResponse(text="done")])
+        submitted, completed, messages = [], [], []
+
+        def submit(action, step, response, *, call_id, **kwargs):
+            submitted.append(call_id)
+
+            def collect():
+                completed.append(call_id)
+                if call_id == "c1":
+                    self.assertEqual(submitted, ["c1", "c2"])
+                    runtime.steer("只汇总已读内容")
+                return ActionOutcome(observation=call_id)
+
+            return collect
+
+        runtime = AgentRuntime(max_steps=5, messages=messages, request=lambda *_: next(responses),
+                               execute=lambda *_a, **_kw: self.fail("不应串行执行"),
+                               start_execute=submit, can_parallel=lambda _: True, parallel_limit=2,
+                               decode_text=lambda _: None, native=lambda: True)
+        runtime.run()
+        self.assertEqual(submitted, ["c1", "c2"])
+        self.assertEqual(completed, submitted)
+        self.assertEqual(runtime.steps, 2)
+        receipts = [m for m in messages if m["role"] == "tool"]
+        self.assertEqual([m["tool_call_id"] for m in receipts], ["c1", "c2", "c3"])
+        self.assertIn("未执行", receipts[-1]["content"])
 
     def test_followup_queue_continues_without_restarting_agent(self) -> None:
         messages: list[dict] = [{"role": "user", "content": "q1"}]
@@ -91,6 +143,39 @@ class TestPiCore(unittest.TestCase):
         self.assertEqual(outcome.answer, "answer-2")
         self.assertIn("followup_injected", [e.type for e in events])
         self.assertTrue(any(m.get("content") == "继续做第二步" for m in messages))
+        self.assertEqual((runtime.rounds, runtime.steps), (2, 0))
+        self.assertEqual([e.type for e in events].count("agent_start"), 1)
+        self.assertEqual([e.type for e in events].count("agent_end"), 1)
+
+    def test_retry_and_followup_share_round_budget(self) -> None:
+        requests = []
+        replies = iter([RETRY, LLMResponse(text="draft")])
+
+        def request(step, turn):
+            requests.append((step, turn))
+            return next(replies)
+
+        runtime = AgentRuntime(max_steps=2, messages=[], request=request,
+                               execute=lambda *_a, **_kw: self.fail("无工具调用"),
+                               decode_text=lambda _: None, native=lambda: True)
+        runtime.follow_up("再检查一遍")
+        runtime.run()
+        self.assertEqual(requests, [(1, 1), (1, 2)])
+        self.assertEqual((runtime.rounds, runtime.steps), (2, 0))
+        self.assertEqual([e.payload for e in runtime.pi_stream.history if e.type == "turn_end"],
+                         [{"retry": True}, {"continued": True}])
+        self.assertEqual(runtime.pi_stream.history[-1].type, "agent_end")
+
+    def test_request_exception_closes_lifecycle_and_propagates(self) -> None:
+        def fail(*_):
+            raise RuntimeError("request failed")
+
+        runtime = AgentRuntime(max_steps=1, messages=[], request=fail, execute=fail,
+                               decode_text=lambda _: None, native=lambda: True)
+        with self.assertRaisesRegex(RuntimeError, "request failed"):
+            runtime.run()
+        self.assertEqual([e.type for e in runtime.pi_stream.history],
+                         ["agent_start", "turn_start", "message_start", "agent_end"])
 
 
 if __name__ == "__main__":

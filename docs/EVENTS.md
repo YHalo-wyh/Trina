@@ -1,5 +1,17 @@
 # 统一运行事件与断点续流
 
+## 先确定要查哪条记录
+
+| 问题 | 记录与定位方式 | 能得出的结论 |
+| --- | --- | --- |
+| 模型提出的动作有没有被调度 | [pi 生命周期](../trina/pi_core.py) 的 `turn`、`payload.position` 和 `payload.call_id` | 对照 `tool_execution_start` 和 `tool_execution_end`，区分已交给入口和批内跳过 |
+| 工具在运行时经历了什么 | [EventBus](../trina/events.py) 中的 `stream_id`、`seq` 和调用编号 | 从已提交的申请、校验、开始、输出和终态记录恢复过程。拒绝可能发生在工具启动前 |
+| 这次变更是否通过验收 | [团队任务板](../trina/team_board.py) 的运行编号、任务 ID、认领版本、候选提交及回执 | 核对已接受的集成版本，定位实际测试输出与补丁 |
+
+例如模型要求先读后写，读取完成后用户要求暂停写入。写入位置仍会得到一条带原调用 ID 的失败回执。内核没有把这个写入交给工具注册表，因此也不应期待数据库里有一次实际写文件的开始记录。内核的事件订阅只在当前进程内生效。具体例子见[批内转向复验](../harness/pi-runtime.md#2-重现一次批内转向)。
+
+## 持久化事件
+
 模型请求、工具调用、后台作业、任务调度和协作图变更使用 `trina.events.EventBus`。每次独立运行在 `runs/<run-id>/events.sqlite3` 保存事件；Swarm 的 Worker 共同写入所属 Commander 的事件库，`run_id/task_id/worker_id` 保留具体来源。原有 JSONL 哈希链审计、状态文件和报告继续保存。
 
 ## 事件溯源原理

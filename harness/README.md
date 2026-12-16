@@ -1,6 +1,9 @@
 # 项目级 Harness
 
-维护 Trina 时，从这里选择要改的模块、失败时应保留的状态、交付前要跑的测试。第一次接手项目，可以直接做[四任务离线实验](coding-verification.md)，用一个失败补丁观察完整的退回和恢复过程。
+维护 Trina 时，从这里选择要改的模块、失败时应保留的状态、交付前要跑的测试。第一次接手项目，建议按两个层次复验。
+
+1. **跟一次决策。** 做 [pi 底座离线实验](pi-runtime.md)。模型要求先读后写，在读取时加入“先别写”。核对两条回执、一次执行和下一轮模型输入。
+2. **跟一份交付。** 做[四任务离线实验](coding-verification.md)。让一次验收失败，核对下游阻塞、重试、集成版本与导出的总补丁。
 
 [需求](../需求/需求.md) · [编程运行时规约](../规约/编程运行时.md) · [机器规则](../规约/规约.json) · [设计决策](../ADR/README.md) · [工作单](project-verification.md) · [运行截图](evidence.md)
 
@@ -35,11 +38,14 @@ python -m scripts.verify_course_pack
 
 | 改动 | 先检查的实现 | 应证明的正例和反例 | 测试与决定 |
 | --- | --- | --- | --- |
+| pi 底座、批量调用和转向 | `pi_core`、`brain/runtime`、对应入口的回调 | 监听器失败不打断运行。转向时已发出的组收齐结果，跳过的位置不执行。追加消息不得重置预算 | [复验步骤](pi-runtime.md) · [0061](../ADR/0061-pi-runtime-boundaries.md) |
+| 事件回放与断点续读 | `events`、`ToolRegistry`、事件消费者 | 确认前允许重投，确认后从下一条继续。恢复时不重复执行工具 | `tests.test_events` · [事件模型](../docs/EVENTS.md) |
 | 命令、按键、鼠标 | `console_ui`、`interactive`、`console_panels` | 回车打开、Esc 恢复草稿。点查看项不执行写操作 | `tests.test_console_panels` · [0051](../ADR/0051-console-command-routing.md) |
 | 工具和技能 | `tools/profile`、`skills`、`ToolRegistry` | 当轮装配、项目覆盖、正文截断。下一轮撤下无关项，拒绝越界 | `tests.test_tool_profile`、`tests.test_skills` · [0052](../ADR/0052-tools-and-standard-skills.md) |
 | 计划与调度 | `team_plan`、`team_board` | 关键路径优先、文件预留、依赖解锁。无效图、迟到或取消的认领被拒绝 | `tests.test_team.BoardTests` · [0053](../ADR/0053-coding-task-graph.md)、[0054](../ADR/0054-team-board-and-leases.md) |
 | 协议与角色 | `team_agent`、`tools/team` | 调用 ID 对应回执，传输重试不重复写入。旧内容、重复 ID 和部分交付不得通过 | `tests.test_team_protocol` · [0055](../ADR/0055-worker-tool-protocol.md) |
 | 代码集成与恢复 | `team_git`、`team`、`team_console` | 独立验收、原分支不变、失败单项重试。过期读集、篡改补丁和不同检查参数被拒绝 | `tests.test_team.TeamIntegrationTests` · [0056](../ADR/0056-worktree-and-acceptance.md)、[0057](../ADR/0057-recovery-and-delivery.md) |
+| 编程沙箱 | `sandbox`、`interactive`、`tools/external`、`team_git` | 自检失败暂停执行，副本编辑保留，命令和团队验收的临时写入丢弃 | [实机步骤](#编程沙箱复验) · [0060](../ADR/0060-coding-sandbox.md) |
 | 规约与工作单 | `scripts/verify_contract`、`scripts/project_verification` | 规则可定位、预检只读、预算受限。输入变化与证据冲突必须可见 | `tests.test_contract`、`tests.test_project_verification` · [0058](../ADR/0058-project-verification.md) |
 | 文档、图片和证据 | Markdown 链接、截图来源及暂存范围 | 从公开材料能复验结论。公开成品没有本地路径、令牌和隐含元数据 | [采集清单](evidence.md) · [0059](../ADR/0059-evidence-and-redaction.md) |
 
@@ -60,6 +66,7 @@ python -m scripts.verify_course_pack
 python -m scripts.verify_contract --json
 python -m scripts.verify_course_pack
 python -m unittest -v tests.test_contract tests.test_project_verification
+python -m unittest -v tests.test_pi_core tests.test_agent_runtime
 python -m unittest -v tests.test_console_panels tests.test_tool_profile tests.test_skills
 python -m unittest -v tests.test_team tests.test_team_protocol
 python -m unittest discover -s tests
