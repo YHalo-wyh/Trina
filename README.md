@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.47</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.48</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -149,6 +149,6 @@ OMP 首次只读运行耗时 23.39 秒，第二次为 5.65 秒。表中保留了
 | 使用 Trina | [控制台与快捷键](docs/CLI_UI.md) · [连接模型](docs/MODELS.md) · [团队协作](docs/CODE_TEAM.md) |
 | 工具与执行 | [运行时工具](docs/RUNTIME_TOOLS.md) · [本地页面预览](docs/BROWSER_TOOLS.md) · [执行权限](docs/GUARDRAILS.md) |
 | 架构与规约 | [编程运行时规约](规约/编程运行时.md) · [架构决策 ADR](ADR/README.md) · [行为规约总览](规约/README.md) |
-| 开发与验证 | [项目级 Harness](harness/README.md) · [四任务离线复现](harness/coding-verification.md) · [运行截图](harness/evidence.md) · [事件与重放](docs/EVENTS.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md) |
+| 开发与验证 | [项目级 Harness](harness/README.md) · [四任务离线复现](harness/coding-verification.md) · [本机终端截图](harness/evidence.md) · [事件与重放](docs/EVENTS.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md) |
 
 Trina 的[运行时事件模型](trina/pi_core.py)参考了 [pi](https://github.com/badlogic/pi-mono) 的设计。项目名与五瓣睡莲取意于《艾尔登法环》中的托莉娜。首页字标和终端共用[同一套像素图案](trina/logo.py)。

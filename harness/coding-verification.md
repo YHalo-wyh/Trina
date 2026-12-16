@@ -90,7 +90,7 @@ $last.metrics | Select-Object accepted, total, rework, conflicts
 
 ## 4. 核对交付
 
-![单项重试后四项通过，显示集成提交和补丁位置](../docs/assets/coding/accepted.png)
+![单项重试后四项通过，集成提交和补丁路径已遮盖](../docs/assets/coding/accepted.png)
 
 1. `$last.metrics.accepted` 应为 4，`total` 为 4，`rework` 为 1。`$last.tasks` 中仅 core 的 `attempt` 为 2。
 2. `git diff --stat` 的范围是初始提交到最终集成提交。应只出现 `core.py`、`cli.py`、`docs.py`，共新增 4 行。`base.py` 和 `check.py` 仍是原内容。
@@ -113,4 +113,6 @@ python -m unittest -v tests.test_team tests.test_team_protocol
 
 ## 6. 如何解释结果
 
-测试脚本只验证默认值和三个文件的交付范围。它不判断帮助文本质量，也不衡量在线模型、延迟或并行加速。两个下游具备并行条件，若要证明运行时间实际重叠，需进一步比对事件时间。终端截图取自等价的隔离测试，在[取证记录](evidence.md)中标出了检查命令差异。
+测试脚本只验证默认值和三个文件的交付范围。它不判断帮助文本质量，也不衡量在线模型、延迟或并行加速。两个下游具备并行条件，若要证明运行时间实际重叠，需进一步比对事件时间。
+
+上面两张图截自本机 WSLg 的 Xfce 终端。要看到同样的变化，在首次运行后、执行 `resume` 前暂停。在同一示例仓库另开终端，用相同的模块路径和配置启动 `python -m trina console --config <配置路径>`，输入 `/team status <运行编号>`。保留这个页面，执行完重试后按 Enter 刷新。具体环境见[取证记录](evidence.md)。

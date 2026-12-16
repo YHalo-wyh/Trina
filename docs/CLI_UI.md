@@ -21,6 +21,8 @@ python -m trina console --plain
 
 默认首页左侧是五瓣睡莲，右侧是白色 `Trina` 字标和版本号。[终端绘制代码](../trina/logo.py)用 17 × 16 像素表示睡莲、星点和水波，用 25 × 8 像素表示字标。每个字符格用 `▀` 的前景和背景分别绘制上下两个像素。
 
+![本机 WSLg 中运行的 Trina 0.6.47，工作目录已遮盖](assets/coding/home.png)
+
 图形资源包括[睡莲](assets/trina.svg)、[浅色背景字标](assets/trina-wordmark.svg)和[深色背景字标](assets/trina-wordmark-dark.svg)。终端直接使用代码里的像素网格。
 
 不读取 PNG、字体文件或附件，不使用图片协议，首页显示不需要 Pillow 或 Rich。无色模式（`--plain`、`NO_COLOR`、`TERM=dumb`、输出重定向）用 `▀▄█` 的覆盖率画出轮廓，不依赖颜色也能辨认。宽度不足时先丢右侧字标，再退化成 `TRINA` 文本。选用 Saturn 皮肤时改由 `trina/saturn_skin.py` 的 `render_logo()` 生成行星字标，见 [Saturn 皮肤](#saturn-皮肤2026-12-09)。

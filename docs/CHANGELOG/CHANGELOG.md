@@ -1,5 +1,11 @@
 # Trina 更新日志
 
+## 0.6.48 · 2026-12-16 · 本机终端截图
+
+- 用本机 WSLg 中运行 Trina 0.6.47 的 Xfce 终端窗口截图替换六张浏览器回放图，补充首页。详见[七张截图和采集步骤](../../harness/evidence.md)。
+- 在本机重新执行四任务实验。首次检查失败后，原窗口显示 1/4 通过。只重试 `core` 并刷新后，四项全部通过。模型回复来自固定文件，检查、Git 操作和补丁验证在本机执行。
+- [截图规范](../../ADR/0059-evidence-and-redaction.md)补充了窗口核验、脱敏和像素比对步骤。本次发布只更新文档、图片和版本信息。
+
 ## 0.6.47 · 2026-12-16 · 设置面板与编程协作指南
 
 - 修复在 WSL 中关闭上下文窗口输入框时，主界面因 `KeyboardInterrupt` 中断、返回键再次触发窗口退出的问题。现在按 Esc、Ctrl+C 或 Ctrl+D 可以取消输入，继续使用原会话。
@@ -249,12 +255,12 @@
 
 - 首页标志从睡莲造型改为像素 T 徽记：粉到品红横梁、三档渐变字干、青色收口、两侧叶形、月牙与星芒；右侧白色 `trina` 点阵字与灰色版本号。
 - 标志改成 34×18 字符网格直接描述颜色键，半块字符合成，无色模式按覆盖率画轮廓。
-- [ADR-0048](../ADR/0048-home-mark-lotus-and-wordmark.md) 与 `docs/CLI_UI.md` 的首页章节同步改写。
+- [ADR-0048](../../ADR/0048-home-mark-lotus-and-wordmark.md) 与 `docs/CLI_UI.md` 的首页章节同步改写。
 
 ## 0.6.7 · 2026-12-09 · 首页标志与文档
 
 - 首页改为左侧睡莲月牙标志 + 右侧白色 `TRINA` 字标；标志由像素栅格与半块字符合成，无色模式按覆盖率画轮廓。
-- 新增 [ADR-0046](../ADR/0046-pi-base-and-host-extension-boundary.md)（底座与宿主扩展边界）、[ADR-0047](../ADR/0047-terminal-bottom-bar-information-architecture.md)（终端底栏信息架构）、[ADR-0048](../ADR/0048-home-mark-lotus-and-wordmark.md)（首页标志），并同步两份索引。
+- 新增 [ADR-0046](../../ADR/0046-pi-base-and-host-extension-boundary.md)（底座与宿主扩展边界）、[ADR-0047](../../ADR/0047-terminal-bottom-bar-information-architecture.md)（终端底栏信息架构）、[ADR-0048](../../ADR/0048-home-mark-lotus-and-wordmark.md)（首页标志），并同步两份索引。
 - `docs/CLI_UI.md` 的首页与底栏章节按 0.6.6 实现重写；Harness 增加本版验收口径与首页/仪表入口。
 - 移除 `harness-manifest.md` 中对已移出仓库的技能路径引用。
 

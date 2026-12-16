@@ -4,7 +4,7 @@
 
 | 从哪里开始 | 适用场景 | 可核对的材料 |
 | --- | --- | --- |
-| [编程运行时](编程运行时.md) | 控制台、工具、技能、任务图、并发、验收与恢复 | [六张实测画面](../harness/evidence.md)和[四任务回放](../harness/coding-verification.md) |
+| [编程运行时](编程运行时.md) | 控制台、工具、技能、任务图、并发、验收与恢复 | [七张本机窗口截图](../harness/evidence.md)和[四任务回放](../harness/coding-verification.md) |
 | [总体规约](规约.md) | 入口与历史兼容、事件协议、全部规则编号 | [需求](../需求/需求.md)和[架构](../docs/ARCHITECTURE.md) |
 | [机器规则](规约.json) | 每条规则的强度、模块路径、测试方法、六类交付物 | [静态检查器](../scripts/verify_contract.py)与[反例测试](../tests/test_contract.py) |
 | [项目验证协议](../harness/project-verification.md) | 建立工作单、预算、预检、实测、证否、移交 | [项目级 Harness](../harness/README.md) |
