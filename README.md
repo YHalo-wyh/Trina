@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.53</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.54</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -94,7 +94,8 @@ trina
 | --- | --- |
 | 接着上次的工作 | `/resume` 搜历史会话，`/status` 看当前目录、分支、模型和进度 |
 | 检查改了什么 | `/diff` 看未暂存的改动，`/diff --staged` 看已暂存的改动，`/repo` 管理仓库 |
-| 跟进长任务 | `/tasks` 看待办，`/jobs` 看后台作业，`/team status` 看团队验收结果 |
+| 跟进长任务 | `/tasks` 看待办，`/jobs` 看后台作业，`Alt+A` 或 `/team status` 看团队分工和验收结果 |
+| 查看工具输出 | 点击标题或按 `F3` 展开，`Ctrl+O` 切换全部，`F5` 打开记录后按 `/` 搜索，`F6` 切换[显示模式](docs/CLI_UI.md#流式输出与工具窗口) |
 | 了解工具 | `/tools` 搜索工具，点开查看参数、当前是否可用和调用耗时 |
 | 在副本里改代码 | `/sandbox` 查看隔离范围，选择 Bubblewrap 或 Docker |
 | 使用已有技能 | 把技能目录放进 `.agents/skills/`，用 `/skills` 阅读正文和参考文档 |
@@ -136,7 +137,7 @@ Git 项目复制已跟踪文件的当前内容，包括尚未提交的编辑。�
 
 [![Commander 和 Worker 的协作设计。团队按依赖分配任务，Worker 互发消息、共享进度并提交成果。验收通过后交付，未通过时反馈原因。](docs/assets/trina-workflow.png)](docs/assets/trina-workflow.svg)
 
-1. **按依赖分工。** Commander 根据目标生成任务图。你也可以[指定任务清单](docs/CODE_TEAM.md#指定任务图)，写明哪几项可以并行、哪些文件归谁改。
+1. **按依赖分工。** Commander 根据目标生成任务图，调度器把能同时开工的任务一起派发。终端下方显示最多三名正在工作的 Worker。点击其中一行，能看到它的目标、依赖、文件范围和交付。你也可以[指定任务清单](docs/CODE_TEAM.md#指定任务图)。
 2. **逐项验收。** 调研结论由独立会话对照源码复核。每份补丁都在最新集成版本上运行指定的检查。验收通过后，依赖这项结果的任务才能开始。
 3. **按任务重试。** 检查失败时，用 `/team status` 看反馈。等本轮结束后，用 `/team retry <任务名>` 单独重试，已通过的改动会保留。
 4. **交付结果。** 调度结束后生成报告。所有任务都通过且有代码改动时，Trina 还会导出一份总补丁，供你审阅和应用。

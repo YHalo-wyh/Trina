@@ -104,6 +104,15 @@ def _inline_fragments(tokens, color: bool, base: str = "", palette: str = "trina
     return result
 
 
+@lru_cache(maxsize=128)
+def stream_inline(line: str, color: bool, palette: str) -> tuple[tuple[str, str], ...]:
+    """长段落按已结束的普通行排版。块级结构仍交给完整 Markdown 解析器。"""
+    color = color and palette_name(palette) != "mono"
+    tokens = _parser().parseInline(clean_text(line))[0]
+    parts = _inline_fragments(tokens.children, color, output_style("text", palette, color=color), palette)
+    return tuple((style, clean_text(text)) for style, text in parts)
+
+
 def render_markdown_fragments(message: str, *, color: bool = False, palette: Palette = "trina") -> list[tuple[str, str]]:
     """直接生成 prompt_toolkit 样式片段，避免 ANSI 逐 token 反解析。"""
     source = clean_text(message.replace("\r\n", "\n").replace("\r", "\n"))

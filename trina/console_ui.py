@@ -615,7 +615,8 @@ class EnhancedConsoleInput:
 
     def __init__(self, *, status, running, dynamic_values, plain: bool = False, usage=None, activity=None, context=None,
                  motion: str = "full", output_palette="trina", activity_detail=None, cancel_wait=None,
-                 command_icons: Callable[[], bool] | None = None, tasks=None,
+                 command_icons: Callable[[], bool] | None = None, tasks=None, tool_activity: str = "detailed",
+                 team_rows=None, team_panel: Callable[[str], None] | None = None,
                  pending_draft: Callable[[], int | None] | None = None,
                  pop_draft: Callable[[], str | None] | None = None) -> None:
         from prompt_toolkit import Application
@@ -625,7 +626,7 @@ class EnhancedConsoleInput:
         from prompt_toolkit.layout import Layout, HSplit, VSplit, Window, ConditionalContainer, FloatContainer, Float
         from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
         from prompt_toolkit.layout.dimension import Dimension
-        from prompt_toolkit.layout.processors import BeforeInput
+        from prompt_toolkit.layout.processors import AfterInput, BeforeInput
         from prompt_toolkit.filters import Condition
         from prompt_toolkit.styles import Style
         from prompt_toolkit.output import ColorDepth
@@ -642,10 +643,15 @@ class EnhancedConsoleInput:
         self.activity = activity or (lambda: ("processing", "运行中", 0) if running() else ("idle", "就绪", 0))
         self.activity_detail = activity_detail or (lambda: "")
         self.tasks = tasks or (lambda: {})
+        self._team_rows = team_rows or (lambda: [])
+        self._team_panel = team_panel
+        self._team_frame: list[tuple[str, str]] = []
         self._pending_draft = pending_draft or (lambda: None)
         self._pop_draft = pop_draft
         self._paste_store = PasteStore()
         self._tools_expanded_all = False
+        self._selected_tool = ""
+        self.tool_activity = tool_activity
         self._handler = None
         self._dispatching = False
         self._queue = None
@@ -715,6 +721,10 @@ class EnhancedConsoleInput:
 
         @bindings.add("escape")
         def dismiss(event):
+            if self._selected_tool and not self.buffer.text:
+                self._selected_tool = ""
+                self.transcript_control.clear_selection()
+                return
             if not self._menu_height() and cancel_wait is not None and cancel_wait():
                 return
             self.buffer.cancel_completion()
@@ -724,6 +734,8 @@ class EnhancedConsoleInput:
         @bindings.add("enter")
         def submit(event):
             self._interrupt_exit_armed = False
+            if not self.buffer.text and self._selected_tool and self._open_tool_log(selected_only=True):
+                return
             if self._complete_before_submit():
                 return
             self._submit_input(event.app)
@@ -796,6 +808,24 @@ class EnhancedConsoleInput:
         def copy_tool_output(event):
             self._tool_action(copy=True)
 
+        @bindings.add("f5")
+        def tool_log(event):
+            self._open_tool_log()
+
+        # 支持 CSI-u 与 modifyOtherKeys 的终端可以区分 Ctrl+Shift+O。
+        from prompt_toolkit.input.ansi_escape_sequences import ANSI_SEQUENCES
+        ANSI_SEQUENCES.setdefault("\x1b[111;6u", Keys.F6)
+        ANSI_SEQUENCES.setdefault("\x1b[27;6;111~", Keys.F6)
+
+        @bindings.add("f6")
+        @bindings.add("escape", "o")
+        def cycle_tools(event):
+            self.cycle_tool_activity()
+
+        @bindings.add("escape", "a", filter=Condition(lambda: self._team_panel is not None))
+        def agents(event):
+            self._show_team()
+
         ready = Condition(lambda: self._queue is not None and not self._dispatching)
         idle = ready & Condition(lambda: not self.running())
 
@@ -863,6 +893,7 @@ class EnhancedConsoleInput:
         style = Style.from_dict(styles)
         control = BufferControl(buffer=self.buffer, input_processors=[
             BeforeInput(self._input_label),
+            AfterInput(lambda: self._input_hint() if self._tool_indices else []),
         ])
         self.input_control = control
         from .transcript import TranscriptControl
@@ -913,6 +944,9 @@ class EnhancedConsoleInput:
                     Window(FormattedTextControl(self._btw_line), height=1, wrap_lines=False),
                     Condition(lambda: bool(self._btw_preview)),
                 ),
+                ConditionalContainer(Window(FormattedTextControl(self._team_fragments), wrap_lines=False,
+                                             height=lambda: len(self._team_frame)),
+                                     Condition(lambda: bool(self._team_frame))),
                 ConditionalContainer(self.tasks_window, Condition(lambda: self._tasks_height() > 0)),
                 self.activity_window,
                 Window(FormattedTextControl(self._rail), height=1, wrap_lines=False),
@@ -966,6 +1000,29 @@ class EnhancedConsoleInput:
         if self.context is not None:
             self._frame_context = self.context()
         self._frame_tasks = self.tasks()
+        room = max(0, self.app.output.get_size().rows - self._tasks_height() - self._menu_height() - 14)
+        self._team_frame = self._team_rows()[:min(room, 4)]
+
+    def _show_team(self, task_id: str = "") -> None:
+        from prompt_toolkit.application import run_in_terminal
+        async def show():
+            await run_in_terminal(lambda: self._team_panel(task_id), in_executor=True)
+        if self._team_panel:
+            self.app.create_background_task(show())
+
+    def _team_fragments(self):
+        from prompt_toolkit.mouse_events import MouseButton, MouseEventType
+        from .console_state import _fit_cells
+
+        def click(task_id):
+            def handle(event):
+                if event.button == MouseButton.LEFT and event.event_type == MouseEventType.MOUSE_UP:
+                    self._show_team(task_id)
+            return handle
+        width = max(1, self.app.output.get_size().columns)
+        return [("class:todo.header" if not key else "class:context.task",
+                 ("\n" if i else "") + _fit_cells(text, width), click(key))
+                for i, (key, text) in enumerate(self._team_frame)]
 
     def _after_render(self, _app) -> None:
         self.transcript_control.remember_viewport()
@@ -1421,6 +1478,8 @@ class EnhancedConsoleInput:
             self.transcript_control.invalidate_from(0 if pruned else len(self._chunks) - 1)
             if pruned:
                 self.transcript_control.clear_selection()
+                if self._selected_tool not in self._tool_indices:
+                    self._selected_tool = ""
         self.app.invalidate()
 
     def clear_transcript(self) -> None:
@@ -1430,6 +1489,7 @@ class EnhancedConsoleInput:
             self._cancel_wheel_scroll()
             self._chunks.clear()
             self._tool_indices.clear()
+            self._selected_tool = ""
             self._thinking_indices.clear()
             self._stream_index = None
             self._char_count = self._scrollback = 0
@@ -1444,6 +1504,8 @@ class EnhancedConsoleInput:
         from .terminal import ResponsiveText
         with self._content_lock:
             index = self._tool_indices.get(call_id)
+            if hasattr(card, "expanded"):
+                card.activity = self.tool_activity
             if index is None:
                 if hasattr(card, "expanded"):
                     card.expanded = self._tools_expanded_all
@@ -1466,63 +1528,104 @@ class EnhancedConsoleInput:
             self.transcript_control.invalidate_from(index)
         self.app.invalidate()
 
+    def _visible_tool(self, *, folding: bool = False, selected_only: bool = False):
+        """以调用编号保持焦点。移出视口后不再操作后台的卡片。"""
+        control = self.transcript_control
+        start = control.viewport_start()
+        end = start + control.viewport_height
+        candidate = None
+        for key, index in reversed(self._tool_indices.items()):
+            if index >= len(self._chunks):
+                continue
+            card = getattr(self._chunks[index], "tool_card", None)
+            if not hasattr(card, "expanded"):
+                continue
+            if index < len(control.starts):
+                first = control.starts[index]
+                last = control.starts[index + 1] if index + 1 < len(control.starts) else len(control.rows)
+                if first >= end or last <= start or first == last:
+                    continue
+            if key == self._selected_tool:
+                return key, index, card
+            if candidate is None and (not folding or getattr(card, "foldable", True)):
+                candidate = key, index, card
+        self._selected_tool = ""
+        return None if selected_only else candidate
+
+    def select_tool_row(self, row: int) -> None:
+        from bisect import bisect_right
+        with self._content_lock:
+            starts = self.transcript_control.starts
+            index = bisect_right(starts, row) - 1
+            self._selected_tool = next((key for key, i in self._tool_indices.items() if i == index), "")
+            if self._selected_tool and starts[index] == row:
+                self._tool_action(copy=False)
+
     def _tool_action(self, *, copy: bool) -> bool:
-        """操作视口内最后一张工具卡；展开和复制均不改变输入焦点。"""
         from .text import clean_text
         from .transcript import copy_to_terminal
 
         with self._content_lock:
-            control = self.transcript_control
-            start = control.viewport_start()
-            end = start + control.viewport_height
-            visible = []
-            for index in self._tool_indices.values():
-                if index >= len(self._chunks):
-                    continue
-                card = getattr(self._chunks[index], "tool_card", None)
-                if card is None or not hasattr(card, "expanded"):
-                    continue
-                if not copy and not getattr(card, "foldable", True):
-                    continue
-                # 首帧尚未排版时允许操作最新卡片；滚动历史时只操作当前可见卡片。
-                first = control.starts[index] if index < len(control.starts) else 0
-                last = control.starts[index + 1] if index + 1 < len(control.starts) else len(control.rows)
-                if not control.rows or first < end and last > start:
-                    visible.append((index, card))
-            if not visible:
+            target = self._visible_tool(folding=not copy)
+            if not target:
                 return False
-            index, card = max(visible, key=lambda item: item[0])
+            self._selected_tool, index, card = target
+            control = self.transcript_control
             if copy:
                 text = clean_text(str(card)).strip()
                 self.app.clipboard.set_text(text)
                 copy_to_terminal(text, self.app.output)
                 card.copied = True
-            else:
+            elif getattr(card, "foldable", True):
                 card.expanded = not card.expanded
                 control.clear_selection()
+            else:
+                return False
             control.invalidate_from(index)
         self.app.invalidate()
         return True
 
+    def _open_tool_log(self, *, selected_only: bool = False) -> bool:
+        from prompt_toolkit.application import run_in_terminal
+        from .console_panels import show_tool_log
+        with self._content_lock:
+            target = self._visible_tool(selected_only=selected_only)
+            if not target or not hasattr(target[2], "log_text"):
+                return False
+            self._selected_tool, _, card = target
+
+        async def open_log():
+            await run_in_terminal(lambda: show_tool_log(*card.log_text(), plain=self._plain,
+                                                        theme=self._output_palette), in_executor=True)
+        self.app.create_background_task(open_log())
+        return True
+
+    def _refresh_tool_cards(self) -> None:
+        self.transcript_control.clear_selection()
+        for index in self._tool_indices.values():
+            if index >= len(self._chunks):
+                continue
+            card = getattr(self._chunks[index], "tool_card", None)
+            if hasattr(card, "expanded"):
+                card.expanded = self._tools_expanded_all
+                card.activity = self.tool_activity
+                self.transcript_control.invalidate_from(index)
+        self.app.invalidate()
+
     def toggle_all_tools(self) -> bool:
-        """OMP 风格 Ctrl+O：一键全局展开或折叠全部工具调用输出卡片。"""
+        """一次重绘全部受影响的卡片，保持当前活动模式。"""
         with self._content_lock:
             self._tools_expanded_all = not self._tools_expanded_all
-            first_changed: int | None = None
-            for index in sorted(self._tool_indices.values()):
-                if index >= len(self._chunks):
-                    continue
-                card = getattr(self._chunks[index], "tool_card", None)
-                if card is None or not hasattr(card, "expanded"):
-                    continue
-                card.expanded = self._tools_expanded_all
-                if first_changed is None:
-                    first_changed = index
-            if first_changed is not None:
-                self.transcript_control.clear_selection()
-                self.transcript_control.invalidate_from(first_changed)
-        self.app.invalidate()
-        return self._tools_expanded_all
+            self._refresh_tool_cards()
+            return self._tools_expanded_all
+
+    def cycle_tool_activity(self) -> str:
+        with self._content_lock:
+            self.tool_activity = {"concise": "detailed", "detailed": "hidden", "hidden": "concise"}[self.tool_activity]
+            self._tools_expanded_all = False
+            self._selected_tool = ""
+            self._refresh_tool_cards()
+            return self.tool_activity
 
     def update_thinking(self, request_id: str, text: str, *, final: bool = False) -> None:
         """思考和正文使用独立块，只在显示帧排版当前变化部分；秒数紧贴思考标题显示。"""
@@ -1710,7 +1813,7 @@ class EnhancedConsoleInput:
 
         if self.buffer.text:
             return []
-        width = self.app.output.get_size().columns - _cells(self._input_label()[0][1]) - 1
+        width = self.app.output.get_size().columns - _cells(self._input_label()[0][1]) - (5 if self._framed() else 1)
         if self.running():
             number = self._pending_draft()
             pairs = [("Enter", f"发送草稿 #{number}"), ("/queue", "查看")] if number is not None else [
@@ -1719,7 +1822,9 @@ class EnhancedConsoleInput:
         else:
             pairs = [("Ctrl+K", "命令"), ("Alt+Enter", "换行"), ("Alt+P", "模型"), ("F1", "帮助")]
         if self._tool_indices:
-            pairs = [("F3", "工具详情"), ("F4", "复制输出"), *pairs]
+            mode = {"detailed": "详细", "concise": "简洁", "hidden": "隐藏"}[self.tool_activity]
+            pairs = [("F6", "工具·" + mode), ("F3", "展开"), ("F4", "复制"), ("F5", "记录"),
+                     ("Ctrl+O", "全部"), ("Alt+A", "团队"), *pairs]
         return key_hints(pairs, width, key_style="class:hint", label_style="class:hint")
 
     def _items(self):

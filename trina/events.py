@@ -430,7 +430,10 @@ class ModelEventStream:
             if self._finished:
                 return
             if event.type in {"text_delta", "thinking_delta"} and event.delta:
-                if self._pending_event is not None and self._pending_event.type != event.type:
+                if self._pending_event is not None and (
+                    self._pending_event.type != event.type or
+                    getattr(self._pending_event, "after_tools", 0) != getattr(event, "after_tools", 0)
+                ):
                     self._flush()
                 first = event.type != self._last_kind
                 self._pending_event = event

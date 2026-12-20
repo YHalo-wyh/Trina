@@ -68,6 +68,10 @@ class TranscriptControl(UIControl):
                     continue
                 if isinstance(chunk, StreamingAnswer):
                     block_rows = chunk.rows_at_width(width)
+                elif ((card := getattr(chunk, "tool_card", None)) is not None
+                      and getattr(card, "compactable", False) and not card.expanded
+                      and card.activity != "detailed"):
+                    block_rows = [] if card.activity == "hidden" else [card.fragments_at_width(width)]
                 else:
                     fragments = chunk.fragments_at_width(width) if hasattr(chunk, "fragments_at_width") else None
                     if fragments is None:
@@ -171,6 +175,9 @@ class TranscriptControl(UIControl):
         row = self.rows[index] if 0 <= index < len(self.rows) else [("", "")]
         columns = self._selection_slice(index)
         if columns is None:
+            selected = self.owner._tool_indices.get(self.owner._selected_tool)
+            if selected is not None and selected < len(self.starts) and self.starts[selected] == index:
+                return [(style + " reverse", text) for style, text, *_ in row]
             return row
         selected, offset = [], 0
         for style, text, *_ in row:
@@ -248,7 +255,11 @@ class TranscriptControl(UIControl):
                 self.head = position
             elif event.event_type == MouseEventType.MOUSE_UP and self.dragging:
                 self.head, self.dragging = position, False
-                self.copy_selection()
+                if self.anchor == position:
+                    self.clear_selection()
+                    self.owner.select_tool_row(row)
+                else:
+                    self.copy_selection()
                 if self.owner._scrollback == 0:
                     self.owner._follow_latest = True
             else:
@@ -287,42 +298,66 @@ class StreamingAnswer:
     def _reset_rows(self) -> None:
         self._rows: list[list[tuple[str, str]]] = []
         self._offset = 0
-        self._tail = ""
-        self._columns = 0
+        self._inline = False
+
+    _BLOCK = re.compile(r"(?m)^(?: {4}| {0,3}(?:[`~#>|*+-](?:[^*]|$)|\d+[.)]\s))|\|.*\|")
+    _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+
+    @classmethod
+    def _stable_end(cls, text: str) -> int:
+        """只在围栏外的空行处提交稳定段，未闭合代码块里的空行属于源码。"""
+        fence = ""
+        offset = end = 0
+        for line in text.splitlines(keepends=True):
+            if not line.endswith("\n"):
+                break
+            offset += len(line)
+            marker = cls._FENCE.match(line.rstrip("\r\n"))
+            if marker:
+                if not fence:
+                    fence = marker[1]
+                elif marker[1].startswith(fence) and not marker[2].strip():
+                    fence = ""
+            if not fence and not line.strip():
+                end = offset
+        return end
 
     def rows_at_width(self, width: int) -> list[list[tuple[str, str]]]:
-        from .markdown_view import render_markdown_fragments
-        from .output_styles import output_style
-        from .text import clean_text
+        from .markdown_view import render_markdown_fragments, stream_inline
 
-        if len(self.text) <= self.MARKDOWN_PREVIEW_CHARS:
-            fragments = render_markdown_fragments(self.text or " ", color=self.color, palette=self.palette)
-            return _fragment_rows([*fragments, ("", "\n\n")], width)
         if self._width != width:
             self._width = width
             self._reset_rows()
-        style = output_style("text", self.palette, color=self.color)
-        # ANSI 序列可能跨增量或行边界。出现时净化完整草稿，分块仍不解释命令。
-        if "\x1b" in self.text:
-            clean = clean_text(self.text.replace("\r\n", "\n").replace("\r", "\n"))
-            return _fragment_rows([(style, clean + "\n\n")], width)
+
+        def markdown(source: str):
+            fragments = render_markdown_fragments(source or " ", color=self.color, palette=self.palette)
+            return _fragment_rows([*fragments, ("", "\n\n")], width)
+
+        if len(self.text) <= self.MARKDOWN_PREVIEW_CHARS:
+            return markdown(self.text)
         end = len(self.text) - int(self.text.endswith("\r"))
-        new_text = self.text[self._offset:end].replace("\r\n", "\n").replace("\r", "\n")
-        for char in clean_text(new_text):
-            cells = get_cwidth(char)
-            if char == "\n" or self._tail and cells > 0 and self._columns + cells > width:
-                self._rows.append([(style, self._tail)])
-                self._tail = ""
-                self._columns = 0
-            if char != "\n":
-                self._tail += char
-                self._columns += cells
-        self._offset = end
-        rows = self._rows.copy()
-        if self._tail:
-            rows.append([(style, self._tail)])
-        rows.append([])
-        return rows
+        tail = self.text[self._offset:end]
+        stable = self._stable_end(tail)
+        if stable:
+            self._rows.extend(markdown(tail[:stable]))
+            self._offset += stable
+            self._inline = False
+            tail = tail[stable:]
+        if not tail:
+            return [*self._rows, []] if self._inline else self._rows.copy()
+        if self._BLOCK.search(tail) or not self._inline and len(tail) <= self.MARKDOWN_PREVIEW_CHARS:
+            return self._rows + markdown(tail)
+        # 极长普通段落复用物理行，仅重排最后一行。最终稿仍统一解析跨行格式。
+        self._inline = True
+        for line in tail.splitlines(keepends=True):
+            value = line.rstrip("\r\n")
+            render = stream_inline if len(value) <= 2048 else stream_inline.__wrapped__
+            rows = _wrap_physical_line(list(render(value, self.color, self.palette)), width)
+            if not line.endswith(("\n", "\r")):
+                return [*self._rows, *rows, []]
+            self._rows.extend(rows)
+            self._offset += len(line)
+        return [*self._rows, []]
 
 
 def _fragment_rows(fragments: list[tuple[str, str]], width: int) -> list[list[tuple[str, str]]]:

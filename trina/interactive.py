@@ -145,7 +145,8 @@ class Console:
         from .subworkers import Subworkers
         self.subworkers = Subworkers(self._subworker_summary, on_finished=self._background_notice)
         from .team_console import TeamConsole
-        self.team = TeamConsole(lambda text: self._emit(text, prefix="团队"))
+        self.team = TeamConsole(lambda text: self._emit(text, prefix="团队"),
+                                lambda: self._enhanced_input and self._enhanced_input.app.invalidate())
 
     # ------------------------------------------------------------------ 输出
     def _display(self, text: str) -> None:
@@ -156,7 +157,7 @@ class Console:
         self._display(render_message(message, label=prefix, color=self.color, palette=self._output_palette) if message else "")
 
     def _page(self, title: str, *, rows=(), sections=(), footer: str = "",
-              actions=(), diff: bool = False) -> str | None:
+              actions=(), diff: bool = False, live=None) -> str | None:
         """仅在命令处理线程里接管终端。普通输入与重定向始终输出文本。"""
         if self._enhanced_input is None:
             self._display(render_panel(title, rows=list(rows), sections=list(sections),
@@ -164,7 +165,24 @@ class Console:
             return None
         from .console_panels import show_page
         return show_page(title, rows=rows, sections=sections, footer=footer, actions=actions,
-                         diff=diff, plain=self._plain or not self.color, theme=self.config.ui.output_palette)
+                         diff=diff, plain=self._plain or not self.color, theme=self.config.ui.output_palette, live=live)
+
+    def _team_panel(self, task_id: str = "") -> None:
+        """从常驻行或 Alt+A 看同一团队。实时页只读取控制台快照。"""
+        def content():
+            text = self.team.live_text(task_id)
+            if not task_id:
+                _, workers = self.subworkers.monitor_rows()
+                if workers:
+                    lines = [f"{row['id']} · {STATUS_LABELS.get(row['status'], row['status'])} · "
+                             f"{row.get('error') or row['goal']}" for row in workers]
+                    text += "\n\n## 后台 Worker · /jobs\n" + clean_text("\n".join(lines))
+            return text
+
+        title = "团队进度" + (f" · {task_id}" if task_id else "")
+        actions = [("all", "查看全部")] if task_id else []
+        if self._page(title, live=content, actions=actions) == "all":
+            self._team_panel()
 
     def _session_emit(self, message: str) -> None:
         pending = self.session.pending
@@ -331,13 +349,23 @@ class Console:
         self._requested_action = None
         self._live_action_hint = ""
 
+    def _command_record(self, run_id: str, evidence_id: str, digest: str) -> tuple[str, str]:
+        from .command_output import read_command_record
+        chat = self.chat
+        if chat is None or chat.run_id != run_id:
+            raise ValueError("记录不属于当前对话")
+        if {"stdout", "stderr"}.intersection(k.lower() for k in self.config.audit.redact_keys):
+            raise ValueError("本次输出已按审计设置隐藏")
+        return read_command_record(chat.workspace, evidence_id, digest)
+
     def _on_runtime_event(self, event: RuntimeEvent, *, replayed: bool = False) -> None:
         from .event_view import EventTranscript
         if event.kind in {"user.message", "assistant.message"}:
             with self._lock:
                 self._btw_context.observe(event)
         if self._event_transcript is None:
-            self._event_transcript = EventTranscript(self._display, editor=self._enhanced_input, color=self.color, palette=self._output_palette)
+            self._event_transcript = EventTranscript(self._display, editor=self._enhanced_input, color=self.color,
+                                                     palette=self._output_palette, record_loader=self._command_record)
         if replayed:
             self._event_transcript.consume(event)
             return
@@ -475,7 +503,8 @@ class Console:
                 context=self._footer_context, activity_detail=lambda: self._live_action_hint,
                 output_palette=getattr(self.config.ui, "output_palette", "trina"), cancel_wait=self._cancel_console_wait,
                 command_icons=lambda: self.config.ui.command_icons,
-                tasks=self._todo_view,
+                tasks=self._todo_view, tool_activity="concise",
+                team_rows=lambda: self.team.dock(), team_panel=self._team_panel,
                 pending_draft=self._pending_draft_number,
                 pop_draft=self._pop_latest_draft,
             )
@@ -553,7 +582,7 @@ class Console:
             return "background_wait", f"等待 {count} 项后台任务 · Esc 退出等待", elapsed
         if not self.session.running:
             if self.team.running:
-                return "background", "团队运行中 · /team status", 0
+                return "background", self.team.badge + " · Alt+A 查看团队", 0
             worker_badge = self.subworkers.badge if self.subworkers.running else ""
             if self.chat is not None:
                 jobs = self.chat.ctx.extra.get("background_jobs")
@@ -877,6 +906,8 @@ class Console:
                     "model", "thinking", "provider", "settings", "pause", "continue", "stop", "resume",
                 }:
                     self._cmd_subworker(args)
+                elif args == ["status"] and self._enhanced_input is not None:
+                    self._team_panel()
                 elif args[:1] == ["status"] and self._enhanced_input is not None:
                     while True:
                         body = self.team.status_text(self.config, args[1:])

@@ -405,6 +405,8 @@ class OpenAICompatBackend(LLMBackend):
         parts: list[str] = []
         reasoning_parts: list[str] = []
         tool_parts: dict[int, dict[str, str]] = {}
+        after_tools = 0
+        check_boundary = False
         usage_raw: dict[str, Any] = {}
         terminal = False
         terminal_error = ""
@@ -442,6 +444,14 @@ class OpenAICompatBackend(LLMBackend):
                     deltas, ended, error, nested_usage, tool_deltas = _decode_stream_event(
                         self.config.api, event_name, data,
                     )
+                    # 同一个 SSE 对象中的字段没有先后关系。只在下一段正文到达时
+                    # 检查连续、完整的调用，避免每个 token 都解析一遍参数。
+                    if check_boundary and any(kind == "text_delta" for kind, _ in deltas):
+                        if sorted(tool_parts) == list(range(len(tool_parts))) and _tool_call_stream_complete(tool_parts):
+                            after_tools = len(tool_parts)
+                        check_boundary = False
+                    if tool_deltas:
+                        check_boundary = True
                     for chunk in tool_deltas:
                         _accumulate_tool_call(tool_parts, chunk)
                     if on_event is not None and len(tool_parts) > 1:
@@ -479,7 +489,8 @@ class OpenAICompatBackend(LLMBackend):
                         elif kind == "thinking_delta":
                             reasoning_parts.append(delta)
                         if on_event is not None and delta:
-                            on_event(LLMStreamEvent(kind, delta=delta))
+                            on_event(LLMStreamEvent(kind, delta=delta,
+                                                    after_tools=after_tools if kind == "text_delta" else 0))
                     if terminal_error:
                         break
                     if terminal and self.config.api != "chat":

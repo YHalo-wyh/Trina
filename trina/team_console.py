@@ -9,11 +9,25 @@ from typing import Callable
 
 from .config import TrinaConfig
 from .team import CodeTeam
+from .team_board import ACTIVE
+from .text import clean_text
+
+
+_STATUS = {"pending": "等依赖", "ready": "待执行", "running": "执行中", "submitted": "已提交",
+           "reviewing": "验收中", "accepted": "通过", "changes_requested": "需返工",
+           "failed": "失败", "blocked": "阻塞", "cancelled": "已取消"}
+_ROLE = {"write": "编写", "explore": "调研", "review": "复核"}
 
 
 class TeamConsole:
-    def __init__(self, emit: Callable[[str], None]):
+    def __init__(self, emit: Callable[[str], None], invalidate: Callable[[], None] | None = None):
         self.emit = emit
+        self._invalidate = invalidate or (lambda: None)
+        self._lock = threading.RLock()
+        self._tasks: list[dict] = []
+        self._tools: dict[str, str] = {}
+        self._done = False
+        self._delivery = ""
         self.enabled = False
         self.check: list[str] = []
         self.team: CodeTeam | None = None
@@ -27,7 +41,9 @@ class TeamConsole:
     @property
     def badge(self) -> str:
         if self.running:
-            return "团队运行中"
+            tasks = self._tasks
+            count = sum(t["status"] == "accepted" for t in tasks)
+            return f"团队 {count}/{len(tasks)} 通过" if tasks else "团队规划中"
         return "团队模式" if self.enabled else ""
 
     def close(self) -> None:
@@ -42,6 +58,62 @@ class TeamConsole:
         self.check = []
         if not self.running:
             self.team = None
+            self._tasks = []
+            self._tools.clear()
+            self._delivery = ""
+
+    def _dispatch(self, tasks: list[dict]) -> None:
+        """派发线程提供已提交的同批快照，绘制时不再查询 SQLite。"""
+        with self._lock:
+            self._tasks = tasks
+            self._tools = {t["owner"]: self._tools.get(t["owner"], "")
+                           for t in tasks if t["status"] in ACTIVE}
+        self._invalidate()
+
+    def _activity(self, owner: str, tool: str) -> None:
+        with self._lock:
+            if owner not in self._tools:
+                return
+            self._tools[owner] = tool
+        self._invalidate()
+
+    def dock(self) -> list[tuple[str, str]]:
+        if not self.running or self._done:
+            return []
+        with self._lock:
+            tasks = self._tasks
+            active = [t for t in tasks if t["status"] in ACTIVE]
+            rows = [("", f"Alt+A  {self.badge} · {len(active)} 运行中")]
+            for t in active[:3]:
+                action = self._tools.get(t["owner"]) or _STATUS[t["status"]]
+                rows.append((t["id"], f"  {_ROLE[t['role']]} · {t['id']} · {action}  {t['goal']}"))
+            return rows
+
+    def live_text(self, task_id: str = "") -> str:
+        with self._lock:
+            if not self._tasks:
+                return self._delivery or ("正在生成计划" if self.running and not self._done else "暂无任务记录")
+            passed = sum(t["status"] == "accepted" for t in self._tasks)
+            lines = [f"{self.team.run_id} · 已通过 {passed}/{len(self._tasks)}", ""] if self.team else []
+            for task in self._tasks:
+                if task_id and task["id"] != task_id:
+                    continue
+                role = task["role"] if task["status"] == "reviewing" else task["kind"]
+                tool = self._tools.get(task.get("owner", ""))
+                lines.append(f"## {task['id']} · {_ROLE[role]} · {_STATUS[task['status']]}"
+                             + (f" · {tool}" if tool else ""))
+                lines.append(task["goal"])
+                for label, key in (("依赖", "needs"), ("写入", "files")):
+                    if task.get(key):
+                        lines.append(label + "  " + "、".join(task[key]))
+                for label, value in (("交付", task["result"].get("summary")), ("反馈", task["feedback"]),
+                                     ("验收", task.get("receipt", {}).get("summary"))):
+                    if value:
+                        lines.append(f"{label}  {value}")
+                lines.append("")
+            if self._delivery:
+                lines.append(self._delivery)
+            return clean_text("\n".join(lines).rstrip())
 
     def _current(self) -> CodeTeam:
         if not self.team:
@@ -49,22 +121,21 @@ class TeamConsole:
         return self.team
 
     @staticmethod
-    def render(state: dict) -> str:
+    def render(state: dict, *, brief: bool = False) -> str:
         tasks = state["tasks"]
         count = sum(t["status"] == "accepted" for t in tasks)
-        labels = {"pending": "等依赖", "ready": "待执行", "running": "执行中", "submitted": "已提交",
-                  "reviewing": "验收中", "accepted": "通过", "changes_requested": "需返工",
-                  "failed": "失败", "blocked": "阻塞", "cancelled": "已取消"}
         lines = [f"{state['run_id']} · {state['mode']} · 已通过 {count}/{len(tasks)}"]
         for task in tasks:
             status = task["status"]
             note = task["feedback"] or task["result"].get("summary") or task["goal"]
-            lines.append(f"{task['id']} · {labels.get(status, status)} · {note[:500]}")
+            if brief and len(note) > 240:
+                note = note[:140] + " … " + note[-80:] + "（/team status 查看全文）"
+            lines.append(f"{task['id']} · {_STATUS.get(status, status)} · {note}")
         if state.get("patch"):
             lines.extend([f"集成提交 {state['head']}", f"补丁 {state['patch']}"])
         if any(t["status"] in ("changes_requested", "failed", "cancelled") for t in tasks):
             lines.append("用 /team retry <任务名> 重新执行")
-        return "\n".join(lines)
+        return clean_text("\n".join(lines))
 
     def status_text(self, config: TrinaConfig, rest: list[str]) -> str:
         if len(rest) > 1:
@@ -106,6 +177,8 @@ class TeamConsole:
                 team.board.control(rest[0])
             else:
                 team.cancel()
+            if self._tasks:
+                self._dispatch(team.status()["tasks"])
             self.emit("已取消 " + (rest[0] if rest else team.run_id))
             return
         if busy or self.running:
@@ -154,13 +227,25 @@ class TeamConsole:
     def _start(self, team: CodeTeam, run: Callable[[], dict]) -> None:
         def execute() -> None:
             try:
-                message = self.render(run())
+                state = run()
+                if state.get("patch"):
+                    self._delivery = f"集成提交 {state['head']}\n补丁 {state['patch']}"
+                self._dispatch(state["tasks"])
+                message = self.render(state, brief=True)
             except Exception as exc:
-                message = f"{team.run_id} · {exc}"
+                self._delivery = message = clean_text(f"{team.run_id} · {exc}")
+            finally:
+                self._done = True
             if not self._closed:
                 self.emit(message)
 
         self.team = team
+        self._tasks = []
+        self._tools.clear()
+        self._done = False
+        self._delivery = ""
+        team.on_dispatch = self._dispatch
+        team.on_activity = self._activity
         self.thread = threading.Thread(target=execute, name=team.run_id, daemon=True)
         self.emit(f"{team.run_id} · 已启动 · /team status 查看进度")
         self.thread.start()

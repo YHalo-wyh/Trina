@@ -224,8 +224,10 @@ class TerminalExec(Tool):
             cwd=str(directory),
         )
         error = call.error or (f"退出码 {call.code}" if call.code not in (0, None) else "")
-        output = (call.stdout or "")[-12_000:]
-        stderr = (call.stderr or "")[-4_000:]
+        from ..command_output import command_excerpt
+        stdout_size, stderr_size = len(call.stdout or ""), len(call.stderr or "")
+        output = command_excerpt(call.stdout or "", 12_000)
+        stderr = command_excerpt(call.stderr or "", 4_000)
         hints = []
         if call.timed_out:
             hints = [
@@ -243,6 +245,7 @@ class TerminalExec(Tool):
         transcript = json.dumps({"argv": argv, "cwd": actual_cwd, "exit_code": call.code,
                                  "stdout": call.stdout, "stderr": call.stderr}, ensure_ascii=False)
         artifact = ctx.save_artifact(evidence_id + ".json", transcript)
+        digest = _digest(transcript)
         verifier_facts, verifier_metadata = _authority_verifier_facts(
             argv, call.stdout or "", call.stderr or "", exit_code=call.code, evidence_id=evidence_id,
         )
@@ -285,10 +288,14 @@ class TerminalExec(Tool):
             error=error,
             command=call.command,
             data=result_data,
-            evidence=[{"id": evidence_id, "kind": "command", "path": str(artifact), "sha256": _digest(transcript),
+            artifact_ref=str(artifact),
+            truncated=stdout_size > len(output) or stderr_size > len(stderr),
+            evidence=[{"id": evidence_id, "kind": "command", "path": str(artifact), "sha256": digest,
                        "exit_code": call.code, "target": target, "successful": call.ok}],
             facts=verifier_facts,
-            metadata=verifier_metadata,
+            metadata={**verifier_metadata, "command_output": {
+                "stdout_chars": stdout_size, "stderr_chars": stderr_size, "sha256": digest,
+            }},
             key_findings=key_findings,
             next_hints=hints,
         )

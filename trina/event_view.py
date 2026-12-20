@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import threading
 from collections import Counter, OrderedDict
 from dataclasses import dataclass
@@ -28,9 +29,12 @@ class _OutputPreview:
     head: str = ""
     tail: str = ""
     length: int = 0
+    retained: str | None = ""
 
     def append(self, text: str) -> None:
         self.length += len(text)
+        if self.retained is not None:
+            self.retained = self.retained + text if self.length <= 65_536 else None
         self.head += text[:_OUTPUT_HEAD_CHARS - len(self.head)]
         self.tail = (self.tail + text[-_OUTPUT_TAIL_CHARS:])[-_OUTPUT_TAIL_CHARS:]
 
@@ -51,9 +55,11 @@ class _OutputPreview:
 class EventTranscript:
     """call_id 定位工具窗口，消息增量保留在主内容区，不解析日志猜测状态。"""
 
-    def __init__(self, output: Callable[[str], None], *, editor: Any = None, color: bool = False, palette="trina"):
+    def __init__(self, output: Callable[[str], None], *, editor: Any = None, color: bool = False, palette="trina",
+                 record_loader: Callable[[str, str, str], tuple[str, str]] | None = None):
         self.output, self.editor, self.color = output, editor, color
         self.palette = palette
+        self.record_loader = record_loader
         self.calls: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self.cursor: dict[str, int] = {}
         self._model_errors: OrderedDict[tuple[str, str], None] = OrderedDict()
@@ -197,6 +203,10 @@ class EventTranscript:
                 if stderr:
                     row["stderr"] = _OutputPreview()
                     row["stderr"].append(str(stderr))
+                meta = (payload.get("metadata") or {}).get("command_output") or {}
+                if tool in {"terminal_exec", "shell"} and isinstance(meta, dict) and meta.get("sha256"):
+                    row["record_key"] = (event.run_id, str(data.get("evidence_id", "")), str(meta["sha256"]))
+                row["truncated"] = bool(payload.get("truncated"))
                 row.update(status=payload.get("status", "failed"), error=payload.get("error", ""),
                            duration=float(payload.get("duration") or 0), command=payload.get("command", "") or "",
                            tool=payload.get("tool", row["tool"]),
@@ -228,7 +238,9 @@ class EventTranscript:
         stderr, clipped_stderr = row["stderr"].display()
         snapshot = {**row, "output": output, "stderr": stderr}
         artifact = snapshot.pop("artifact_ref", None)
-        if clipped_output or clipped_stderr:
+        key = snapshot.pop("record_key", None)
+        truncated = snapshot.pop("truncated", False)
+        if clipped_output or clipped_stderr or truncated:
             snapshot["record"] = f"记录  {artifact}" if artifact else "查看运行事件的 JSON 记录"
         if self.editor is None:
             self.output(render_tool_call(**snapshot, color=self.color, palette=self.palette))
@@ -240,13 +252,57 @@ class EventTranscript:
         name = public_tool_name(row["tool"])
         raw = (f"{name} · {row['status']}\n{visible_input}\n{output}\n{stderr}\n"
                f"{row.get('error', '')}\n{snapshot.get('record', '')}")
+        retained = row["output"].retained, row["stderr"].retained
+        loader = self.record_loader
+
+        def log_text() -> tuple[str, str]:
+            """仅在用户打开阅读页时读磁盘，失败时明确标出回退范围。"""
+            from .text import clean_text
+            note = ""
+            stdout, errors = retained
+            partial = truncated or stdout is None or errors is None
+            if partial and key and loader:
+                try:
+                    stdout, errors = loader(*key)
+                    partial = False
+                except (OSError, ValueError, RecursionError) as exc:
+                    note = str(exc) if isinstance(exc, ValueError) else "无法读取本地记录"
+            if partial:
+                note = " · ".join(filter(None, ("仅显示保留部分", note, artifact)))
+            body = "\n".join(filter(None, (note, str(visible_input) if visible_input else "",
+                                         stdout if stdout is not None else output,
+                                         errors if errors is not None else stderr, snapshot.get("error"))))
+            return clean_text(name + (" · 部分输出" if partial else " · 工具输出")), clean_text(body)
+
+        def summary(width: int) -> str | None:
+            from .console_state import _fit_cells
+            from .ui_theme import ascii_mode
+            if card.activity == "detailed" or not card.compactable or card.expanded:
+                return None
+            card.foldable = True
+            if card.activity == "hidden":
+                return ""
+            if isinstance(visible_input, dict):
+                subject = next((visible_input[k] for k in ("path", "paths", "pattern", "query", "action")
+                                if visible_input.get(k)), "")
+            else:
+                subject = shlex.join(visible_input) if isinstance(visible_input, (list, tuple)) else visible_input
+            if not subject:
+                subject = output.split("\n", 1)[0]
+            elif output and "\n" not in output.rstrip("\n") and len(output) <= 100:
+                subject = f"{subject}  {output.rstrip()}"
+            simple = ascii_mode(self.palette)
+            icon = ("+" if simple else "✓") if snapshot["status"] == "completed" else ("..." if simple else "⋯")
+            duration = f"  {snapshot['duration']:.1f}s" if snapshot.get("duration") else ""
+            hint = "  已复制保留输出" if card.copied else "  F3 展开"
+            return _fit_cells(f"{icon} {name}{duration}{hint}  {subject}", width)
 
         def display(width: int) -> dict[str, Any]:
             from .ui_theme import ascii_mode
             shown = dict(snapshot)
             simple = ascii_mode(self.palette)
             separator, dots = (" | ", "...") if simple else (" · ", "…")
-            card.foldable = False
+            card.foldable = card.compactable and card.activity != "detailed"
             for field, clipped in (("output", clipped_output), ("stderr", clipped_stderr)):
                 lines = [line for source in _clean_tool_text(shown[field]).splitlines()
                          for line in _wrap_tool_line(source, max(16, width - 4))]
@@ -264,12 +320,26 @@ class EventTranscript:
                 hints.append("F3 收起" if card.expanded else expand)
             if card.copied or card.foldable:
                 hints.append("已复制保留输出" if card.copied else "F4 复制")
+            if snapshot.get("record"):
+                hints.append("F5 查看记录")
             shown["record"] = "\n".join(filter(None, (snapshot.get("record", ""), separator.join(hints))))
             return shown
 
-        card = ResponsiveText(raw, lambda width: str(render_tool_call(
-            **display(width), color=self.color, width=width, palette=self.palette)),
-            lambda width: render_tool_call_fragments(**display(width), color=self.color, width=width, palette=self.palette))
+        def render(width: int) -> str:
+            line = summary(width)
+            return line if line is not None else str(render_tool_call(
+                **display(width), color=self.color, width=width, palette=self.palette))
+
+        def fragments(width: int):
+            line = summary(width)
+            if line is not None:
+                return [("class:dim" if self.color else "", line)] if line else []
+            return render_tool_call_fragments(**display(width), color=self.color, width=width, palette=self.palette)
+
+        card = ResponsiveText(raw, render, fragments)
+        card.log_text = log_text
+        card.activity = "detailed"
+        card.compactable = snapshot["status"] in {"running", "requested", "completed"}
         card.expanded = False
         card.copied = False
         self.editor.update_tool(call_id, card)

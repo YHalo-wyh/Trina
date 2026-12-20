@@ -262,6 +262,14 @@ class EventTests(unittest.TestCase):
         self.assertFalse(errors, errors)
         outputs = [event for event in self.bus.replay() if event.kind == "tool.output"]
         self.assertTrue(any(event.payload.get("stream") == "stderr" for event in outputs))
+        from trina.command_output import read_command_record
+        finished = self.bus.replay(kinds=("tool.finished",))[-1].payload
+        key = finished["data"]["evidence_id"]
+        self.assertEqual(Path(finished["artifact_ref"]), ctx.workspace / (key + ".json"))
+        stdout, stderr = read_command_record(ctx.workspace, key, finished["metadata"]["command_output"]["sha256"])
+        self.assertIn("FIRST", stdout)
+        self.assertIn("LAST", stdout)
+        self.assertIn("ERR", stderr)
 
     def test_foreground_and_background_tool_outputs_decode_windows_code_page(self):
         from unittest.mock import patch

@@ -221,6 +221,8 @@ class LLMStreamEvent:
     delay: float = 0.0
     max_attempts: int = 0
     tool_call: ToolCall | None = None
+    # 正文到达时已完整收到的前序原生调用数。只影响排版。
+    after_tools: int = 0
 
 
 StreamCallback = Callable[[LLMStreamEvent], None]

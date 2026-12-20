@@ -277,7 +277,15 @@ def _compact_value(value: Any, *, max_chars: int, depth: int = 0) -> tuple[Any, 
                 child_limit = max(child_limit, max_chars - 160)
             elif field_name in {"text", "stdout", "stderr", "content", "source"}:
                 child_limit = max(child_limit, min(1800, max_chars - 160))
-            compact, cut = _compact_value(item, max_chars=child_limit, depth=depth + 1)
+            if (depth == 0 and field_name in {"stdout", "stderr"} and isinstance(item, str)
+                    and str(value.get("evidence_id", "")).startswith("cmd-")):
+                from ..command_output import command_excerpt
+                other = value.get("stderr" if field_name == "stdout" else "stdout")
+                if isinstance(other, str) and other:
+                    child_limit -= min(len(other), child_limit // 2)
+                compact, cut = command_excerpt(item, child_limit), len(item) > child_limit
+            else:
+                compact, cut = _compact_value(item, max_chars=child_limit, depth=depth + 1)
             output[str(key)] = compact
             truncated = truncated or cut
         if len(value) > 24:

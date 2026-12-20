@@ -78,6 +78,41 @@ class BoardTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.board.create([writer("a")], "head", check=[])
 
+    def test_dispatch_fills_free_slots_with_one_consistent_snapshot(self):
+        self.setup_plan([writer("a"), writer("overlap", files=["A.py"]), writer("b"),
+                         writer("c", needs=["b"]), explore("read1"), explore("read2"), explore("read3")])
+        claims, tasks = self.board.claim_batch(4)
+        self.assertEqual({t["id"] for t in claims}, {"a", "b", "read1", "read2"})
+        self.assertEqual(len({t["owner"] for t in claims}), 4)
+        self.assertEqual(tasks, self.board.snapshot()["tasks"])
+        self.assertIsNone(self.board.claim())
+        self.board.submit(claims[0], {"summary": "完成", "patch_sha256": "digest"})
+        review, _ = self.board.claim_batch(4)
+        self.assertEqual([t["role"] for t in review], ["review"])
+        with self.assertRaises(ValueError):
+            self.board.claim_batch(0)
+
+    def test_active_dock_and_unabridged_result(self):
+        from trina.team_console import TeamConsole
+        import threading
+        self.setup_plan([explore("read1"), explore("read2")])
+        team = TeamConsole(lambda _: None)
+        team.thread = threading.current_thread()
+        claims, tasks = self.board.claim_batch(2)
+        team._dispatch(tasks)
+        team._activity("expired", "stale")
+        team._activity(claims[0]["owner"], "read")
+        self.assertEqual(len(team.dock()), 3)
+        self.assertIn(" · read ", team.dock()[1][1])
+        self.assertNotIn("stale", team.live_text())
+        self.assertNotIn("read2", team.live_text("read1"))
+        self.board.submit(claims[0], {"summary": "x" * 600 + "最后的证据"})
+        state = self.board.snapshot()
+        team._dispatch(state["tasks"])
+        self.assertIn("最后的证据", team.live_text("read1"))
+        self.assertIn("x" * 600, team.render(state))
+        self.assertIn("/team status", team.render(state, brief=True))
+
     def test_atomic_claim_critical_path_slots_and_file_reservation(self):
         self.setup_plan([writer("a"), writer("b"), writer("c", needs=["b"], weight=8),
                          writer("d", files=["B.py"]), explore("read1"), explore("read2"), explore("read3")])

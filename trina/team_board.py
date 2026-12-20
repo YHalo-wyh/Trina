@@ -114,13 +114,18 @@ class TeamBoard:
                     self._save(db, task, status)
 
     def claim(self) -> dict | None:
-        """同一事务内检查资源、绑定依赖及集成版本、签发唯一租约。"""
+        claims, _ = self.claim_batch(1)
+        return claims[0] if claims else None
+
+    def claim_batch(self, capacity: int) -> tuple[list[dict], list[dict]]:
+        """一次事务填充空闲槽位。返回本批租约和同一时点的全板快照。"""
+        if not 1 <= capacity <= MAX_WORKERS:
+            raise ValueError("空闲槽位需要在 1–4 之间")
+        claims = []
         with self._tx() as db:
             run, tasks = self._run(db), self._tasks(db)
             self._refresh(db, tasks)
             busy = [t for t in tasks.values() if t["status"] in ACTIVE]
-            if len(busy) >= run["workers"]:
-                return None
             reserved = [t for t in tasks.values() if t["status"] in (*ACTIVE, "submitted")]
             # 等正在集成的补丁落定。过期补丁仍被拒绝，重新签发写任务并从新基线生成。
             if not reserved and not any(t["status"] == "ready" for t in tasks.values()):
@@ -131,6 +136,8 @@ class TeamBoard:
                     self._save(db, stale, "pending", reason="retry_stale", base=run["head"])
                     self._refresh(db, tasks)
             for task in sorted(tasks.values(), key=lambda t: (t["status"] != "submitted", -t["priority"])):
+                if len(busy) >= run["workers"] or len(claims) >= capacity:
+                    break
                 if task["status"] not in ("submitted", "ready"):
                     continue
                 review = task["status"] == "submitted"
@@ -147,8 +154,11 @@ class TeamBoard:
                     task.update(attempt=task["attempt"] + 1, base=run["head"], writer=owner,
                                 deps={n: tasks[n]["rev"] for n in task["needs"]})
                 self._save(db, task, "reviewing" if review else "running", owner=owner, base=run["head"])
-                return task
-        return None
+                busy.append(task)
+                if not review:
+                    reserved.append(task)
+                claims.append(dict(task))
+        return claims, list(tasks.values())
 
     def _owned(self, db: sqlite3.Connection, claim: dict) -> dict:
         row = db.execute("SELECT data FROM tasks WHERE run=? AND name=? AND rev=?",

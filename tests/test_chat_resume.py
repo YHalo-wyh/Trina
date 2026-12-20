@@ -297,6 +297,51 @@ class ChatResumeTests(unittest.TestCase):
                 finally:
                     chat.close()
 
+    def test_streamed_notes_follow_their_native_call_boundaries_once(self):
+        from trina.event_view import EventTranscript
+        from trina.llm import LLMStreamEvent
+        from trina.llm.base import ToolCall
+        from trina.tools import build_registry
+
+        for parallelism in (1, 2):
+            requests, live = [], []
+            def complete(messages, *, on_event, **kwargs):
+                requests.append(copy.deepcopy(messages))
+                if len(requests) > 1:
+                    return LLMResponse(text="检查结束。")
+                notes = ["先看第一份。", "然后看第二份。", "两份都已列出。"]
+                for index, note in enumerate(notes):
+                    on_event(LLMStreamEvent("text_delta", delta=note, after_tools=index))
+                calls = [ToolCall(f"read-{i}", "read", json.dumps({"path": f"{i}.py", "root": "run"}))
+                         for i in (1, 2)]
+                return LLMResponse(text="".join(notes), tool_calls=calls)
+
+            backend = self.backend()
+            backend.complete_messages = complete
+            config = self.config.with_overrides(llm__tool_protocol="native", llm__tool_parallelism=parallelism)
+            chat = ChatAgent(config, registry=build_registry(["workspace"]), backend=backend,
+                             on_event=EventTranscript(live.append).consume)
+            try:
+                for i in (1, 2):
+                    (chat.workspace / f"{i}.py").write_text(f"sample = {i}", encoding="utf-8")
+                self.assertEqual(chat.ask("检查两份代码文件"), "检查结束。")
+                text = "\n".join(live)
+                for note in ("先看第一份。", "然后看第二份。", "两份都已列出。"):
+                    self.assertEqual(text.count(note), 1, text)
+                self.assertLess(text.index("先看第一份。"), text.index("sample = 1"))
+                if parallelism == 1:
+                    self.assertLess(text.index("sample = 1"), text.index("然后看第二份。"))
+                self.assertLess(text.index("然后看第二份。"), text.index("sample = 2"))
+                self.assertLess(text.index("sample = 2"), text.index("两份都已列出。"))
+                self.assertEqual(len(requests), 2)
+                replayed = []
+                view = EventTranscript(replayed.append)
+                for event in chat.events.replay():
+                    view.consume(event)
+                self.assertEqual(live, replayed)
+            finally:
+                chat.close()
+
     def test_four_silent_rounds_prompt_next_request_without_an_extra_call(self):
         from trina.brain.prompts import CHAT_TOOL_PROGRESS
         from trina.event_view import EventTranscript

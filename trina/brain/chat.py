@@ -257,9 +257,21 @@ class ChatAgent:
         terminal_reply = ""
         completion_reply = ""
         silent_rounds = 0
+        notes_after: dict[int, str] = {}
+        positions: dict[str, int] = {}
+
+        def show_note(position: int) -> None:
+            note = notes_after.pop(position, "")
+            if note:
+                self._message_id = uuid.uuid4().hex
+                self._visible_prefix = ""
+                self.history.append({"role": "assistant", "content": note})
+                self._visible_update(note, True)
 
         def request(step, round_index):
             nonlocal terminal_reply, provisional_title, silent_rounds
+            notes_after.clear()
+            positions.clear()
             if self.stop_event is not None and self.stop_event.is_set():
                 terminal_reply = "（已按你的要求停止）"
                 return None
@@ -295,7 +307,16 @@ class ChatAgent:
                 calls = response.tool_calls
                 if not (self._native_tools_enabled() and len(calls) == 1 and calls[0].name == FINISH_TOOL_NAME):
                     # 非流式返回同样要过滤协议片段，收尾时不能把已隐藏的动作重新写回屏幕。
+                    pending = self._pending_stream
                     note = _VisibleStream.public_note(reply)
+                    if pending and pending.after and calls:
+                        segments = pending.after
+                        # 仅在最终文本、分片和调用顺序一致时拆分。模型消息本身保持原样。
+                        if (max(segments) <= len(calls)
+                                and (pending.text + "".join(segments.values())).strip() == reply.strip()):
+                            note = _VisibleStream.public_note(pending.text)
+                            positions.update((call.id, i) for i, call in enumerate(calls, 1))
+                            notes_after.update((i, _VisibleStream.public_note(text)) for i, text in segments.items())
                     if note:
                         self.history.append({"role": "assistant", "content": note})
                         self._finish_stream(note)
@@ -346,6 +367,7 @@ class ChatAgent:
             """先提交独立读取，结果仍在主线程按原 Tool Call 顺序归并。"""
             nonlocal completion_reply
             del response, llm_seconds
+            show_note(positions.get(call_id, 0) - 1)
             self.history.append({"role": "assistant", "content": json.dumps(action, ensure_ascii=False)})
             pending = self._run_action(action, step, defer=True, provider_call_id=call_id)
             if not callable(pending):
@@ -382,6 +404,7 @@ class ChatAgent:
         def observe(item, outcome, tool_message):
             if not outcome.stop or item.call_id:
                 self.history.append(tool_message)
+            show_note(item.position)
             self.save()
 
         def interrupted():
@@ -1189,19 +1212,20 @@ class _VisibleStream:
         self.mode = "pending"  # pending | visible | hidden
         self.opened = False
         self.displayed = ""
+        self.after: dict[int, str] = {}
 
     @classmethod
     def public_note(cls, text: str) -> str:
         """同一工具轮的说明沿用流式正文的边界判定。"""
         stream = cls(None)
         stream.on_event(LLMStreamEvent("text_delta", delta=text))
-        # 流中先等待左方括号消歧，终稿允许以 Markdown 链接或 [进展] 开头。
-        if text.startswith("[") and "]" in text and not text[1:].lstrip().startswith(("{", "[", '"')):
-            return text[:stream._boundary()].strip()
         return text[:stream._boundary()].strip() if stream.mode == "visible" else ""
 
     def on_event(self, event: LLMStreamEvent) -> None:
         if event.type != "text_delta" or not event.delta:
+            return
+        if count := getattr(event, "after_tools", 0):
+            self.after[count] = self.after.get(count, "") + event.delta
             return
         self.text += event.delta
         if self.mode == "pending":
@@ -1209,10 +1233,19 @@ class _VisibleStream:
             if not stripped:
                 return
             lowered = stripped.lower()
-            if stripped[0] in "{[<" or lowered.startswith(("```json", "```xml", "```dsml")):
+            if stripped.startswith("["):
+                # 等标签闭合再放行，分块到达的动作数组不能先闪出半个协议。
+                label, end, _ = stripped[1:].partition("]")
+                if not end:
+                    return
+                label = label.strip()
+                if not label or label.startswith(("{", "[", '"', "<")) or label in {"true", "false", "null"}:
+                    self.mode = "hidden"
+                    return
+            if stripped[0] in "{<" or lowered.startswith(("```json", "```xml", "```dsml")):
                 self.mode = "hidden"
                 return
-            if stripped.startswith("```") and len(stripped) < 8:
+            if stripped in {"`", "``"} or stripped.startswith("```") and len(stripped) < 8 and "\n" not in stripped:
                 return
             self.mode = "visible"
         if self.mode == "visible" and self.callback is not None:

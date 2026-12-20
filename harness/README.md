@@ -41,6 +41,7 @@ python -m scripts.verify_course_pack
 | pi 底座、批量调用和转向 | `pi_core`、`brain/runtime`、对应入口的回调 | 监听器失败不打断运行。转向时已发出的组收齐结果，跳过的位置不执行。追加消息不得重置预算 | [复验步骤](pi-runtime.md) · [0061](../ADR/0061-pi-runtime-boundaries.md) |
 | 事件回放与断点续读 | `events`、`ToolRegistry`、事件消费者 | 确认前允许重投，确认后从下一条继续。恢复时不重复执行工具 | `tests.test_events` · [事件模型](../docs/EVENTS.md) |
 | 命令、按键、鼠标 | `console_ui`、`interactive`、`console_panels` | 回车打开、Esc 恢复草稿。点查看项不执行写操作 | `tests.test_console_panels` · [0051](../ADR/0051-console-command-routing.md) |
+| 正文、工具记录和团队看板 | `event_view`、`transcript`、`command_output`、`team_console` | 同宽重绘所有卡，展开与复制指向同一次调用。拒绝读入被替换的记录，过期 Worker 回调不覆盖新状态 | `tests.test_console_output`、`tests.test_team.BoardTests` · [0062](../ADR/0062-console-output-and-dispatch.md) |
 | 工具和技能 | `tools/profile`、`skills`、`ToolRegistry` | 当轮装配、项目覆盖、正文截断。下一轮撤下无关项，拒绝越界 | `tests.test_tool_profile`、`tests.test_skills` · [0052](../ADR/0052-tools-and-standard-skills.md) |
 | 计划与调度 | `team_plan`、`team_board` | 关键路径优先、文件预留、依赖解锁。无效图、迟到或取消的认领被拒绝 | `tests.test_team.BoardTests` · [0053](../ADR/0053-coding-task-graph.md)、[0054](../ADR/0054-team-board-and-leases.md) |
 | 协议与角色 | `team_agent`、`tools/team` | 调用 ID 对应回执，传输重试不重复写入。旧内容、重复 ID 和部分交付不得通过 | `tests.test_team_protocol` · [0055](../ADR/0055-worker-tool-protocol.md) |

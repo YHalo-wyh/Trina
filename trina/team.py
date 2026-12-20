@@ -11,7 +11,7 @@ import uuid
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
 from .audit import AuditLog
 from .config import TrinaConfig
@@ -64,6 +64,8 @@ class CodeTeam:
         self.board = TeamBoard(path, self.run_id)
         self._paused = threading.Event()
         self._cancelled = threading.Event()
+        self.on_dispatch: Callable[[list[dict]], None] | None = None
+        self.on_activity: Callable[[str, str], None] | None = None
 
     def pause(self) -> None:
         """控制台退出时停止新认领，现有会话在下一轮交还租约。"""
@@ -136,14 +138,18 @@ class CodeTeam:
         with ThreadPoolExecutor(max_workers=count, thread_name_prefix="code-team") as pool:
             futures = set()
             while not self._paused.is_set() and not self._cancelled.is_set():
-                while len(futures) < count and not self._paused.is_set() and not self._cancelled.is_set():
-                    task = self.board.claim()
-                    if task is None:
-                        break
+                claims, tasks = self.board.claim_batch(count - len(futures))
+                if self.on_dispatch:
+                    try:
+                        self.on_dispatch(tasks)
+                    except Exception as exc:
+                        # 面板异常不能留下已签发却无人执行的租约。
+                        repo.ctx.audit.append("team.display_error", error=type(exc).__name__)
+                for task in claims:
                     futures.add(pool.submit(self._execute, task, state["check"], state["review"], shared))
                 if not futures:
                     # 另一进程可能仍持有租约。等待它交付或到期，再由 claim 原子回收。
-                    if any(t["status"] in ACTIVE for t in self.board.snapshot()["tasks"]):
+                    if any(t["status"] in ACTIVE for t in tasks):
                         time.sleep(1)
                         continue
                     break
@@ -175,6 +181,14 @@ class CodeTeam:
         try:
             with self._context(task["owner"]) as repo:
                 repo.ctx.extra["team_pause"] = self._paused
+                if self.on_activity:
+                    from .tool_names import public_tool_name
+
+                    def activity(event):
+                        tool = public_tool_name(event.payload.get("tool", "")) if event.kind == "tool.started" else ""
+                        self.on_activity(task["owner"], tool)
+
+                    repo.ctx.events.subscribe(activity, kinds=("tool.started", "tool.finished"))
                 self.board.renew(task)
                 is_review = task["role"] == "review"
                 base = task["candidate_base"] if is_review else task["base"]

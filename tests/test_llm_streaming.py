@@ -313,6 +313,21 @@ class StreamingTests(unittest.TestCase):
         self.assertEqual(result.finish_reason, "eof")
         self.assertEqual([event.type for event in events], ["start", "text_delta", "done"])
 
+    def test_sse_tracks_only_completed_calls_before_each_text_block(self):
+        backend = OpenAICompatBackend(LLMConfig(base_url="https://service.example/v1"), key_override="test")
+        events = []
+        parts = [{"content": "先看文件"}, {"tool_calls": [
+            {"index": 0, "id": "call_1", "function": {"name": "read", "arguments": '{"path":'}}]},
+            {"tool_calls": [{"index": 0, "function": {"arguments": '"a.py"}'}}]},
+            {"content": "再看测试"}]
+        body = sse(*({"choices": [{"delta": part}]} for part in parts), "[DONE]")
+        with patch.object(backend._stream_transport, "open",
+                          return_value=nullcontext(_ModelStreamResponse(body, pooled=False))):
+            result = backend.complete_messages([{"role": "user", "content": "test"}], on_event=events.append)
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.text, "先看文件再看测试")
+        self.assertEqual([e.after_tools for e in events if e.type == "text_delta"], [0, 1])
+
     def test_clean_eof_rejects_incomplete_tool_arguments(self):
         backend = OpenAICompatBackend(LLMConfig(base_url="https://service.example/v1"), key_override="test")
         body = sse({"choices": [{"delta": {"tool_calls": [{
