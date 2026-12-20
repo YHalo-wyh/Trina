@@ -159,7 +159,7 @@ APPROVAL_CHOICES = tuple(
 
 
 COMMANDS: tuple[CommandSpec, ...] = (
-    CommandSpec("btw", "会话与模型", "临时问个问题，不写入会话", "btw <问题>", needs_text=True,
+    CommandSpec("btw", "会话与模型", "独立旁问，可追问，不打断主任务", "btw <问题>", needs_text=True,
                 examples=("/btw SQLite WAL 模式怎么强制 checkpoint",), availability="always"),
     CommandSpec("goal", "任务", "查看或设置项目目标", "goal [set <目标>|show|clear]",
                 positional_choices=(ChoiceSpec("show", "查看目标"), ChoiceSpec("set", "设置目标"), ChoiceSpec("clear", "清除目标")),
@@ -637,6 +637,7 @@ class EnhancedConsoleInput:
         self._frame_context = None
         self._frame_tasks = None
         self._task_rows_cache = (None, [])
+        self._btw_preview = ""
         self.usage = usage or (lambda _width, _compact=False: "")
         self.activity = activity or (lambda: ("processing", "运行中", 0) if running() else ("idle", "就绪", 0))
         self.activity_detail = activity_detail or (lambda: "")
@@ -882,26 +883,9 @@ class EnhancedConsoleInput:
         self.scrollbar_control = ScrollbarControl(
             self._scroll_viewport, self._seek_viewport, lambda direction: self._wheel_scroll(direction * 3),
             thumb_style="class:scrollbar.thumb", track_style="class:scrollbar.track",
-            on_press=self._cancel_wheel_scroll,
+            hide_when_fits=True, on_press=self._cancel_wheel_scroll,
         )
         self.scrollbar_window = Window(self.scrollbar_control, width=1, wrap_lines=False, always_hide_cursor=True)
-        # 右侧一列不可见的滚轮接收面：不画字符，只把滚轮交给主界面。
-        from prompt_toolkit.layout.controls import UIControl as _UIControl, UIContent as _UIContent
-        from prompt_toolkit.mouse_events import MouseEventType as _MouseEventType
-
-        wheel_scroll = self._wheel_scroll
-
-        class _WheelControl(_UIControl):
-            def create_content(self, width: int, height: int):
-                return _UIContent([[] for _ in range(max(1, height))])
-
-            def mouse_handler(self, event):
-                if event.event_type == _MouseEventType.SCROLL_UP:
-                    wheel_scroll(3)
-                elif event.event_type == _MouseEventType.SCROLL_DOWN:
-                    wheel_scroll(-3)
-
-        self.wheel_rail = Window(_WheelControl(), width=1, wrap_lines=False, always_hide_cursor=True)
         self.activity_window = Window(FormattedTextControl(self._activity), height=1, wrap_lines=False)
         self.tasks_window = Window(FormattedTextControl(self._tasks), wrap_lines=False,
                                    dont_extend_height=True, height=self._tasks_height)
@@ -924,7 +908,11 @@ class EnhancedConsoleInput:
                     Window(FormattedTextControl(self._update_banner), height=1, wrap_lines=False),
                     Condition(lambda: self._update_notice is not None),
                 ),
-                VSplit([self.output_window, self.wheel_rail]),
+                VSplit([self.output_window, self.scrollbar_window]),
+                ConditionalContainer(
+                    Window(FormattedTextControl(self._btw_line), height=1, wrap_lines=False),
+                    Condition(lambda: bool(self._btw_preview)),
+                ),
                 ConditionalContainer(self.tasks_window, Condition(lambda: self._tasks_height() > 0)),
                 self.activity_window,
                 Window(FormattedTextControl(self._rail), height=1, wrap_lines=False),
@@ -1195,6 +1183,18 @@ class EnhancedConsoleInput:
         if self._follow_latest:
             self.transcript_control.clear_selection()
 
+    def update_btw(self, text: str) -> None:
+        """旁问单独预览，主任务的流式块和输入焦点保持原样。"""
+        self._btw_preview = text[-512:]
+        self.app.invalidate()
+
+    def _btw_line(self):
+        from .console_state import _cells, _fit_cells
+        width = self._frame_width()
+        prefix = _fit_cells("/btw · Esc 取消", width)
+        return [("class:context.task", prefix), ("class:status", "  " + _fit_cells(
+            self._btw_preview, width - _cells(prefix) - 2, tail=True))]
+
     def _tasks_snapshot(self) -> dict:
         value = self._frame_tasks if self._frame_tasks is not None else self.tasks()
         return value if isinstance(value, dict) else {}
@@ -1262,7 +1262,7 @@ class EnhancedConsoleInput:
             return count
         # 为正文、活动栏、横线和输入框上下边框留出空间。
         reserved = (menu_height + self._status_height() + self._usage_height() + 8
-                    + int(self._update_notice is not None))
+                    + int(self._update_notice is not None) + int(bool(self._btw_preview)))
         return max(0, min(count, self.app.output.get_size().rows - reserved))
 
     def _frame_width(self) -> int:
@@ -1481,6 +1481,8 @@ class EnhancedConsoleInput:
                     continue
                 card = getattr(self._chunks[index], "tool_card", None)
                 if card is None or not hasattr(card, "expanded"):
+                    continue
+                if not copy and not getattr(card, "foldable", True):
                     continue
                 # 首帧尚未排版时允许操作最新卡片；滚动历史时只操作当前可见卡片。
                 first = control.starts[index] if index < len(control.starts) else 0

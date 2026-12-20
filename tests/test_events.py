@@ -461,6 +461,64 @@ class EventTests(unittest.TestCase):
                 replay.consume(event)  # 续流重复投递按 stream/seq 去重。
             self.assertEqual("".join(editor._chunk_text(chunk, 90) for chunk in editor._chunks), live)
 
+    def test_progress_counts_only_silent_chat_tools_and_replays_once(self):
+        live = []
+        self.bus.subscribe(EventTranscript(live.append).consume)
+        self.bus.publish("user.message", text="检查项目")
+        self.bus.publish("model.started", request_id="a")
+        self.bus.publish("assistant.message", text="先看入口文件。", final=True, message_id="a")
+        self.bus.publish("tool.finished", call_id="with-note", tool="read", status="completed")
+        self.bus.publish("model.started", request_id="b")
+        self.bus.publish("job.finished", call_id="job", tool="job", status="completed")
+        self.bus.publish("tool.finished", call_id="worker", worker_id="other", tool="edit", status="completed")
+        for i in range(3):
+            self.bus.publish("tool.finished", call_id=f"r-{i}", tool="workspace_read", status="completed")
+        self.assertNotIn("工具进度", "".join(live))
+        self.bus.publish("tool.finished", call_id="shell", tool="terminal_exec", status="timed_out")
+        self.assertIn("工具进度  read × 3 · shell × 1 · 3 次成功，1 次超时", live[-1])
+        replayed = []
+        view = EventTranscript(replayed.append)
+        for event in self.bus.replay():
+            view.consume(event)
+            view.consume(event)
+        self.assertEqual(live, replayed)
+
+    def test_read_cards_show_source_and_only_long_results_offer_expansion(self):
+        from prompt_toolkit.application.current import create_app_session
+        from prompt_toolkit.input import create_pipe_input
+        from prompt_toolkit.output import DummyOutput
+        from trina.console_ui import EnhancedConsoleInput
+
+        with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+            editor = EnhancedConsoleInput(status=lambda: "ready", running=lambda: True, dynamic_values=lambda *_: (), plain=True)
+            view = EventTranscript(editor.write, editor=editor)
+            self.bus.subscribe(view.consume)
+            source = "\n".join(f"{i:02d} | value = {i}" for i in range(1, 13))
+            data = {"path": "sample.py", "text": source, "total_lines": 12}
+            self.bus.publish("tool.started", call_id="r", tool="workspace_read",
+                             params={"path": "sample.py", "root": "project", "start_line": 1, "line_count": 12})
+            self.bus.publish("tool.finished", call_id="r", tool="workspace_read", status="completed", data=data)
+            card = editor._chunk_text(editor._chunks[0], 90)
+            for line in source.splitlines():
+                self.assertIn(line, card)
+            self.assertIn("sample.py  第 1 行起  最多 12 行", card)
+            for extra in ("F3", "F4", "total_lines", "省略", "\\n", '"path"'):
+                self.assertNotIn(extra, card)
+            self.assertEqual(self.bus.replay(kinds=("tool.finished",))[0].payload["data"], data)
+
+            stdout = "\n".join(f"sample-{i:02d}" for i in range(20))
+            self.bus.publish("tool.finished", call_id="s", tool="terminal_exec", status="completed",
+                             data={"stdout": stdout})
+            self.bus.publish("tool.finished", call_id="tiny", tool="read", status="completed", data={"text": "ok"})
+            editor.transcript_control.create_content(90, 60)
+            preview = editor._chunk_text(editor._chunks[1], 90)
+            self.assertIn("省略 8 行", preview)
+            self.assertIn("sample-19", preview)
+            self.assertNotIn("sample-09", preview)
+            self.assertTrue(editor._tool_action(copy=False))
+            self.assertIn("sample-09", editor._chunk_text(editor._chunks[1], 90))
+            self.assertFalse(editor._chunks[-1].tool_card.expanded)
+
     def test_tool_output_preview_keeps_the_ends_and_preserves_original_events(self):
         from prompt_toolkit.application.current import create_app_session
         from prompt_toolkit.input import create_pipe_input

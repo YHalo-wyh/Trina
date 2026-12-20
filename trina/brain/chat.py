@@ -55,6 +55,7 @@ class ChatAgent:
     """把"对话"和"调用工具"合在一个循环里。"""
 
     MAX_TOOL_STEPS = 0  # 默认不限制；托管入口可显式设置平台限制
+    _PROGRESS_ROUNDS = 4
 
     def __del__(self) -> None:
         # 异常退出或旧调用方未显式 close 时，仅释放占用，不执行或写入数据。
@@ -255,9 +256,10 @@ class ChatAgent:
         from .runtime import AgentRuntime, ActionOutcome, RETRY
         terminal_reply = ""
         completion_reply = ""
+        silent_rounds = 0
 
         def request(step, round_index):
-            nonlocal terminal_reply, provisional_title
+            nonlocal terminal_reply, provisional_title, silent_rounds
             if self.stop_event is not None and self.stop_event.is_set():
                 terminal_reply = "（已按你的要求停止）"
                 return None
@@ -265,7 +267,10 @@ class ChatAgent:
                 while self.pause_event.is_set() and not (self.stop_event is not None and self.stop_event.is_set()):
                     time.sleep(.1)
             self._accept_steer()
-            response = self._ask_model(step)
+            progress_due = silent_rounds >= self._PROGRESS_ROUNDS
+            response = self._ask_model(step, progress_due=progress_due)
+            if progress_due:
+                silent_rounds = 0
             if self.stop_event is not None and self.stop_event.is_set():
                 self._cancel_stream()
                 terminal_reply = "（已按你的要求停止）"
@@ -282,13 +287,20 @@ class ChatAgent:
             if provisional_title:
                 self._pending_title = text, provisional_title
                 provisional_title = ""
+            silent_rounds = silent_rounds + 1 if response.tool_calls and not response.text.strip() else 0
             return response
 
         def say(reply, response, interim=False):
             if interim:
                 calls = response.tool_calls
                 if not (self._native_tools_enabled() and len(calls) == 1 and calls[0].name == FINISH_TOOL_NAME):
-                    self._finish_stream(reply)
+                    # 非流式返回同样要过滤协议片段，收尾时不能把已隐藏的动作重新写回屏幕。
+                    note = _VisibleStream.public_note(reply)
+                    if note:
+                        self.history.append({"role": "assistant", "content": note})
+                        self._finish_stream(note)
+                    else:
+                        self._cancel_stream()
                 return ActionOutcome()
             from .prompts import _looks_like_dsml
             if _looks_like_dsml(reply):
@@ -506,7 +518,7 @@ class ChatAgent:
         self._messages_ready = True
 
     def _ask_model(self, step: int = 0, *, allow_tools: bool = True,
-                   final_instruction: str = ""):
+                   final_instruction: str = "", progress_due: bool = False):
         from ..execution_timeline import phase
         preparation_started = time.monotonic()
         registered = self.controller.registry.prompt_block(
@@ -520,7 +532,11 @@ class ChatAgent:
             self.state, hypotheses=self.ledger.to_dict() if self.use_ledger else None,
             registered=registered, evidence_by_digest=code_route))]
         from ..runtime_status import render_agent_status
-        from .prompts import DELIVERY_PROGRESS_STYLE
+        from .prompts import CHAT_TOOL_PROGRESS, DELIVERY_PROGRESS_STYLE
+        # 进度提示放在状态快照之前，保持末行的结构化状态可独立解析。
+        if ((step == 1 or progress_due) and allow_tools and self._native_tools_enabled()
+                and self.worker_role == "commander" and self.ctx.extra.get("tool_route") in {"code", "general"}):
+            runtime_parts.append(CHAT_TOOL_PROGRESS)
         last_observation = self.history[-1]["content"] if self.history and self.history[-1]["content"].startswith("[工具结果]") else ""
         status = render_agent_status(
             self.ctx, step=step, max_steps=self.MAX_TOOL_STEPS, turn=self.turns,
@@ -1173,6 +1189,16 @@ class _VisibleStream:
         self.mode = "pending"  # pending | visible | hidden
         self.opened = False
         self.displayed = ""
+
+    @classmethod
+    def public_note(cls, text: str) -> str:
+        """同一工具轮的说明沿用流式正文的边界判定。"""
+        stream = cls(None)
+        stream.on_event(LLMStreamEvent("text_delta", delta=text))
+        # 流中先等待左方括号消歧，终稿允许以 Markdown 链接或 [进展] 开头。
+        if text.startswith("[") and "]" in text and not text[1:].lstrip().startswith(("{", "[", '"')):
+            return text[:stream._boundary()].strip()
+        return text[:stream._boundary()].strip() if stream.mode == "visible" else ""
 
     def on_event(self, event: LLMStreamEvent) -> None:
         if event.type != "text_delta" or not event.delta:

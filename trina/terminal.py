@@ -333,6 +333,17 @@ def render_tool_call_fragments(tool: str, params: dict[str, Any], *, status: str
              "failed": "Error", "denied": "已拒绝", "invalid": "参数错误", "unavailable": "不可用",
              "timed_out": "超时", "interrupted": "已中断", "cancelled": "已取消"}.get(status, status)
     visible_input = tool_card_input(tool, params, command)
+    # 审批和等待期间保留原始参数，收到文件正文后再把参数压成一行位置说明。
+    if output and isinstance(visible_input, dict) and public_tool_name(tool) in {"read", "workspace_read_many"}:
+        paths = visible_input.get("paths") or [visible_input.get("path")]
+        if isinstance(paths, list) and all(isinstance(path, str) and path for path in paths):
+            root = "[run] " if visible_input.get("root") == "run" else ""
+            location = root + ", ".join(paths)
+            if start := visible_input.get("start_line"):
+                location += f"  第 {start} 行起"
+            if count := visible_input.get("line_count"):
+                location += f"  {'每个文件' if len(paths) > 1 else ''}最多 {count} 行"
+            visible_input = location
     if isinstance(visible_input, dict):
         arguments = json.dumps(visible_input, ensure_ascii=False) if visible_input else ""
         if _cells(arguments) > width - 4:
@@ -466,7 +477,7 @@ def _render_tool_box_fragments(title: str, arguments: str, output: str, stderr: 
     section("stderr" if safe_output.strip() else "", safe_stderr, stderr_style)
     if safe_error.strip() not in {safe_output.strip(), safe_stderr.strip()}:
         section("Error", safe_error, error_style)
-    section("记录", clean_text(record), section_style)
+    section("", clean_text(record), section_style)
     lines.append([(border_style, ("+" if compatible else "╰") + horizontal * (width - 2) + ("+" if compatible else "╯"))])
     fragments: list[tuple[str, str]] = []
     for index, line in enumerate(lines):

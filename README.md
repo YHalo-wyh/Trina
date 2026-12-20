@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.52</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.53</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">

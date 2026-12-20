@@ -384,8 +384,12 @@ class StreamingTests(unittest.TestCase):
 
     def test_protocol_after_prose_is_held_before_it_can_reach_the_ui(self):
         from trina.brain.chat import _VisibleStream
+        self.assertEqual(_VisibleStream.public_note("[进展] 已读完代码。"), "[进展] 已读完代码。")
+        self.assertEqual(_VisibleStream.public_note('[{"action":"read","params":{}}]'), "")
         for protocol in ('{"action": "scan"}', '< | DSML | invoke name="scan">'):
             with self.subTest(protocol=protocol):
+                self.assertEqual(_VisibleStream.public_note("检查一下。\n" + protocol), "检查一下。")
+                self.assertEqual(_VisibleStream.public_note(protocol), "")
                 visible = []
                 stream = _VisibleStream(lambda text, final: visible.append((text, final)))
                 for char in "检查一下。\n" + protocol:

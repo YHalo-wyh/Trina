@@ -62,6 +62,10 @@ coordination.* → runtime.checkpoint / runtime.finished
 
 终端重放时按 `message_id` 累积 `assistant.delta`。带 `final=false` 的 `assistant.message` 可替换尚未确认的正文，并兼容旧版累计快照。带 `final=true` 的事件保留完整终稿，空终稿清除临时正文。
 
+一条用户消息可能对应多段正文。`final=true` 表示这段正文已经结束，后面仍可能出现工具调用和新的模型回复。对话把随工具返回的公开说明写入历史，终端依次显示说明、工具卡和后续答复。模型没有返回公开正文时，终端不会用 `model.thinking_delta` 填补空白。
+
+主对话中，`EventTranscript` 每累计四次没有随附正文的 `tool.finished` 就显示一行「工具进度」。统计按工具名和真实终态分组，跳过后台作业和其他 Worker。新的用户消息或非空正文终稿会重置计数。实时显示和完整重放使用同一规则，事件库里没有额外的 `assistant.message`。
+
 `model.error` 在本次模型请求确定失败时发布。收到响应头前连接关闭时，重连沿用同一 `request_id`。交互对话的重连次数由 `llm.connection_retries` 决定。传输层的 `model.retry` 包含 `attempt/delay/failure_kind` 和 `max_attempts`。取消重连时，`model.finished` 的 `finish_reason` 为 `retry_cancelled`。终端按 `(stream_id, request_id)` 对错误去重。鉴权和额度错误直接返回。`model.connected` 表示已经收到响应头。
 
 模型的网络分片不等于持久事件分片：`ModelEventStream` 将同类增量按约 30Hz 合并，首块立即投递，4096 字符阈值、类型切换、终态和异常均强制刷新，暂停中的尾块也由定时器刷新。重放时拼接增量仍可还原相同文本。`visible_text` 标记正文是否由事件投影直接负责，避免与 Chat 的已过滤正文重复。思考字段单列展示，不能混入正文或事实图。同进程订阅可直接使用已提交的独立事件快照；发现序号缺口或投递失败时仍使用原有持久重放路径。SQLite 的事务、FULL 同步及命名消费者确认规则保持。

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import threading
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -14,8 +14,11 @@ from .tool_names import public_tool_name
 
 _OUTPUT_HEAD_CHARS = 1200
 _OUTPUT_TAIL_CHARS = 4800
-_OUTPUT_HEAD_LINES = 12
-_OUTPUT_TAIL_LINES = 47
+_OUTPUT_HEAD_LINES = 60
+_OUTPUT_TAIL_LINES = 239
+_PREVIEW_LINES = 12
+_PROGRESS_INTERVAL = 4
+_READ_TOOLS = {"read", "workspace_read_many"}
 
 
 @dataclass
@@ -59,6 +62,9 @@ class EventTranscript:
         self._model_final_text = ""
         self._assistant_id: tuple[str, str] | None = None
         self._assistant_text = ""
+        self._chat_source: tuple[str, str] | None = None
+        self._round_has_text = False
+        self._recent_tools: list[tuple[str, str]] = []
         self._lock = threading.RLock()
 
     def consume(self, event: RuntimeEvent) -> None:
@@ -70,8 +76,11 @@ class EventTranscript:
             return
         payload = event.payload
         request_id = str(payload.get("request_id", ""))
+        source = (event.stream_id, event.worker_id)
         if event.kind == "model.started":
             from .brain.chat import _VisibleStream
+            if source == self._chat_source:
+                self._round_has_text = False
             self._model_text = _VisibleStream(self._visible_text) if payload.get("visible_text") else None
             self._model_final_text = ""
             self._assistant_id = None
@@ -133,6 +142,10 @@ class EventTranscript:
                 self.output(render_process(f"已达到本轮{unit}上限（{limit}）",
                                            label="收尾", color=self.color, palette=self.palette))
         elif event.kind == "user.message":
+            if not event.worker_id:
+                self._chat_source = source
+                self._round_has_text = False
+                self._recent_tools.clear()
             self.output(render_user_block(str(payload.get("text", "")), color=self.color, palette=self.palette))
         elif event.kind == "assistant.delta" and self.editor is not None:
             identity = (event.stream_id, str(payload.get("message_id", "")))
@@ -143,6 +156,9 @@ class EventTranscript:
             self.editor.update_stream(self._assistant_text)
         elif event.kind == "assistant.message":
             text, final = str(payload.get("text", "")), bool(payload.get("final"))
+            if final and text.strip() and source == self._chat_source:
+                self._round_has_text = True
+                self._recent_tools.clear()
             self._assistant_id = None if final else (event.stream_id, str(payload.get("message_id", "")))
             self._assistant_text = "" if final else text
             if final and text.rstrip() == self._model_final_text and self._model_final_text:
@@ -170,7 +186,10 @@ class EventTranscript:
                 data = payload.get("data") or {}
                 stdout, stderr = data.get("stdout"), data.get("stderr")
                 output = str(stdout) if stdout is not None else ""
-                if stdout is None:
+                tool = payload.get("tool", row["tool"])
+                if public_tool_name(tool) in _READ_TOOLS and isinstance(data.get("text"), str):
+                    output = data["text"]
+                elif stdout is None:
                     output = str(payload.get("raw") or "") or (json.dumps(data, ensure_ascii=False, indent=2) if data else "")
                 if output or not row["output"].length:
                     row["output"] = _OutputPreview()
@@ -184,9 +203,25 @@ class EventTranscript:
                            exit_code=data.get("exit_code"), artifact_ref=payload.get("artifact_ref"))
             if self.editor is not None or kind == "tool.finished":
                 self._show_tool(event.call_id, row)
+            if event.kind == "tool.finished" and source == self._chat_source and not self._round_has_text:
+                self._tool_progress(row)
             while len(self.calls) > 128:
                 self.calls.popitem(last=False)
         self.cursor[event.stream_id] = event.seq
+
+    def _tool_progress(self, row: dict[str, Any]) -> None:
+        """长时间只有工具时，按真实终态汇总。与模型正文分开，不写回对话。"""
+        self._recent_tools.append((public_tool_name(row["tool"]), row["status"]))
+        if len(self._recent_tools) < _PROGRESS_INTERVAL:
+            return
+        counts = Counter(tool for tool, _ in self._recent_tools)
+        labels = {"completed": "成功", "denied": "被拒绝", "timed_out": "超时", "failed": "失败",
+                  "invalid": "参数错误", "unavailable": "不可用", "interrupted": "中断", "cancelled": "取消"}
+        results = Counter(labels.get(status, "未完成") for _, status in self._recent_tools)
+        details = [f"{name} × {count}" for name, count in counts.items()]
+        details.append("，".join(f"{count} 次{status}" for status, count in results.items()))
+        self.output(render_process(" · ".join(details), label="工具进度", color=self.color, palette=self.palette))
+        self._recent_tools.clear()
 
     def _show_tool(self, call_id: str, row: dict[str, Any]) -> None:
         output, clipped_output = row["output"].display()
@@ -194,30 +229,42 @@ class EventTranscript:
         snapshot = {**row, "output": output, "stderr": stderr}
         artifact = snapshot.pop("artifact_ref", None)
         if clipped_output or clipped_stderr:
-            snapshot["record"] = str(artifact or "查看运行事件的 JSON 记录")
+            snapshot["record"] = f"记录  {artifact}" if artifact else "查看运行事件的 JSON 记录"
         if self.editor is None:
             self.output(render_tool_call(**snapshot, color=self.color, palette=self.palette))
             return
-        from .terminal import ResponsiveText, render_tool_call_fragments, _wrap_tool_line
-        from .text import clean_text
+        from .terminal import ResponsiveText, render_tool_call_fragments, _clean_tool_text, _wrap_tool_line
 
         # 历史缓冲按卡片实际保留的可显示内容计量。
         visible_input = tool_card_input(row["tool"], row["params"], row.get("command", ""))
-        raw = (f"{public_tool_name(row['tool'])} · {row['status']}\n{visible_input}\n{output}\n{stderr}\n"
+        name = public_tool_name(row["tool"])
+        raw = (f"{name} · {row['status']}\n{visible_input}\n{output}\n{stderr}\n"
                f"{row.get('error', '')}\n{snapshot.get('record', '')}")
+
         def display(width: int) -> dict[str, Any]:
             from .ui_theme import ascii_mode
             shown = dict(snapshot)
-            if not card.expanded:
-                for field in ("output", "stderr"):
-                    lines = [line for source in clean_text(shown[field]).splitlines()
-                             for line in _wrap_tool_line(source, max(1, width - 4))]
-                    if len(lines) > 5:
-                        shown[field] = "\n".join([*lines[:2], "... 中间输出已折叠 ...", *lines[-2:]])
-            hint = "F3 收起" if card.expanded else "F3 展开"
-            hint += (" | " if ascii_mode(self.palette) else " · ")
-            hint += "已复制保留输出" if card.copied else "F4 复制保留输出"
-            shown["record"] = "\n".join(filter(None, (snapshot.get("record", ""), hint)))
+            simple = ascii_mode(self.palette)
+            separator, dots = (" | ", "...") if simple else (" · ", "…")
+            card.foldable = False
+            for field, clipped in (("output", clipped_output), ("stderr", clipped_stderr)):
+                lines = [line for source in _clean_tool_text(shown[field]).splitlines()
+                         for line in _wrap_tool_line(source, max(16, width - 4))]
+                if len(lines) <= _PREVIEW_LINES:
+                    continue
+                card.foldable = True
+                if not card.expanded:
+                    # 读文件多留开头，命令和错误多留结尾。按实际视口宽度计算遗漏行。
+                    head = 8 if field == "output" and name in _READ_TOOLS else 4
+                    gap = "中间输出已折叠" if clipped else f"省略 {len(lines) - _PREVIEW_LINES} 行"
+                    shown[field] = "\n".join([*lines[:head], f"{dots} {gap} {dots}", *lines[head - _PREVIEW_LINES:]])
+            hints = []
+            if card.foldable:
+                expand = "F3 展开保留内容" if snapshot.get("record") else "F3 展开"
+                hints.append("F3 收起" if card.expanded else expand)
+            if card.copied or card.foldable:
+                hints.append("已复制保留输出" if card.copied else "F4 复制")
+            shown["record"] = "\n".join(filter(None, (snapshot.get("record", ""), separator.join(hints))))
             return shown
 
         card = ResponsiveText(raw, lambda width: str(render_tool_call(

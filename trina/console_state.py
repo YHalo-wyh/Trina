@@ -245,6 +245,14 @@ class ConsoleState:
             if usage.input_reported:
                 # 最近一次完整请求的输入量近似当前窗口占用；累计 Token 另行统计。
                 self.context_tokens = usage.input_tokens
+            self.record_usage(usage)
+            self.pending = max(0, self.pending - 1)
+            if not self.pending:
+                self.set_activity("processing", "整理结果")
+
+    def record_usage(self, usage: LLMUsage) -> None:
+        """旁问也计入用量，但不改写主请求的上下文、计时或活动状态。"""
+        with self._lock:
             self.usage = self.usage.merge(usage)
             self.missing_tokens += int(not usage.tokens_reported)
             self.missing_input += int(not usage.input_reported)
@@ -253,9 +261,6 @@ class ConsoleState:
             self.missing_cache_read += int(not usage.cache_read_reported)
             self.missing_cache_write += int(not usage.cache_write_reported)
             self.missing_cost += int(not usage.cost_reported)
-            self.pending = max(0, self.pending - 1)
-            if not self.pending:
-                self.set_activity("processing", "整理结果")
 
     def activity(self) -> tuple[str, str, float]:
         with self._lock:

@@ -24,6 +24,7 @@ import time
 from typing import Any, Callable
 
 from .background_view import ACTIVE, STATUS_LABELS, BackgroundRow, BackgroundWait
+from .btw import BtwContext, ask_btw
 from .config import TrinaConfig
 from .console_state import ConsoleContext, ConsoleState, TrackedBackend
 from .model_names import display_model as _display_model
@@ -101,6 +102,9 @@ class Console:
         self._job_notices: deque[tuple[str, str]] = deque(maxlen=128)
         #: 注入的后端（测试用）或按当前会话配置构建的缓存
         self._backend_obj = backend
+        self._injected_backend = backend
+        self._btw_context = BtwContext()
+        self._btw_stop: threading.Event | None = None
         self._tracked_backend = None
         self.view = ConsoleState()
         self._custom_output = output is not None
@@ -227,6 +231,8 @@ class Console:
         return True
 
     def _cancel_console_wait(self) -> bool:
+        if self._cancel_btw():
+            return True
         if (self.session.running and self.chat is not None and self.session.state is self.chat.state
                 and self.view.activity()[0] == "retry"):
             self.session.request_stop()
@@ -327,6 +333,9 @@ class Console:
 
     def _on_runtime_event(self, event: RuntimeEvent, *, replayed: bool = False) -> None:
         from .event_view import EventTranscript
+        if event.kind in {"user.message", "assistant.message"}:
+            with self._lock:
+                self._btw_context.observe(event)
         if self._event_transcript is None:
             self._event_transcript = EventTranscript(self._display, editor=self._enhanced_input, color=self.color, palette=self._output_palette)
         if replayed:
@@ -827,7 +836,10 @@ class Console:
             self._send_live_note(line[1:].strip())
             return True
         try:
-            if forced and raw_parts[0] in {"team", "teamwork", "subagent", "subworker"}:
+            if raw_parts[0] == "btw":
+                # 旁问是自由文本，原样保留引号、Windows 路径、空格和代码换行。
+                argv = line.split(maxsplit=1)
+            elif forced and raw_parts[0] in {"team", "teamwork", "subagent", "subworker"}:
                 lexer = shlex.shlex(line, posix=True)
                 lexer.whitespace_split, lexer.commenters, lexer.escape = True, "", ""
                 argv = list(lexer)
@@ -1310,6 +1322,8 @@ class Console:
         return self._tracked_backend
 
     def _reload_backend(self) -> None:
+        self._cancel_btw(reset=True)
+        self._injected_backend = None
         self._backend_obj = self._tracked_backend = None
         if self.chat is not None:
             self.chat.backend = self._backend()
@@ -1533,6 +1547,7 @@ class Console:
         if self.session.running:
             self._emit("有任务在跑：先 /stop 再开新会话")
             return
+        self._cancel_btw(reset=True)
         self.team.reset()
         self._job_wait.cancel()
         if self.chat is not None:
@@ -1713,6 +1728,7 @@ class Console:
         if target:
             self._cmd_resume([target])
             return
+        self._cancel_btw(reset=True)
         self._job_wait.cancel()
         if self.chat is not None:
             self.chat.close()
@@ -2256,24 +2272,82 @@ class Console:
 
         self._emit("用法：/engagement [list | show [id] | resume <id> | clear <id>]")
 
+    def _cancel_btw(self, *, reset: bool = False) -> bool:
+        with self._lock:
+            if reset:
+                self._btw_context = BtwContext()
+            if self._btw_stop is None:
+                return False
+            self._btw_stop.set()
+            self._btw_stop = None
+            if self._enhanced_input is not None:
+                self._enhanced_input.update_btw("")
+            if not reset:
+                self._emit("已取消旁问", prefix="/btw")
+            return True
+
     def _cmd_btw(self, args: list[str]) -> None:
-        """无打断旁白快问：直接回答临时问题，不修改主对话消息与 KV Cache。"""
+        """增强终端在独立线程处理旁问，普通输入在返回下一行提示前输出答案。"""
         question = " ".join(args).strip()
         if not question:
-            self._emit("用法：/btw <问题>（独立快答，不污染当前主对话历史）")
+            self._emit("在 /btw 后输入问题，例如 /btw 刚才提到的 WAL 是什么？")
             return
         from .llm import make_backend
-        backend = (getattr(self.chat, "backend", None) if self.chat is not None else None) or self._backend()
-        goal_note = f"当前主任务目标：{self._goal_text}\n" if getattr(self, "_goal_text", "") else ""
-        system = (
-            "你正在回答用户的一条旁白快问（/btw）。请简洁、准确、直接给出答案，"
-            "不要调用任何工具，也不要改变主任务流程。"
-        )
-        response = backend.complete(system, f"{goal_note}问题：{question}", max_tokens=600)
-        if not response.ok:
-            self._emit(f"快问失败：{response.error}", prefix="btw")
-            return
-        self._emit((response.text or "").strip() or "（无输出）", prefix="btw")
+        from .brain.prompts import _looks_like_dsml
+
+        editor = self._enhanced_input
+        config = self.config.llm
+        factory = self._backend_factory or make_backend
+        injected = self._injected_backend
+        stop = threading.Event()
+        with self._lock:
+            if self._btw_stop is not None:
+                self._emit("旁问正在回答，按 Esc 取消后可以重新提问", prefix="/btw")
+                return
+            messages = self._btw_context.messages(question, self._goal_text)
+            self._btw_stop = stop
+            if editor is not None:
+                editor.update_btw("等待模型回复…")
+
+        def preview(text: str) -> None:
+            with self._lock:
+                if self._btw_stop is stop and editor is not None:
+                    editor.update_btw(text)
+
+        def answer() -> None:
+            try:
+                # 独立连接和用量统计，避免改变主请求的重试、上下文和活动状态。
+                backend = injected if injected is not None else factory(config)
+                response = ask_btw(backend, messages, stop=stop, retries=config.connection_retries, preview=preview)
+                with self._lock:
+                    if self._btw_stop is not stop or self._cleanup_done:
+                        return
+                    if response.usage is not None:
+                        self.view.record_usage(response.usage)
+                    text = (response.text or "").strip()
+                    if not response.ok:
+                        self._emit(response.error or "模型请求失败，请稍后重试", prefix="/btw")
+                    elif not text or _looks_like_dsml(text) or response.tool_calls:
+                        self._emit("模型没有返回可显示的回答。旁问不执行工具，请换个问法重试。", prefix="/btw")
+                    else:
+                        self._btw_context.previous = (question[:800], text[-1600:])
+                        self._emit(question, prefix="/btw")
+                        self._display(render_answer(text, color=self.color, palette=self._output_palette))
+            except Exception as exc:
+                with self._lock:
+                    if self._btw_stop is stop and not self._cleanup_done:
+                        self._emit(f"旁问失败（{type(exc).__name__}），请在 /model 检查当前模型", prefix="/btw")
+            finally:
+                with self._lock:
+                    if self._btw_stop is stop:
+                        self._btw_stop = None
+                        if editor is not None:
+                            editor.update_btw("")
+
+        if editor is None:
+            answer()
+        else:
+            threading.Thread(target=answer, name="trina-btw", daemon=True).start()
 
     def _cmd_grill_me(self, args: list[str]) -> None:
         """交互式深度访谈：先通过精准提问对齐需求与架构取舍，再动手实现。"""
@@ -2437,6 +2511,7 @@ class Console:
             restored.close()
             raise
         self._job_wait.cancel()
+        self._cancel_btw(reset=True)
         self.chat = restored
         self.team.reset()
         restored.ctx.extra["repository_busy"] = lambda: self.subworkers.running or self.team.running
@@ -3014,6 +3089,8 @@ class Console:
             return
         with Shutdown(self._emit) as shutdown:
             self._cleanup_done = True
+            if getattr(self, "_btw_stop", None) is not None:
+                shutdown.call("旁问", lambda: self._cancel_btw(reset=True))
             job_wait = getattr(self, "_job_wait", None)
             if job_wait is not None:
                 job_wait.close()

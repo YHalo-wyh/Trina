@@ -418,6 +418,11 @@ class TranscriptTests(unittest.TestCase):
                             break
                         await asyncio.sleep(.01)
                     self.assertEqual(editor.output_window.render_info._y_offset, 1)
+                    self.assertIn(editor.scrollbar_window, editor.app.layout.visible_windows)
+                    screen = editor.app.renderer.last_rendered_screen
+                    height = editor.transcript_control.viewport_height
+                    self.assertEqual(screen.data_buffer[1][79].char, "│")
+                    self.assertEqual(screen.data_buffer[height][79].char, "█")
                     before = len(stream.getvalue())
                     self.input.send_text("\x1b[<64;1;2M")
                     await asyncio.sleep(.15)
@@ -433,6 +438,17 @@ class TranscriptTests(unittest.TestCase):
                     delta = stream.getvalue()[before:]
                     self.assertEqual(editor._scrollback, 18)
                     self.assertEqual(delta.count("\x1b[15T"), 1)
+                    self.input.send_text("\x1b[<65;80;2M")  # 右侧轨道向下滚一格。
+                    await asyncio.sleep(.15)
+                    self.assertEqual(editor._scrollback, 15)
+                    self.input.send_text("\x1b[<0;80;2M\x1b[<0;80;2m")  # 点轨道顶部。
+                    await asyncio.sleep(.15)
+                    self.assertEqual(editor._scrollback, editor.transcript_control.max_scrollback())
+                    self.assertFalse(editor._follow_latest)
+                    self.input.send_text(f"\x1b[<0;80;2M\x1b[<32;70;{height + 1}M\x1b[<0;70;{height + 1}m")
+                    await asyncio.sleep(.15)
+                    self.assertEqual(editor._scrollback, 0)
+                    self.assertTrue(editor._follow_latest)
                     editor._wheel_scroll(3)
                     editor._scroll_to_latest()
                     await asyncio.sleep(.02)

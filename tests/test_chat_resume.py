@@ -248,6 +248,88 @@ class ChatResumeTests(unittest.TestCase):
             finally:
                 restored.close()
 
+    def test_chat_shows_public_progress_before_read_and_recovers_it_once(self):
+        from trina.brain.prompts import CHAT_TOOL_PROGRESS
+        from trina.event_view import EventTranscript
+        from trina.llm import LLMStreamEvent
+        from trina.llm.base import ToolCall
+        from trina.tools import build_registry
+
+        note = "先检查文件的第一行。"
+        params = {"path": "sample.py", "root": "run"}
+        for protocol in ("native", "json"):
+            with self.subTest(protocol=protocol):
+                requests, live = [], []
+                def complete(messages, *, on_event, **kwargs):
+                    requests.append(copy.deepcopy(messages))
+                    if len(requests) == 2:
+                        return LLMResponse(text="检查结束。")
+                    on_event(LLMStreamEvent("thinking_delta", delta="private-test-marker"))
+                    on_event(LLMStreamEvent("text_delta", delta=note))
+                    if protocol == "native":
+                        return LLMResponse(text=note, tool_calls=[ToolCall("read-1", "read", json.dumps(params))])
+                    action = json.dumps({"action": "read", "params": params})
+                    on_event(LLMStreamEvent("text_delta", delta=action))
+                    return LLMResponse(text=note + action)
+
+                backend = self.backend()
+                backend.complete_messages = complete
+                config = self.config.with_overrides(llm__tool_protocol=protocol)
+                chat = ChatAgent(config, registry=build_registry(["workspace"]), backend=backend,
+                                 on_event=EventTranscript(live.append).consume)
+                try:
+                    (chat.workspace / "sample.py").write_text("sample = 1", encoding="utf-8")
+                    self.assertEqual(chat.ask("读取代码文件并检查内容"), "检查结束。")
+                    self.assertEqual(len(requests), 2)
+                    self.assertEqual(CHAT_TOOL_PROGRESS in requests[0][-1]["content"], protocol == "native")
+                    self.assertEqual(sum(row["content"] == note for row in chat.history), 1)
+                    rendered = "\n".join(live)
+                    self.assertEqual(rendered.count(note), 1)
+                    self.assertLess(rendered.index(note), rendered.index("sample = 1"))
+                    self.assertLess(rendered.index("sample = 1"), rendered.index("检查结束。"))
+                    self.assertNotIn("private-test-marker", rendered)
+                    self.assertNotIn('"action":', rendered)
+                    replayed = []
+                    view = EventTranscript(replayed.append)
+                    for event in chat.events.replay():
+                        view.consume(event)
+                    self.assertEqual(live, replayed)
+                finally:
+                    chat.close()
+
+    def test_four_silent_rounds_prompt_next_request_without_an_extra_call(self):
+        from trina.brain.prompts import CHAT_TOOL_PROGRESS
+        from trina.event_view import EventTranscript
+        from trina.llm.base import ToolCall
+        from trina.tools import build_registry
+
+        prompts, live = [], []
+        def complete(messages, **kwargs):
+            prompts.append(messages[-1]["content"])
+            if len(prompts) > 4:
+                return LLMResponse(text="四个文件检查完成。")
+            params = json.dumps({"path": f"sample{len(prompts)}.py", "root": "run"})
+            return LLMResponse(tool_calls=[ToolCall(f"read-{len(prompts)}", "read", params)])
+
+        backend = self.backend()
+        backend.complete_messages = complete
+        config = self.config.with_overrides(llm__tool_protocol="native")
+        chat = ChatAgent(config, registry=build_registry(["workspace"]), backend=backend,
+                         on_event=EventTranscript(live.append).consume)
+        try:
+            for i in range(1, 5):
+                (chat.workspace / f"sample{i}.py").write_text(f"sample = {i}", encoding="utf-8")
+            self.assertEqual(chat.ask("读取四个代码文件并检查内容"), "四个文件检查完成。")
+            self.assertEqual([CHAT_TOOL_PROGRESS in p for p in prompts], [True, False, False, False, True])
+            text = "\n".join(live)
+            self.assertEqual(text.count("工具进度"), 1)
+            self.assertIn("read × 4", text)
+            self.assertNotIn("工具进度", str(chat._messages))
+            self.assertEqual([e.payload["text"] for e in chat.events.replay(kinds=("assistant.message",))],
+                             ["四个文件检查完成。"])
+        finally:
+            chat.close()
+
     def test_model_can_use_read_name_in_native_and_json_protocols(self):
         from trina.llm.base import ToolCall
         from trina.tools import build_registry
