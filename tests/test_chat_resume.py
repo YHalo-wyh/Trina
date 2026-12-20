@@ -249,13 +249,12 @@ class ChatResumeTests(unittest.TestCase):
                 restored.close()
 
     def test_chat_shows_public_progress_before_read_and_recovers_it_once(self):
-        from trina.brain.prompts import CHAT_TOOL_PROGRESS
         from trina.event_view import EventTranscript
         from trina.llm import LLMStreamEvent
         from trina.llm.base import ToolCall
         from trina.tools import build_registry
 
-        note = "先检查文件的第一行。"
+        note = "发现配置与默认值冲突。"
         params = {"path": "sample.py", "root": "run"}
         for protocol in ("native", "json"):
             with self.subTest(protocol=protocol):
@@ -281,7 +280,7 @@ class ChatResumeTests(unittest.TestCase):
                     (chat.workspace / "sample.py").write_text("sample = 1", encoding="utf-8")
                     self.assertEqual(chat.ask("读取代码文件并检查内容"), "检查结束。")
                     self.assertEqual(len(requests), 2)
-                    self.assertEqual(CHAT_TOOL_PROGRESS in requests[0][-1]["content"], protocol == "native")
+                    self.assertNotIn("多步任务开始时", requests[0][-1]["content"])
                     self.assertEqual(sum(row["content"] == note for row in chat.history), 1)
                     rendered = "\n".join(live)
                     self.assertEqual(rendered.count(note), 1)
@@ -342,8 +341,8 @@ class ChatResumeTests(unittest.TestCase):
             finally:
                 chat.close()
 
-    def test_four_silent_rounds_prompt_next_request_without_an_extra_call(self):
-        from trina.brain.prompts import CHAT_TOOL_PROGRESS
+    def test_consecutive_tool_rounds_do_not_prompt_or_print_progress(self):
+        from trina.brain.prompts import NATIVE_CHAT_CONTRACT
         from trina.event_view import EventTranscript
         from trina.llm.base import ToolCall
         from trina.tools import build_registry
@@ -351,8 +350,8 @@ class ChatResumeTests(unittest.TestCase):
         prompts, live = [], []
         def complete(messages, **kwargs):
             prompts.append(messages[-1]["content"])
-            if len(prompts) > 4:
-                return LLMResponse(text="四个文件检查完成。")
+            if len(prompts) > 8:
+                return LLMResponse(text="八个文件检查完成。")
             params = json.dumps({"path": f"sample{len(prompts)}.py", "root": "run"})
             return LLMResponse(tool_calls=[ToolCall(f"read-{len(prompts)}", "read", params)])
 
@@ -362,16 +361,22 @@ class ChatResumeTests(unittest.TestCase):
         chat = ChatAgent(config, registry=build_registry(["workspace"]), backend=backend,
                          on_event=EventTranscript(live.append).consume)
         try:
-            for i in range(1, 5):
+            for i in range(1, 9):
                 (chat.workspace / f"sample{i}.py").write_text(f"sample = {i}", encoding="utf-8")
-            self.assertEqual(chat.ask("读取四个代码文件并检查内容"), "四个文件检查完成。")
-            self.assertEqual([CHAT_TOOL_PROGRESS in p for p in prompts], [True, False, False, False, True])
+            self.assertEqual(chat.ask("读取八个代码文件并检查内容"), "八个文件检查完成。")
+            self.assertEqual(len(prompts), 9)
+            self.assertIn(NATIVE_CHAT_CONTRACT.strip(), chat._messages[1]["content"])
+            for prompt in prompts:
+                self.assertNotIn("多步任务开始时", prompt)
+                self.assertNotIn("逐步解说", prompt)
             text = "\n".join(live)
-            self.assertEqual(text.count("工具进度"), 1)
-            self.assertIn("read × 4", text)
+            self.assertNotIn("工具进度", text)
+            self.assertEqual(text.count("八个文件检查完成。"), 1)
+            for i in range(1, 9):
+                self.assertIn(f"sample = {i}", text)
             self.assertNotIn("工具进度", str(chat._messages))
             self.assertEqual([e.payload["text"] for e in chat.events.replay(kinds=("assistant.message",))],
-                             ["四个文件检查完成。"])
+                             ["八个文件检查完成。"])
         finally:
             chat.close()
 

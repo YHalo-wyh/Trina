@@ -64,8 +64,9 @@ class ConsoleOutputTests(unittest.TestCase):
         self.finish("long")
         self.finish("short", 1)
         self.screen()
-        self.ui._tool_action(copy=False)
+        self.ui.select_tool_row(0)
         self.assertIn("long-15", self.screen())
+        self.assertIn("点击标题收起", self.screen())
         self.ui._tool_action(copy=True)
         self.assertIn("long-15", copy.call_args.args[0])
         control = self.ui.transcript_control
@@ -74,6 +75,22 @@ class ConsoleOutputTests(unittest.TestCase):
         self.ui._tool_action(copy=True)
         self.assertIn("short-00", copy.call_args.args[0])
         self.assertEqual(self.ui.buffer.text, "草稿")
+
+    def test_ctrl_o_hint_tracks_global_state_and_new_cards(self):
+        self.ui.tool_activity = "concise"
+        self.ui.buffer.text = ""
+        self.finish("one")
+        self.assertIn("Ctrl+O 展开", self.screen())
+        self.assertIn("Ctrl+O 全部展开", fragment_list_to_text(self.ui._input_hint()))
+        self.ui.toggle_all_tools()
+        self.finish("two")
+        expanded = self.screen()
+        self.assertEqual(expanded.count("Ctrl+O 收起"), 2)
+        self.assertIn("two-15", expanded)
+        self.assertIn("Ctrl+O 全部收起", fragment_list_to_text(self.ui._input_hint()))
+        self.ui.toggle_all_tools()
+        self.assertNotIn("-15", self.screen())
+        self.assertEqual(self.screen().count("Ctrl+O 展开"), 2)
 
     def test_hidden_mode_keeps_attention_and_restores_cards(self):
         self.finish("one")
@@ -86,6 +103,8 @@ class ConsoleOutputTests(unittest.TestCase):
         self.assertIn("failure-00", hidden)
         self.assertIn("待审批", hidden)
         self.assertEqual(self.ui.transcript_control.starts[:3], [0, 0, 0])
+        self.assertFalse(self.ui.toggle_all_tools())
+        self.assertEqual(hidden, self.screen())
         self.ui.cycle_tool_activity()
         self.assertIn("one-00", self.screen())
         self.assertEqual(self.ui.transcript_control.starts[:3], [0, 1, 2])

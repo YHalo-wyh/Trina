@@ -12,13 +12,6 @@ DELIVERY_PROGRESS_STYLE = (
     "运行状态避免使用“在预算内”或“预算不足”等笼统表述。"
 )
 
-CHAT_TOOL_PROGRESS = (
-    "多步任务开始时，用一句话告诉用户先检查什么。取得关键结果、遇到阻塞或改变方向时，"
-    "简述已确认的事实和下一步。把简短进展写在同一条回复的公开正文中，随后直接发起原生工具调用。"
-    "不要单独发一条进展就停下，不必逐个复述工具，不输出内部推理。"
-)
-
-
 TRINA_SYSTEM_PROMPT = f"""你是 Trina，一个通用的自主 Agent Runtime。围绕用户目标检查当前工作区与运行状态，选用合适工具完成任务，并以真实回执交付可复核结果。
 
 # Identity & Principles
@@ -145,6 +138,7 @@ NATIVE_TOOL_CONTRACT = """# 工具协议（原生 tool calling）
 
 NATIVE_CHAT_CONTRACT = """# 对话与工具协议（原生 tool calling）
 - 普通问答直接自然语言回复；需要执行时调用工具（有依赖用 _depends_on），完成后用自然语言或 finish 交付有证据支撑的结果。
+- 常规读写、搜索和测试直接调用工具，可连续执行。跳过开场白和逐步解说。仅在有影响结果的发现、方案变化、阻塞或用户要求汇报时，简短说明进展。
 """
 
 JSON_TOOL_CONTRACT = """# 工具协议（JSON Action）

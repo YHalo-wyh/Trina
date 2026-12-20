@@ -81,12 +81,14 @@ class WorkspaceV07Tests(unittest.TestCase):
                             if stage[0] == 0:
                                 frames.append(frame)
                                 self.assertNotIn("result-15", frame)
-                                self.assertIn("F3", frame)
+                                self.assertIn("Ctrl+O 展开", frame)
+                                self.assertNotIn("F3", frame)
                                 stage[0] = 1
-                                pipe.send_text("\x1bOR")  # F3：真实 VT 按键解析。
+                                pipe.send_text("\x0f")  # Ctrl+O 的 VT 控制字符。
                             elif stage[0] == 1 and card.expanded:
                                 frames.append(frame)
                                 self.assertIn("result-15", editor._chunk_text(editor._chunks[0], columns - 1))
+                                self.assertIn("Ctrl+O 收起", frame)
                                 bus.publish("tool.output", call_id="one", delta="\nlatest-result")
                                 self.assertTrue(editor._chunks[0].tool_card.expanded)
                                 stage[0] = 2
@@ -97,7 +99,7 @@ class WorkspaceV07Tests(unittest.TestCase):
                                 self.assertIn("latest-result", copied)
                                 clipboard.assert_called_once_with(copied, output)
                                 stage[0] = 3
-                                pipe.send_text("\x1bOR")
+                                pipe.send_text("\x0f")
                             elif stage[0] == 3 and not card.expanded:
                                 frames.append(frame)
                                 self.assertNotIn("result-15", frame)

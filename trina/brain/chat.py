@@ -55,7 +55,6 @@ class ChatAgent:
     """把"对话"和"调用工具"合在一个循环里。"""
 
     MAX_TOOL_STEPS = 0  # 默认不限制；托管入口可显式设置平台限制
-    _PROGRESS_ROUNDS = 4
 
     def __del__(self) -> None:
         # 异常退出或旧调用方未显式 close 时，仅释放占用，不执行或写入数据。
@@ -256,7 +255,6 @@ class ChatAgent:
         from .runtime import AgentRuntime, ActionOutcome, RETRY
         terminal_reply = ""
         completion_reply = ""
-        silent_rounds = 0
         notes_after: dict[int, str] = {}
         positions: dict[str, int] = {}
 
@@ -269,7 +267,7 @@ class ChatAgent:
                 self._visible_update(note, True)
 
         def request(step, round_index):
-            nonlocal terminal_reply, provisional_title, silent_rounds
+            nonlocal terminal_reply, provisional_title
             notes_after.clear()
             positions.clear()
             if self.stop_event is not None and self.stop_event.is_set():
@@ -279,10 +277,7 @@ class ChatAgent:
                 while self.pause_event.is_set() and not (self.stop_event is not None and self.stop_event.is_set()):
                     time.sleep(.1)
             self._accept_steer()
-            progress_due = silent_rounds >= self._PROGRESS_ROUNDS
-            response = self._ask_model(step, progress_due=progress_due)
-            if progress_due:
-                silent_rounds = 0
+            response = self._ask_model(step)
             if self.stop_event is not None and self.stop_event.is_set():
                 self._cancel_stream()
                 terminal_reply = "（已按你的要求停止）"
@@ -299,7 +294,6 @@ class ChatAgent:
             if provisional_title:
                 self._pending_title = text, provisional_title
                 provisional_title = ""
-            silent_rounds = silent_rounds + 1 if response.tool_calls and not response.text.strip() else 0
             return response
 
         def say(reply, response, interim=False):
@@ -540,8 +534,7 @@ class ChatAgent:
         self._previous_text_messages = []
         self._messages_ready = True
 
-    def _ask_model(self, step: int = 0, *, allow_tools: bool = True,
-                   final_instruction: str = "", progress_due: bool = False):
+    def _ask_model(self, step: int = 0, *, allow_tools: bool = True, final_instruction: str = ""):
         from ..execution_timeline import phase
         preparation_started = time.monotonic()
         registered = self.controller.registry.prompt_block(
@@ -555,11 +548,7 @@ class ChatAgent:
             self.state, hypotheses=self.ledger.to_dict() if self.use_ledger else None,
             registered=registered, evidence_by_digest=code_route))]
         from ..runtime_status import render_agent_status
-        from .prompts import CHAT_TOOL_PROGRESS, DELIVERY_PROGRESS_STYLE
-        # 进度提示放在状态快照之前，保持末行的结构化状态可独立解析。
-        if ((step == 1 or progress_due) and allow_tools and self._native_tools_enabled()
-                and self.worker_role == "commander" and self.ctx.extra.get("tool_route") in {"code", "general"}):
-            runtime_parts.append(CHAT_TOOL_PROGRESS)
+        from .prompts import DELIVERY_PROGRESS_STYLE
         last_observation = self.history[-1]["content"] if self.history and self.history[-1]["content"].startswith("[工具结果]") else ""
         status = render_agent_status(
             self.ctx, step=step, max_steps=self.MAX_TOOL_STEPS, turn=self.turns,

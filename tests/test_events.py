@@ -469,7 +469,7 @@ class EventTests(unittest.TestCase):
                 replay.consume(event)  # 续流重复投递按 stream/seq 去重。
             self.assertEqual("".join(editor._chunk_text(chunk, 90) for chunk in editor._chunks), live)
 
-    def test_progress_counts_only_silent_chat_tools_and_replays_once(self):
+    def test_silent_tools_and_replay_preserve_model_notes_without_inserting_summaries(self):
         live = []
         self.bus.subscribe(EventTranscript(live.append).consume)
         self.bus.publish("user.message", text="检查项目")
@@ -483,7 +483,9 @@ class EventTests(unittest.TestCase):
             self.bus.publish("tool.finished", call_id=f"r-{i}", tool="workspace_read", status="completed")
         self.assertNotIn("工具进度", "".join(live))
         self.bus.publish("tool.finished", call_id="shell", tool="terminal_exec", status="timed_out")
-        self.assertIn("工具进度  read × 3 · shell × 1 · 3 次成功，1 次超时", live[-1])
+        self.assertIn("超时", live[-1])
+        self.assertNotIn("工具进度", "".join(live))
+        self.assertEqual("".join(live).count("先看入口文件。"), 1)
         replayed = []
         view = EventTranscript(replayed.append)
         for event in self.bus.replay():
@@ -510,7 +512,7 @@ class EventTests(unittest.TestCase):
             for line in source.splitlines():
                 self.assertIn(line, card)
             self.assertIn("sample.py  第 1 行起  最多 12 行", card)
-            for extra in ("F3", "F4", "total_lines", "省略", "\\n", '"path"'):
+            for extra in ("Ctrl+O", "F4", "total_lines", "省略", "\\n", '"path"'):
                 self.assertNotIn(extra, card)
             self.assertEqual(self.bus.replay(kinds=("tool.finished",))[0].payload["data"], data)
 

@@ -796,13 +796,14 @@ class EnhancedConsoleInput:
             self.transcript_control.clear_selection()
             self.app.invalidate()
 
-        @bindings.add("f3")
-        def toggle_tool_output(event):
-            self._tool_action(copy=False)
-
         @bindings.add("c-o")
         def toggle_all_tool_outputs(event):
-            self.toggle_all_tools()
+            expanded = self.toggle_all_tools()
+            if self.tool_activity == "hidden":
+                message = "工具已隐藏，按 F6 显示后再展开"
+            else:
+                message = "工具输出已展开" if expanded else "工具输出已收起"
+            self.show_notification(message, seconds=1.5, desktop=False)
 
         @bindings.add("f4")
         def copy_tool_output(event):
@@ -1082,7 +1083,8 @@ class EnhancedConsoleInput:
         style = "class:toast.error" if self._toast_level == "error" else "class:toast.success"
         return [(style, _fit_cells(f" {marker} {clean_text(self._toast_message).replace(chr(10), ' ')} ", width))]
 
-    def show_notification(self, title: str, body: str = "", *, level: str = "success", seconds: float = 5) -> None:
+    def show_notification(self, title: str, body: str = "", *, level: str = "success", seconds: float = 5,
+                          desktop: bool = True) -> None:
         """线程安全地显示短时通知条，并向支持通知协议的终端发送桌面提醒。"""
         from .notifications import notification_sequence
         from .terminal import clean_text
@@ -1094,7 +1096,7 @@ class EnhancedConsoleInput:
             token = self._toast_token
             self._toast_message = message[:240]
             self._toast_level = "error" if level == "error" else "success"
-            if self.app.is_running:
+            if desktop and self.app.is_running:
                 self.app.output.write_raw(notification_sequence(title, body))
                 self.app.output.flush()
             self.app.invalidate()
@@ -1506,6 +1508,7 @@ class EnhancedConsoleInput:
             index = self._tool_indices.get(call_id)
             if hasattr(card, "expanded"):
                 card.activity = self.tool_activity
+                card.global_expanded = self._tools_expanded_all
             if index is None:
                 if hasattr(card, "expanded"):
                     card.expanded = self._tools_expanded_all
@@ -1608,6 +1611,7 @@ class EnhancedConsoleInput:
             card = getattr(self._chunks[index], "tool_card", None)
             if hasattr(card, "expanded"):
                 card.expanded = self._tools_expanded_all
+                card.global_expanded = self._tools_expanded_all
                 card.activity = self.tool_activity
                 self.transcript_control.invalidate_from(index)
         self.app.invalidate()
@@ -1615,6 +1619,8 @@ class EnhancedConsoleInput:
     def toggle_all_tools(self) -> bool:
         """一次重绘全部受影响的卡片，保持当前活动模式。"""
         with self._content_lock:
+            if self.tool_activity == "hidden":
+                return False
             self._tools_expanded_all = not self._tools_expanded_all
             self._refresh_tool_cards()
             return self._tools_expanded_all
@@ -1823,8 +1829,9 @@ class EnhancedConsoleInput:
             pairs = [("Ctrl+K", "命令"), ("Alt+Enter", "换行"), ("Alt+P", "模型"), ("F1", "帮助")]
         if self._tool_indices:
             mode = {"detailed": "详细", "concise": "简洁", "hidden": "隐藏"}[self.tool_activity]
-            pairs = [("F6", "工具·" + mode), ("F3", "展开"), ("F4", "复制"), ("F5", "记录"),
-                     ("Ctrl+O", "全部"), ("Alt+A", "团队"), *pairs]
+            pairs = [("F6", "工具·" + mode), ("F4", "复制"), ("F5", "记录"), ("Alt+A", "团队"), *pairs]
+            if self.tool_activity != "hidden":
+                pairs.insert(0, ("Ctrl+O", "全部收起" if self._tools_expanded_all else "全部展开"))
         return key_hints(pairs, width, key_style="class:hint", label_style="class:hint")
 
     def _items(self):
