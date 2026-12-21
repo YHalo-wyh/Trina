@@ -151,7 +151,7 @@ class ConsoleSessionTests(unittest.TestCase):
         from prompt_toolkit.output import DummyOutput
         from trina.console_ui import EnhancedConsoleInput
 
-        for keys, expected in (("\x1bt", "/tools"), ("\x1bOP", "/help setup")):
+        for keys, expected in (("\x1bt", "/tools"), ("\x07", "/help setup")):
             with self.subTest(command=expected), create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
                 editor = EnhancedConsoleInput(status=lambda: "就绪", running=lambda: False,
                                               dynamic_values=lambda *_: (), plain=True)
@@ -634,7 +634,7 @@ class ConsoleSessionTests(unittest.TestCase):
                             model_opened.clear()
                             pipe.send_text("/model\r")
                             await until(model_opened.is_set)
-                            pipe.send_text("\x1bOQ")
+                            pipe.send_text("\x13")  # Ctrl+S 打开连接设置
                             await until(settings_opened.is_set)
                             pipe.send_text("\x1b")
                             await until(lambda: not editor.app._running_in_terminal)

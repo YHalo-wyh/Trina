@@ -332,7 +332,10 @@ def command_help_sections() -> list[tuple[str, str]]:
     sections: list[tuple[str, str]] = [("常用工作流",
         "开始对话：直接输入任务\n切换模型：Alt+P 或 /model\n多 Agent 编程：/team · /team off 返回对话\n"
         "审阅计划：/plan <任务>，完成后 /plan show\n运行中补充：直接输入后排队，或 !文本 立即发送\n"
-        "中断/继续：/pause · /unpause · /stop\n命令导航：Ctrl+K 或输入 /")]
+        "中断/继续：/pause · /unpause · /stop\n命令导航：Ctrl+K 或输入 /"),
+        ("常用快捷键", "Ctrl+G 查看帮助 · Ctrl+T 切换终端原生选取\n"
+         "Ctrl+O 展开或收起全部工具 · Ctrl+X 切换工具显示模式\n"
+         "Ctrl+L 查看记录 · Ctrl+Y 复制工具输出 · Alt+A 查看团队")]
     for category in CATEGORY_ORDER:
         specs = [item for item in COMMANDS if item.category == category]
         if not specs:
@@ -789,7 +792,7 @@ class EnhancedConsoleInput:
                 self._queue.put_nowait("/stop")
             self.write("再按 Ctrl+C 退出 Trina")
 
-        @bindings.add("f2")
+        @bindings.add("c-t")
         def native_selection(event):
             self._mouse_enabled = not self._mouse_enabled
             self.scrollbar_control.cancel_drag()
@@ -800,28 +803,32 @@ class EnhancedConsoleInput:
         def toggle_all_tool_outputs(event):
             expanded = self.toggle_all_tools()
             if self.tool_activity == "hidden":
-                message = "工具已隐藏，按 F6 显示后再展开"
+                message = "工具已隐藏，按 Ctrl+X 显示后再展开"
             else:
                 message = "工具输出已展开" if expanded else "工具输出已收起"
             self.show_notification(message, seconds=1.5, desktop=False)
 
-        @bindings.add("f4")
+        has_tools = Condition(lambda: bool(self._tool_indices))
+
+        @bindings.add("c-y", filter=has_tools)
         def copy_tool_output(event):
             self._tool_action(copy=True)
 
-        @bindings.add("f5")
+        @bindings.add("c-l", filter=has_tools)
         def tool_log(event):
             self._open_tool_log()
 
         # 支持 CSI-u 与 modifyOtherKeys 的终端可以区分 Ctrl+Shift+O。
         from prompt_toolkit.input.ansi_escape_sequences import ANSI_SEQUENCES
-        ANSI_SEQUENCES.setdefault("\x1b[111;6u", Keys.F6)
-        ANSI_SEQUENCES.setdefault("\x1b[27;6;111~", Keys.F6)
+        ANSI_SEQUENCES.setdefault("\x1b[111;6u", Keys.ControlX)
+        ANSI_SEQUENCES.setdefault("\x1b[27;6;111~", Keys.ControlX)
 
-        @bindings.add("f6")
+        @bindings.add("c-x", eager=True)
         @bindings.add("escape", "o")
         def cycle_tools(event):
-            self.cycle_tool_activity()
+            mode = self.cycle_tool_activity()
+            label = {"detailed": "详细", "concise": "简洁", "hidden": "隐藏"}[mode]
+            self.show_notification(f"工具显示 · {label}", seconds=1.5, desktop=False)
 
         @bindings.add("escape", "a", filter=Condition(lambda: self._team_panel is not None))
         def agents(event):
@@ -836,7 +843,7 @@ class EnhancedConsoleInput:
             command = "/model" if event.data == "p" else "/tools"
             self._queue.put_nowait(command)
 
-        @bindings.add("f1", filter=ready)
+        @bindings.add("c-g", filter=ready)
         def show_command_help(event):
             parts = self.buffer.text.lstrip().split(maxsplit=1)
             spec = find_command(parts[0]) if parts and parts[0].startswith("/") else None
@@ -894,7 +901,7 @@ class EnhancedConsoleInput:
         style = Style.from_dict(styles)
         control = BufferControl(buffer=self.buffer, input_processors=[
             BeforeInput(self._input_label),
-            AfterInput(lambda: self._input_hint() if self._tool_indices else []),
+            AfterInput(self._input_hint),
         ])
         self.input_control = control
         from .transcript import TranscriptControl
@@ -1357,9 +1364,9 @@ class EnhancedConsoleInput:
             fragments = [("", "  ")] + self._context_view().footer(inner)
             if not self._mouse_enabled:
                 from .console_state import _fit_cells
-                fragments += [("class:context.label", "\n" + _fit_cells("原生选取模式 · F2 恢复滚动", inner))]
+                fragments += [("class:context.label", "\n" + _fit_cells("原生选取模式 · Ctrl+T 恢复滚动", inner))]
             return fragments
-        native = " · 原生选取模式 · F2 恢复滚动" if not self._mouse_enabled else ""
+        native = " · 原生选取模式 · Ctrl+T 恢复滚动" if not self._mouse_enabled else ""
         return [("class:status", clean_text(self.status()).replace("\n", " ") + native)]
 
     def _status_height(self) -> int:
@@ -1826,10 +1833,10 @@ class EnhancedConsoleInput:
                 ("Enter", "提交到队列"), ("!", "立即补充"),
             ]
         else:
-            pairs = [("Ctrl+K", "命令"), ("Alt+Enter", "换行"), ("Alt+P", "模型"), ("F1", "帮助")]
+            pairs = [("Ctrl+K", "命令"), ("Ctrl+G", "帮助"), ("Alt+Enter", "换行"), ("Alt+P", "模型")]
         if self._tool_indices:
             mode = {"detailed": "详细", "concise": "简洁", "hidden": "隐藏"}[self.tool_activity]
-            pairs = [("F6", "工具·" + mode), ("F4", "复制"), ("F5", "记录"), ("Alt+A", "团队"), *pairs]
+            pairs = [("Ctrl+X", "工具·" + mode), ("Ctrl+L", "记录"), ("Ctrl+Y", "复制"), ("Alt+A", "团队"), *pairs]
             if self.tool_activity != "hidden":
                 pairs.insert(0, ("Ctrl+O", "全部收起" if self._tools_expanded_all else "全部展开"))
         return key_hints(pairs, width, key_style="class:hint", label_style="class:hint")
@@ -1941,7 +1948,7 @@ class EnhancedConsoleInput:
         items = self._items()
         width = min(108, self.app.output.get_size().columns)
         if not items:
-            hint = _fit_cells("没有匹配命令 · F1 查看帮助", width - 1)
+            hint = _fit_cells("没有匹配命令 · Ctrl+G 查看帮助", width - 1)
             return [("class:hint", " " + hint)] if self._unmatched_command() else []
         selected, limit = self._menu_selected, self._menu_limit()
         # 提前 1 行平滑视口跟随（scrolloff=1），上下切换时始终预留上下文预览。

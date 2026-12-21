@@ -69,7 +69,7 @@ class ProviderFormTests(unittest.TestCase):
 
     def test_key_is_visible_only_after_explicit_toggle(self):
         with self.editor() as (editor, _, pipe, stream):
-            pipe.send_text("\x1bOQ")  # F2
+            pipe.send_text("\x18k")  # Ctrl+X 后按 K
             timer = threading.Timer(.15, lambda: pipe.send_text("\x13"))
             timer.start()
             try:
@@ -79,6 +79,26 @@ class ProviderFormTests(unittest.TestCase):
         self.assertIn("test-private", stream.getvalue())
         self.assertTrue(editor.visible)
         self.assertIn("隐藏", stream.getvalue())
+
+    def test_action_keys_are_text_while_editing_and_escape_returns_to_field(self):
+        from unittest.mock import patch
+        with self.editor() as (editor, _, pipe, output), patch.object(editor, "_start_test") as start:
+            editor.app.layout.focus(editor.fields["note"])
+            pipe.send_text("krtd\x18\x1bmore\x13")
+            saved = editor.run()
+            self.assertEqual(saved.note, "krtdmore")
+            self.assertFalse(editor.visible)
+            self.assertNotIn("test-private", output.getvalue())
+            start.assert_not_called()
+
+    def test_action_shortcuts_use_the_selected_test_and_restore_draft(self):
+        from unittest.mock import call, patch
+        with self.editor() as (editor, _, pipe, _), patch.object(editor, "_start_test") as start:
+            editor.app.layout.focus(editor.fields["note"])
+            pipe.send_text("a\x18rb\x18Tc\x18d\x13")
+            saved = editor.run()
+            self.assertEqual(saved.note, "abc")
+            self.assertEqual(start.call_args_list, [call("conn"), call("model"), call("check")])
 
     def test_invalid_save_stays_in_form_with_error(self):
         with self.editor(url="invalid") as (editor, _, pipe, stream):
@@ -125,7 +145,7 @@ class ProviderFormTests(unittest.TestCase):
             def drive(_):
                 if stage[0] == 0:
                     stage[0] = 1
-                    pipe.send_text("\x1b[15~")  # F5
+                    pipe.send_text("\x18r")  # Ctrl+X 后按 R
                 elif stage[0] == 1 and editor.busy:
                     stage[0] = 2
                     pipe.send_text("\x01\x0bchanged")

@@ -29,8 +29,8 @@ class ConsoleOutputTests(unittest.TestCase):
         from contextlib import ExitStack
         stack = ExitStack()
         self.addCleanup(stack.close)
-        pipe = stack.enter_context(create_pipe_input())
-        stack.enter_context(create_app_session(input=pipe, output=DummyOutput()))
+        self.pipe = stack.enter_context(create_pipe_input())
+        stack.enter_context(create_app_session(input=self.pipe, output=DummyOutput()))
         self.ui = EnhancedConsoleInput(status=lambda: "", running=lambda: True,
                                        dynamic_values=lambda *_: (), plain=True)
         self.ui.buffer.text = "草稿"
@@ -91,6 +91,27 @@ class ConsoleOutputTests(unittest.TestCase):
         self.ui.toggle_all_tools()
         self.assertNotIn("-15", self.screen())
         self.assertEqual(self.screen().count("Ctrl+O 展开"), 2)
+
+    def test_ctrl_shortcuts_preserve_input_and_switch_display(self):
+        from trina.console_ui import command_help_sections
+        self.finish("build")
+        self.screen()
+        with patch.object(self.ui, "_open_tool_log") as open_log:
+            self.pipe.send_text("\x18\x18\x0c\x14\r")
+            self.assertEqual(self.ui.app.run(), "草稿")
+            self.assertEqual(self.ui.tool_activity, "concise")
+            self.assertFalse(self.ui.app.mouse_support())
+            open_log.assert_called_once_with()
+        help_text = dict(command_help_sections())["常用快捷键"]
+        for key in ("Ctrl+X", "Ctrl+L", "Ctrl+O", "Ctrl+Y", "Ctrl+T", "Ctrl+G"):
+            self.assertIn(key, help_text)
+
+    @patch("trina.transcript.copy_to_terminal")
+    def test_log_reader_ctrl_y_copies_retained_log(self, copy):
+        from trina.console_panels import show_tool_log
+        self.pipe.send_text("\x19\x03")
+        show_tool_log("build", "first\nlast", plain=True, theme="dark")
+        self.assertEqual(copy.call_args.args[0], "first\nlast")
 
     def test_hidden_mode_keeps_attention_and_restores_cards(self):
         self.finish("one")

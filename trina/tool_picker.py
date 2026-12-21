@@ -253,7 +253,7 @@ def select_tool(entries: list[ToolCatalogEntry], *, plain: bool = False) -> Tool
         elif visible:
             event.app.exit(result=visible[selected])
 
-    @keys.add("f1")
+    @keys.add("c-g")
     def toggle_help(event):
         nonlocal help_open
         help_open = not help_open
@@ -308,7 +308,7 @@ def select_tool(entries: list[ToolCatalogEntry], *, plain: bool = False) -> Tool
         return Window(FormattedTextControl(content), height=height, wrap_lines=False)
 
     def footer():
-        return key_hints([("Enter", "查看列表" if browsing_groups else "完整详情"), ("Esc", "返回"), ("F1", "按键"),
+        return key_hints([("Enter", "查看列表" if browsing_groups else "完整详情"), ("Ctrl+G", "帮助"), ("Esc", "返回"),
                           ("↑↓", "浏览"), ("←→", "分栏"), ("Tab", "筛选")], width())
 
     def rule():

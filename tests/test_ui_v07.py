@@ -92,7 +92,7 @@ class WorkspaceV07Tests(unittest.TestCase):
                                 bus.publish("tool.output", call_id="one", delta="\nlatest-result")
                                 self.assertTrue(editor._chunks[0].tool_card.expanded)
                                 stage[0] = 2
-                                pipe.send_text("\x1bOS")
+                                pipe.send_text("\x19")  # Ctrl+Y
                             elif stage[0] == 2 and card.copied:
                                 copied = app.clipboard.get_data().text
                                 self.assertIn("result-15", copied)

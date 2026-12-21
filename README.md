@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.55</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.56</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -95,7 +95,7 @@ trina
 | 接着上次的工作 | `/resume` 搜历史会话，`/status` 看当前目录、分支、模型和进度 |
 | 检查改了什么 | `/diff` 看未暂存的改动，`/diff --staged` 看已暂存的改动，`/repo` 管理仓库 |
 | 跟进长任务 | `/tasks` 看待办，`/jobs` 看后台作业，`Alt+A` 或 `/team status` 看团队分工和验收结果 |
-| 查看工具输出 | 按 `Ctrl+O` 全部展开，再按一次收起。点击标题只切换一张卡。按 `F5` 打开记录后用 `/` 搜索，`F6` 切换[显示模式](docs/CLI_UI.md#流式输出与工具窗口) |
+| 查看工具输出 | 按 `Ctrl+O` 全部展开或收起，点击标题只切换一张卡。`Ctrl+L` 查看记录，`Ctrl+Y` 复制，`Ctrl+X` 切换[显示模式](docs/CLI_UI.md#流式输出与工具窗口) |
 | 了解工具 | `/tools` 搜索工具，点开查看参数、当前是否可用和调用耗时 |
 | 在副本里改代码 | `/sandbox` 查看隔离范围，选择 Bubblewrap 或 Docker |
 | 使用已有技能 | 把技能目录放进 `.agents/skills/`，用 `/skills` 阅读正文和参考文档 |

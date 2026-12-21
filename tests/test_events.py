@@ -512,7 +512,7 @@ class EventTests(unittest.TestCase):
             for line in source.splitlines():
                 self.assertIn(line, card)
             self.assertIn("sample.py  第 1 行起  最多 12 行", card)
-            for extra in ("Ctrl+O", "F4", "total_lines", "省略", "\\n", '"path"'):
+            for extra in ("Ctrl+O", "Ctrl+Y", "total_lines", "省略", "\\n", '"path"'):
                 self.assertNotIn(extra, card)
             self.assertEqual(self.bus.replay(kinds=("tool.finished",))[0].payload["data"], data)
 

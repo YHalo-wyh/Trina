@@ -294,9 +294,9 @@ class EventTranscript:
                 suffix = "保留内容" if snapshot.get("record") and not card.expanded else ""
                 hints.append(toggle_hint() + suffix)
             if card.copied or card.foldable:
-                hints.append("已复制保留输出" if card.copied else "F4 复制")
+                hints.append("已复制保留输出" if card.copied else "Ctrl+Y 复制")
             if snapshot.get("record"):
-                hints.append("F5 查看记录")
+                hints.append("Ctrl+L 查看记录")
             shown["record"] = "\n".join(filter(None, (snapshot.get("record", ""), separator.join(hints))))
             return shown
 

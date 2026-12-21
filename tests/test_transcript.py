@@ -318,7 +318,7 @@ class TranscriptTests(unittest.TestCase):
 
     def test_native_selection_mode_can_release_mouse_tracking(self):
         from types import SimpleNamespace
-        binding = self.editor.app.key_bindings.get_bindings_for_keys(("f2",))[0]
+        binding = self.editor.app.key_bindings.get_bindings_for_keys(("c-t",))[0]
         self.assertTrue(self.editor.app.mouse_support())
         binding.handler(SimpleNamespace())
         self.assertFalse(self.editor.app.mouse_support())

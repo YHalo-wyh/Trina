@@ -49,7 +49,7 @@ def show_tool_log(title: str, text: str, *, plain: bool, theme: str) -> None:
     def jump(event):
         area.buffer.cursor_position = len(text) if event.key_sequence[-1].key.value == "end" else 0
 
-    @keys.add("f4", filter=~is_searching)
+    @keys.add("c-y", filter=~is_searching)
     def copy(event):
         nonlocal copied
         selection = area.buffer.document.selection
@@ -60,7 +60,7 @@ def show_tool_log(title: str, text: str, *, plain: bool, theme: str) -> None:
 
     def hints():
         doc = area.buffer.document
-        return [("class:model.key", " Esc 返回  / 搜索  n 下一处  F4 " + ("已复制" if copied else "复制")),
+        return [("class:model.key", " Esc 返回  / 搜索  n 下一处  Ctrl+Y " + ("已复制" if copied else "复制")),
                 ("class:dim", f"   {doc.cursor_position_row + 1}/{doc.line_count}")]
 
     body = HSplit([Window(FormattedTextControl([("class:model.accent", title)]), height=1),

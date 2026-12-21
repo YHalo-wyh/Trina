@@ -223,7 +223,7 @@ def select_model(choices: list[ModelChoice], *, plain: bool = False, discover=No
                     if isinstance(groups[group][0], ProviderPreset):
                         message = "此供应商尚未连接 · Enter 添加"
                     else:
-                        message = "没有匹配的模型 · 修改关键词或筛选项" if choices else "尚无模型 · F2 配置连接"
+                        message = "没有匹配的模型 · 修改关键词或筛选项" if choices else "尚无模型 · Ctrl+S 配置连接"
                     return [("class:dim", _fit_cells(message, width))]
                 item = visible[pos]
                 focused = pos == selected and not browsing_providers
@@ -380,11 +380,11 @@ def select_model(choices: list[ModelChoice], *, plain: bool = False, discover=No
         elif visible:
             notice = f"{visible[selected].meta.kind} · 当前会话需要聊天模型"
 
-    @keys.add("f2")
+    @keys.add("c-s")
     def settings(event):
         event.app.exit(result="settings")
 
-    @keys.add("f1")
+    @keys.add("c-g")
     def show_help(event):
         nonlocal help_open
         help_open = not help_open
@@ -424,7 +424,7 @@ def select_model(choices: list[ModelChoice], *, plain: bool = False, discover=No
                 notice = error
                 app.invalidate()
         except (OSError, ValueError):
-            notice = "目录读取失败 · F5 重试"
+            notice = "目录读取失败 · Ctrl+R 重试"
         finally:
             app.invalidate()
 
@@ -435,7 +435,7 @@ def select_model(choices: list[ModelChoice], *, plain: bool = False, discover=No
             load_task = app.create_background_task(load_catalog(force))
             app.invalidate()
 
-    @keys.add("f5")
+    @keys.add("c-r")
     def reload_catalog(event):
         start_load(True)
 
@@ -480,15 +480,15 @@ def select_model(choices: list[ModelChoice], *, plain: bool = False, discover=No
             accept = "打开"
         else:
             accept = "切换" if visible and visible[selected].meta.kind == "chat" else "浏览"
-        pairs = [("Enter", accept), ("Esc", "返回"), ("↑↓", "浏览"), ("[ ]", "思考"),
-                 ("←→", "分栏"), ("F5", "刷新"), ("F2", "设置")]
+        pairs = [("Enter", accept), ("Esc", "返回"), ("Ctrl+G", "帮助"), ("Ctrl+R", "刷新"),
+                 ("Ctrl+S", "设置"), ("↑↓", "浏览"), ("[ ]", "思考"), ("←→", "分栏")]
         return key_hints(pairs, width())
 
     def shortcuts():
         return [
             ("class:model.key", "Tab / Shift+Tab"), ("", " 轮换连接\n"),
             ("class:model.key", "Alt+←/→"), ("", " 切换筛选    "), ("class:model.key", "PgUp/Dn"), ("", " 翻页\n"),
-            ("class:model.key", "[ / ]"), ("", " 调整思考    "), ("class:model.key", "F2"), ("", " 连接设置")]
+            ("class:model.key", "[ / ]"), ("", " 调整思考    "), ("class:model.key", "Ctrl+S"), ("", " 连接设置")]
 
     def counter():
         return [("class:dim", f" {selected + 1 if visible else 0} / {len(visible)} ")]

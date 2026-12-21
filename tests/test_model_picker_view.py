@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -18,6 +19,25 @@ from trina.models import CatalogModel
 
 
 class ModelDirectoryViewTests(unittest.TestCase):
+    def test_ctrl_r_refreshes_catalog_and_ctrl_s_opens_settings(self):
+        output = Vt100_Output(io.StringIO(), lambda: Size(rows=24, columns=90), enable_cpr=False)
+        choices = [ModelChoice("work", "Work", "sample", current=True)]
+        requests = []
+
+        async def discover(force):
+            requests.append(force)
+            yield choices, ""
+            pipe.send_text("\x13" if force else "\x12")
+
+        with create_pipe_input() as pipe, create_app_session(input=pipe, output=output):
+            timer = threading.Timer(3, lambda: pipe.send_text("\x03"))
+            timer.start()
+            try:
+                self.assertEqual(select_model(choices, discover=discover), "settings")
+            finally:
+                timer.cancel()
+        self.assertEqual(requests, [False, True])
+
     def test_narrow_directory_shows_connection_list_and_returns_selected_preset(self):
         from trina.providers import PRESET_BY_ID
         output = Vt100_Output(io.StringIO(), lambda: Size(rows=12, columns=38), enable_cpr=False)
@@ -89,7 +109,7 @@ class ModelDirectoryViewTests(unittest.TestCase):
                     await until("embedding")
                     self.assertFalse(any("chat-current" in line and "●" in line and "模型目录" not in line
                                          for line in lines()))
-                    pipe.send_text("\x1bOP")
+                    pipe.send_text("\x07")  # Ctrl+G
                     await until("轮换连接")
                     pipe.send_text("\x1b")
                     for _ in range(100):

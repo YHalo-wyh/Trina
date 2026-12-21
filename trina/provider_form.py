@@ -66,6 +66,41 @@ class ProviderEditor:
         save = Button("保存", handler=self._save, width=10)
         cancel = Button("取消", handler=lambda: self.app.exit(result=None), width=10)
         bindings = KeyBindings()
+        actions = {"k": reveal, "r": probe, "t": verify, "d": check}
+        in_actions = has_focus(reveal) | has_focus(probe) | has_focus(verify) | has_focus(check)
+        previous = self.fields["id"]
+
+        @bindings.add("c-x", eager=True)
+        def toggle_actions(event):
+            """只把焦点移到按钮区，不在编辑字段时直接发请求或显示 Key。"""
+            nonlocal previous
+            layout = event.app.layout
+            if in_actions():
+                layout.focus(previous)
+            else:
+                previous = layout.current_control
+                layout.focus(probe)
+
+        @bindings.add("escape", filter=in_actions)
+        def back_to_field(event):
+            event.app.layout.focus(previous)
+
+        def run_action(event):
+            event.app.layout.focus(previous)
+            actions[event.data.lower()].handler()
+
+        for key in actions:
+            bindings.add(key, filter=in_actions)(run_action)
+            bindings.add(key.upper(), filter=in_actions)(run_action)
+
+        def hints():
+            from .model_picker_view import key_hints
+            pairs = ([("K", "显隐 Key"), ("R", "连通"), ("T", "验证"), ("D", "体检"), ("Esc", "返回")]
+                     if in_actions() else
+                     [("Ctrl+X", "操作"), ("Ctrl+S", "保存"), ("Esc", "取消"), ("Tab", "切项")])
+            return key_hints(pairs, self.app.output.get_size().columns - 4,
+                             key_style="class:model.key", label_style="class:dim")
+
         @bindings.add("tab")
         def next_field(event):
             event.app.layout.focus_next()
@@ -83,19 +118,7 @@ class ProviderEditor:
         @bindings.add("c-s")
         def accept(event):
             self._save()
-        @bindings.add("f2")
-        def reveal_key(event):
-            toggle_key()
-        @bindings.add("f5")
-        def test_address(event):
-            self._start_test("conn")
-        @bindings.add("f6")
-        def test_model_action(event):
-            self._start_test("model")
-        @bindings.add("f7")
-        def full_check_action(event):
-            self._start_test("check")
-        @bindings.add("escape")
+        @bindings.add("escape", filter=~in_actions)
         @bindings.add("c-c")
         @bindings.add("c-d")
         def close(event):
@@ -121,8 +144,7 @@ class ProviderEditor:
             VSplit([probe, verify, check, Window()], padding=1),
             VSplit([reveal, save, cancel, Window()], padding=1),
             Window(FormattedTextControl(lambda: clean_text(self.message)), height=Dimension(min=1), wrap_lines=True),
-            Window(FormattedTextControl([("class:dim", "Tab 切项 · F2 显隐 Key · F5 连通 · F6 验证 · F7 体检 · Ctrl+S 保存 · Esc 取消")]),
-                   height=1),
+            Window(FormattedTextControl(hints), height=1, wrap_lines=False),
         ]
         self.app = _panel_app(HSplit(body), title, bindings, self.fields["id"], completion_menu=True, expanded=True)
 
