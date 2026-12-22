@@ -104,7 +104,8 @@ class TestParseAction(unittest.TestCase):
         visible = visible_tool_names(registry, route)
         self.assertIn("workspace_edit", visible)
         self.assertIn("workspace_edit_many", visible)
-        self.assertIn("terminal_exec", visible)
+        self.assertIn("bash", visible)
+        self.assertNotIn("terminal_exec", visible)
         self.assertNotIn("http_fingerprint", visible)
         self.assertNotIn("record_finding", visible)
 

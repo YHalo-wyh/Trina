@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.57",
+  "product_version": "0.6.58",
   "updated_at": "2026-12-22",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
@@ -859,8 +859,8 @@
         {
           "id": "TR-25-R04",
           "level": "MUST",
-          "statement": "编程路由常驻 12 个核心工具，动态扩展工具经单调冻结保护前缀缓存，网页预览按需装配，项目约定（AGENTS.md/CLAUDE.md）与技能索引自动注入稳定合同且不越沙箱边界，导出声明遵守可见名单。",
-          "tests": ["tests.test_tool_profile.ToolProfileTests.test_code_extensions_follow_current_turn_without_changing_prefix", "tests.test_tool_profile.ToolProfileTests.test_browser_only_binds_for_web_or_preview", "tests.test_tool_profile.ToolProfileTests.test_schema_export_uses_same_allowlist", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_project_instructions_discovery_and_contract_injection"]
+          "statement": "编程路由常驻 11 个正交核心工具（含 bash 时收敛重叠的 terminal_exec，不含 bash 时保留），动态扩展工具经单调冻结保护前缀缓存，网页预览按需装配，项目约定（AGENTS.md/CLAUDE.md）与技能索引自动注入稳定合同且不越沙箱边界，导出声明遵守可见名单。",
+          "tests": ["tests.test_tool_profile.ToolProfileTests.test_code_extensions_follow_current_turn_without_changing_prefix", "tests.test_tool_profile.ToolProfileTests.test_browser_only_binds_for_web_or_preview", "tests.test_tool_profile.ToolProfileTests.test_schema_export_uses_same_allowlist", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_project_instructions_discovery_and_contract_injection", "tests.test_omp_optimizations.P1OptimizationTests.test_p2_team_four_way_parallel_writes_and_project_goal_passthrough"]
         },
         {
           "id": "TR-25-R05",
@@ -917,8 +917,8 @@
         {
           "id": "TR-26-R03",
           "level": "MUST",
-          "statement": "在同一事务内检查并发、文件占用和关键路径优先级后发放租约。",
-          "tests": ["tests.test_team.BoardTests.test_atomic_claim_critical_path_slots_and_file_reservation"]
+          "statement": "在同一事务内检查并发（无重叠写/调研至多 4、验收 1，受总并发与文件锁约束）、文件占用和关键路径优先级后发放租约，并向 --goal 启动的 Worker 原样透传项目总目标。",
+          "tests": ["tests.test_team.BoardTests.test_atomic_claim_critical_path_slots_and_file_reservation", "tests.test_omp_optimizations.P1OptimizationTests.test_p2_team_four_way_parallel_writes_and_project_goal_passthrough"]
         },
         {
           "id": "TR-26-R04",

@@ -1,0 +1,1322 @@
+[
+  {
+    "label": "A-trace-trina-r1",
+    "stage": "A",
+    "task": "trace",
+    "agent": "trina",
+    "round": 1,
+    "base": "4a1335b35a8f4ebc0ce6659802a156de99d88765",
+    "seconds": 6.2062,
+    "startup_s": 1.3522,
+    "core_s": 4.854,
+    "requests": 2,
+    "tools": 1,
+    "tool_counts": {
+      "workspace_read_many": 1
+    },
+    "usage": {
+      "input_tokens": 11053,
+      "cached_input": 5888,
+      "uncached_input": 5165,
+      "output_tokens": 310,
+      "total_tokens": 11363
+    },
+    "verification": {
+      "passed": 1,
+      "checks": 1,
+      "scope_ok": true,
+      "changes": []
+    },
+    "solution": {
+      "invoice.py": "from policy import cents, eligible\ndef total(rows):\n    return sum(cents(r) for r in rows if eligible(r))\n",
+      "policy.py": "def eligible(row):\n    return row.get(\"state\",\"ok\") != \"void\" and row[\"n\"] > 0\n\ndef cents(row):\n    subtotal = row[\"unit\"] * row[\"n\"]\n    discount = subtotal // 8 if row.get(\"vip\") else 0\n    return subtotal - discount + (35 if row[\"n\"] < 3 else 0)\n",
+      "sample.json": "[{\"unit\":149,\"n\":3,\"vip\":true},{\"unit\":200,\"n\":2,\"state\":\"void\"},{\"unit\":99,\"n\":2,\"vip\":true},{\"unit\":83,\"n\":1}]\n"
+    }
+  },
+  {
+    "label": "A-trace-omp-r1",
+    "stage": "A",
+    "task": "trace",
+    "agent": "omp",
+    "round": 1,
+    "base": "881e2924ba1ffd6837af521e4fd88ed080bcca66",
+    "seconds": 8.3718,
+    "startup_s": 5.0731,
+    "core_s": 3.2987,
+    "requests": 3,
+    "tools": 4,
+    "tool_counts": {
+      "read": 4
+    },
+    "usage": {
+      "input_tokens": 31968,
+      "cached_input": 30976,
+      "uncached_input": 992,
+      "output_tokens": 372,
+      "total_tokens": 32340
+    },
+    "verification": {
+      "passed": 1,
+      "checks": 1,
+      "scope_ok": true,
+      "changes": []
+    },
+    "solution": {
+      "invoice.py": "from policy import cents, eligible\ndef total(rows):\n    return sum(cents(r) for r in rows if eligible(r))\n",
+      "policy.py": "def eligible(row):\n    return row.get(\"state\",\"ok\") != \"void\" and row[\"n\"] > 0\n\ndef cents(row):\n    subtotal = row[\"unit\"] * row[\"n\"]\n    discount = subtotal // 8 if row.get(\"vip\") else 0\n    return subtotal - discount + (35 if row[\"n\"] < 3 else 0)\n",
+      "sample.json": "[{\"unit\":149,\"n\":3,\"vip\":true},{\"unit\":200,\"n\":2,\"state\":\"void\"},{\"unit\":99,\"n\":2,\"vip\":true},{\"unit\":83,\"n\":1}]\n"
+    }
+  },
+  {
+    "label": "A-fix-trina-r1",
+    "stage": "A",
+    "task": "fix",
+    "agent": "trina",
+    "round": 1,
+    "base": "a19fb7c7c3f8fd527bd89aec83190af1fc79fd6e",
+    "seconds": 5.9736,
+    "startup_s": 1.2972,
+    "core_s": 4.6764,
+    "requests": 4,
+    "tools": 3,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_edit": 1,
+      "terminal_exec": 1
+    },
+    "usage": {
+      "input_tokens": 23906,
+      "cached_input": 22400,
+      "uncached_input": 1506,
+      "output_tokens": 416,
+      "total_tokens": 24322
+    },
+    "verification": {
+      "passed": 8,
+      "checks": 8,
+      "scope_ok": true,
+      "changes": [
+        " M windows.py"
+      ]
+    },
+    "solution": {
+      "test_windows.py": "import unittest\nfrom windows import merge_ranges\nclass Cases(unittest.TestCase):\n    def test_merge(self):\n        self.assertEqual(merge_ranges([(7,9),(1,5),(2,3),(5,7)]), [(1,9)])\n    def test_empty(self):\n        self.assertEqual(merge_ranges([(3,3),(8,10)]), [(8,10)])\n    def test_gap(self):\n        self.assertEqual(merge_ranges([(0,1),(2,6)]), [(0,1),(2,6)])\n",
+      "windows.py": "def merge_ranges(ranges):\n    out = []\n    for start, end in sorted(ranges):\n        if start >= end:\n            continue\n        if out and start <= out[-1][1]:\n            out[-1] = (out[-1][0], max(out[-1][1], end))\n        else:\n            out.append((start, end))\n    return out\n"
+    }
+  },
+  {
+    "label": "A-fix-omp-r1",
+    "stage": "A",
+    "task": "fix",
+    "agent": "omp",
+    "round": 1,
+    "base": "d3439851bcf7a14cd1dbf10171625da8ec277da4",
+    "seconds": 18.715,
+    "startup_s": 11.9495,
+    "core_s": 6.7655,
+    "requests": 5,
+    "tools": 4,
+    "tool_counts": {
+      "bash": 3,
+      "write": 1
+    },
+    "usage": {
+      "input_tokens": 54829,
+      "cached_input": 53248,
+      "uncached_input": 1581,
+      "output_tokens": 710,
+      "total_tokens": 55539
+    },
+    "verification": {
+      "passed": 8,
+      "checks": 8,
+      "scope_ok": true,
+      "changes": [
+        " M windows.py"
+      ]
+    },
+    "solution": {
+      "test_windows.py": "import unittest\nfrom windows import merge_ranges\nclass Cases(unittest.TestCase):\n    def test_merge(self):\n        self.assertEqual(merge_ranges([(7,9),(1,5),(2,3),(5,7)]), [(1,9)])\n    def test_empty(self):\n        self.assertEqual(merge_ranges([(3,3),(8,10)]), [(8,10)])\n    def test_gap(self):\n        self.assertEqual(merge_ranges([(0,1),(2,6)]), [(0,1),(2,6)])\n",
+      "windows.py": "def merge_ranges(ranges):\n    out = []\n    for start, end in sorted(ranges):\n        if start == end:\n            continue\n        if out and start <= out[-1][1]:\n            if end > out[-1][1]:\n                out[-1] = (out[-1][0], end)\n        else:\n            out.append((start, end))\n    return out\n"
+    }
+  },
+  {
+    "label": "A-pair-trina-r1",
+    "stage": "A",
+    "task": "pair",
+    "agent": "trina",
+    "round": 1,
+    "base": "3016c3b36ca97b16182fd201ca5709e5bdf12133",
+    "seconds": 7.4357,
+    "startup_s": 0.8793,
+    "core_s": 6.5564,
+    "requests": 4,
+    "tools": 3,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_edit_many": 1,
+      "terminal_exec": 1
+    },
+    "usage": {
+      "input_tokens": 24802,
+      "cached_input": 23040,
+      "uncached_input": 1762,
+      "output_tokens": 718,
+      "total_tokens": 25520
+    },
+    "verification": {
+      "passed": 9,
+      "checks": 9,
+      "scope_ok": true,
+      "changes": [
+        " M ids.py",
+        " M pages.py"
+      ]
+    },
+    "solution": {
+      "ids.py": "def unique_names(names):\n    seen = set()\n    result = []\n    for name in names:\n        cleaned = name.strip()\n        if not cleaned:\n            continue\n        key = cleaned.casefold()\n        if key in seen:\n            continue\n        seen.add(key)\n        result.append(cleaned)\n    return result\n",
+      "pages.py": "def split_pages(items, size):\n    if size <= 0:\n        raise ValueError(\"size must be positive\")\n    items = list(items)\n    return [items[i:i + size] for i in range(0, len(items), size)]\n",
+      "test_format.py": "import unittest\nfrom ids import unique_names\nfrom pages import split_pages\nclass Cases(unittest.TestCase):\n    def test_names(self):\n        self.assertEqual(unique_names([\" Z \",\"\", \"B\", \"z\",\"b \"]), [\"Z\",\"B\"])\n    def test_pages(self):\n        self.assertEqual(split_pages([1,2,3],2), [[1,2],[3]])\n    def test_exact(self):\n        self.assertEqual(split_pages([1,2],2), [[1,2]])\n"
+    }
+  },
+  {
+    "label": "A-pair-omp-r1",
+    "stage": "A",
+    "task": "pair",
+    "agent": "omp",
+    "round": 1,
+    "base": "75df12a21a72f8fc9a4786938a3a2d1bdc5fd027",
+    "seconds": 14.1581,
+    "startup_s": 7.9676,
+    "core_s": 6.1905,
+    "requests": 6,
+    "tools": 5,
+    "tool_counts": {
+      "bash": 4,
+      "edit": 1
+    },
+    "usage": {
+      "input_tokens": 66681,
+      "cached_input": 64640,
+      "uncached_input": 2041,
+      "output_tokens": 811,
+      "total_tokens": 67492
+    },
+    "verification": {
+      "passed": 9,
+      "checks": 9,
+      "scope_ok": true,
+      "changes": [
+        " M ids.py",
+        " M pages.py"
+      ]
+    },
+    "solution": {
+      "ids.py": "def unique_names(names):\n    seen = set()\n    result = []\n    for name in names:\n        cleaned = name.strip()\n        if not cleaned:\n            continue\n        key = cleaned.casefold()\n        if key in seen:\n            continue\n        seen.add(key)\n        result.append(cleaned)\n    return result\n",
+      "pages.py": "def split_pages(items, size):\n    if size <= 0:\n        raise ValueError(\"size must be positive\")\n    values = list(items)\n    return [values[i:i + size] for i in range(0, len(values), size)]\n",
+      "test_format.py": "import unittest\nfrom ids import unique_names\nfrom pages import split_pages\nclass Cases(unittest.TestCase):\n    def test_names(self):\n        self.assertEqual(unique_names([\" Z \",\"\", \"B\", \"z\",\"b \"]), [\"Z\",\"B\"])\n    def test_pages(self):\n        self.assertEqual(split_pages([1,2,3],2), [[1,2],[3]])\n    def test_exact(self):\n        self.assertEqual(split_pages([1,2],2), [[1,2]])\n"
+    }
+  },
+  {
+    "label": "A-trace-omp-r2",
+    "stage": "A",
+    "task": "trace",
+    "agent": "omp",
+    "round": 2,
+    "base": "f0412c3875088b51c0b1d769084fca60a8010124",
+    "seconds": 6.4644,
+    "startup_s": 3.1429,
+    "core_s": 3.3215,
+    "requests": 3,
+    "tools": 4,
+    "tool_counts": {
+      "glob": 1,
+      "read": 3
+    },
+    "usage": {
+      "input_tokens": 31779,
+      "cached_input": 30976,
+      "uncached_input": 803,
+      "output_tokens": 380,
+      "total_tokens": 32159
+    },
+    "verification": {
+      "passed": 1,
+      "checks": 1,
+      "scope_ok": true,
+      "changes": []
+    },
+    "solution": {
+      "invoice.py": "from policy import cents, eligible\ndef total(rows):\n    return sum(cents(r) for r in rows if eligible(r))\n",
+      "policy.py": "def eligible(row):\n    return row.get(\"state\",\"ok\") != \"void\" and row[\"n\"] > 0\n\ndef cents(row):\n    subtotal = row[\"unit\"] * row[\"n\"]\n    discount = subtotal // 8 if row.get(\"vip\") else 0\n    return subtotal - discount + (35 if row[\"n\"] < 3 else 0)\n",
+      "sample.json": "[{\"unit\":149,\"n\":3,\"vip\":true},{\"unit\":200,\"n\":2,\"state\":\"void\"},{\"unit\":99,\"n\":2,\"vip\":true},{\"unit\":83,\"n\":1}]\n"
+    }
+  },
+  {
+    "label": "A-trace-trina-r2",
+    "stage": "A",
+    "task": "trace",
+    "agent": "trina",
+    "round": 2,
+    "base": "79f691d435a1ea2385578a79e64eb72dd6293f06",
+    "seconds": 4.8192,
+    "startup_s": 0.7042,
+    "core_s": 4.115,
+    "requests": 2,
+    "tools": 1,
+    "tool_counts": {
+      "workspace_read_many": 1
+    },
+    "usage": {
+      "input_tokens": 11036,
+      "cached_input": 10368,
+      "uncached_input": 668,
+      "output_tokens": 382,
+      "total_tokens": 11418
+    },
+    "verification": {
+      "passed": 1,
+      "checks": 1,
+      "scope_ok": true,
+      "changes": []
+    },
+    "solution": {
+      "invoice.py": "from policy import cents, eligible\ndef total(rows):\n    return sum(cents(r) for r in rows if eligible(r))\n",
+      "policy.py": "def eligible(row):\n    return row.get(\"state\",\"ok\") != \"void\" and row[\"n\"] > 0\n\ndef cents(row):\n    subtotal = row[\"unit\"] * row[\"n\"]\n    discount = subtotal // 8 if row.get(\"vip\") else 0\n    return subtotal - discount + (35 if row[\"n\"] < 3 else 0)\n",
+      "sample.json": "[{\"unit\":149,\"n\":3,\"vip\":true},{\"unit\":200,\"n\":2,\"state\":\"void\"},{\"unit\":99,\"n\":2,\"vip\":true},{\"unit\":83,\"n\":1}]\n"
+    }
+  },
+  {
+    "label": "A-fix-omp-r2",
+    "stage": "A",
+    "task": "fix",
+    "agent": "omp",
+    "round": 2,
+    "base": "d11c42b1d625299a402d26a5ee4cea86992d08de",
+    "seconds": 13.0098,
+    "startup_s": 7.4092,
+    "core_s": 5.6006,
+    "requests": 5,
+    "tools": 5,
+    "tool_counts": {
+      "read": 2,
+      "bash": 2,
+      "edit": 1
+    },
+    "usage": {
+      "input_tokens": 55303,
+      "cached_input": 53632,
+      "uncached_input": 1671,
+      "output_tokens": 760,
+      "total_tokens": 56063
+    },
+    "verification": {
+      "passed": 8,
+      "checks": 8,
+      "scope_ok": true,
+      "changes": [
+        " M windows.py"
+      ]
+    },
+    "solution": {
+      "test_windows.py": "import unittest\nfrom windows import merge_ranges\nclass Cases(unittest.TestCase):\n    def test_merge(self):\n        self.assertEqual(merge_ranges([(7,9),(1,5),(2,3),(5,7)]), [(1,9)])\n    def test_empty(self):\n        self.assertEqual(merge_ranges([(3,3),(8,10)]), [(8,10)])\n    def test_gap(self):\n        self.assertEqual(merge_ranges([(0,1),(2,6)]), [(0,1),(2,6)])\n",
+      "windows.py": "def merge_ranges(ranges):\n    ordered = [\n        (start, end) for start, end in ranges\n        if start < end\n    ]\n    ordered.sort()\n    out = []\n    for start, end in ordered:\n        if out and start <= out[-1][1]:\n            if end > out[-1][1]:\n                out[-1] = (out[-1][0], end)\n        else:\n            out.append((start, end))\n    return out\n"
+    }
+  },
+  {
+    "label": "A-fix-trina-r2",
+    "stage": "A",
+    "task": "fix",
+    "agent": "trina",
+    "round": 2,
+    "base": "69dfa8003947307fe5c8c40e6c590cb4150b57af",
+    "seconds": 7.0656,
+    "startup_s": 1.1957,
+    "core_s": 5.8699,
+    "requests": 4,
+    "tools": 3,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_edit": 1,
+      "terminal_exec": 1
+    },
+    "usage": {
+      "input_tokens": 24292,
+      "cached_input": 22912,
+      "uncached_input": 1380,
+      "output_tokens": 683,
+      "total_tokens": 24975
+    },
+    "verification": {
+      "passed": 8,
+      "checks": 8,
+      "scope_ok": true,
+      "changes": [
+        " M windows.py"
+      ]
+    },
+    "solution": {
+      "test_windows.py": "import unittest\nfrom windows import merge_ranges\nclass Cases(unittest.TestCase):\n    def test_merge(self):\n        self.assertEqual(merge_ranges([(7,9),(1,5),(2,3),(5,7)]), [(1,9)])\n    def test_empty(self):\n        self.assertEqual(merge_ranges([(3,3),(8,10)]), [(8,10)])\n    def test_gap(self):\n        self.assertEqual(merge_ranges([(0,1),(2,6)]), [(0,1),(2,6)])\n",
+      "windows.py": "def merge_ranges(ranges):\n    ordered = sorted((start, end) for start, end in ranges if start < end)\n    out = []\n    for start, end in ordered:\n        if out and start <= out[-1][1]:\n            out[-1] = (out[-1][0], max(out[-1][1], end))\n        else:\n            out.append((start, end))\n    return out\n"
+    }
+  },
+  {
+    "label": "A-pair-omp-r2",
+    "stage": "A",
+    "task": "pair",
+    "agent": "omp",
+    "round": 2,
+    "base": "be59fbd8629d97ee2887bc49117075268ec3f795",
+    "seconds": 8.7407,
+    "startup_s": 3.432,
+    "core_s": 5.3087,
+    "requests": 5,
+    "tools": 6,
+    "tool_counts": {
+      "bash": 2,
+      "read": 3,
+      "edit": 1
+    },
+    "usage": {
+      "input_tokens": 55489,
+      "cached_input": 53632,
+      "uncached_input": 1857,
+      "output_tokens": 890,
+      "total_tokens": 56379
+    },
+    "verification": {
+      "passed": 9,
+      "checks": 9,
+      "scope_ok": true,
+      "changes": [
+        " M ids.py",
+        " M pages.py"
+      ]
+    },
+    "solution": {
+      "ids.py": "def unique_names(names):\n    seen = set()\n    result = []\n    for name in names:\n        stripped = name.strip()\n        if not stripped:\n            continue\n        key = stripped.casefold()\n        if key in seen:\n            continue\n        seen.add(key)\n        result.append(stripped)\n    return result\n",
+      "pages.py": "def split_pages(items, size):\n    if size <= 0:\n        raise ValueError(\"size must be positive\")\n    items = list(items)\n    return [items[i:i + size] for i in range(0, len(items), size)]\n",
+      "test_format.py": "import unittest\nfrom ids import unique_names\nfrom pages import split_pages\nclass Cases(unittest.TestCase):\n    def test_names(self):\n        self.assertEqual(unique_names([\" Z \",\"\", \"B\", \"z\",\"b \"]), [\"Z\",\"B\"])\n    def test_pages(self):\n        self.assertEqual(split_pages([1,2,3],2), [[1,2],[3]])\n    def test_exact(self):\n        self.assertEqual(split_pages([1,2],2), [[1,2]])\n"
+    }
+  },
+  {
+    "label": "A-pair-trina-r2",
+    "stage": "A",
+    "task": "pair",
+    "agent": "trina",
+    "round": 2,
+    "base": "3f70345b96e4afaef949f172b4985a9a7964021f",
+    "seconds": 7.6949,
+    "startup_s": 0.9493,
+    "core_s": 6.7456,
+    "requests": 4,
+    "tools": 3,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_edit_many": 1,
+      "terminal_exec": 1
+    },
+    "usage": {
+      "input_tokens": 25446,
+      "cached_input": 23808,
+      "uncached_input": 1638,
+      "output_tokens": 878,
+      "total_tokens": 26324
+    },
+    "verification": {
+      "passed": 9,
+      "checks": 9,
+      "scope_ok": true,
+      "changes": [
+        " M ids.py",
+        " M pages.py"
+      ]
+    },
+    "solution": {
+      "ids.py": "def unique_names(names):\n    seen = set()\n    result = []\n    for name in names:\n        cleaned = name.strip()\n        if not cleaned:\n            continue\n        key = cleaned.casefold()\n        if key in seen:\n            continue\n        seen.add(key)\n        result.append(cleaned)\n    return result\n",
+      "pages.py": "def split_pages(items, size):\n    if size <= 0:\n        raise ValueError(\"size must be positive\")\n    pages = []\n    it = iter(items)\n    while True:\n        page = []\n        for _ in range(size):\n            try:\n                page.append(next(it))\n            except StopIteration:\n                break\n        if not page:\n            break\n        pages.append(page)\n    return pages\n",
+      "test_format.py": "import unittest\nfrom ids import unique_names\nfrom pages import split_pages\nclass Cases(unittest.TestCase):\n    def test_names(self):\n        self.assertEqual(unique_names([\" Z \",\"\", \"B\", \"z\",\"b \"]), [\"Z\",\"B\"])\n    def test_pages(self):\n        self.assertEqual(split_pages([1,2,3],2), [[1,2],[3]])\n    def test_exact(self):\n        self.assertEqual(split_pages([1,2],2), [[1,2]])\n"
+    }
+  },
+  {
+    "label": "B-ledger-trina-r1",
+    "stage": "B",
+    "task": "ledger",
+    "agent": "trina",
+    "round": 1,
+    "base": "a054db0c097fde2ded39fabd4bce64b4f05c6ac0",
+    "seconds": 43.3615,
+    "startup_s": 1.8475,
+    "core_s": 41.514,
+    "requests": 7,
+    "tools": 10,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_write": 6,
+      "bash": 2,
+      "workspace_edit": 1
+    },
+    "usage": {
+      "input_tokens": 84924,
+      "cached_input": 78592,
+      "uncached_input": 6332,
+      "output_tokens": 7946,
+      "total_tokens": 92870
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 13,
+      "added_passed": 13,
+      "failed_on_base": 5,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      "events.py": "def _clean_text(value, field):\n    if not isinstance(value, str):\n        raise ValueError(f\"{field} must be a string\")\n    return value.strip()\n\n\ndef normalize(row):\n    if not isinstance(row, dict):\n        raise ValueError(\"row must be a dict\")\n\n    for field in (\"id\", \"sku\", \"source\", \"qty\"):\n        if field not in row:\n            raise ValueError(f\"missing {field}\")\n\n    identifier = _clean_text(row[\"id\"], \"id\")\n    sku = _clean_text(row[\"sku\"], \"sku\").upper()\n    source = _clean_text(row[\"source\"], \"source\").upper()\n    target = _clean_text(row.get(\"target\", \"\"), \"target\").upper()\n\n    if not identifier or not sku or not source:\n        raise ValueError(\"id, sku and source must not be empty\")\n    if target and target == source:\n        raise ValueError(\"source and target must differ\")\n\n    raw_qty = row[\"qty\"]\n    if isinstance(raw_qty, bool):\n        raise ValueError(\"qty must be a positive integer\")\n    if isinstance(raw_qty, int):\n        qty = raw_qty\n    elif isinstance(raw_qty, str):\n        digits = raw_qty.strip()\n        if not digits or not all(\"0\" <= ch <= \"9\" for ch in digits):\n            raise ValueError(\"qty must be a positive integer\")\n        qty = int(digits)\n    else:\n        raise ValueError(\"qty must be a positive integer\")\n\n    if qty <= 0:\n        raise ValueError(\"qty must be positive\")\n\n    return identifier, sku, source, target, qty\n",
+      "service.py": "from events import normalize\nfrom stock import apply\n\n\ndef replay(initial, rows):\n    stock = dict(initial)\n    applied = {}\n    issues = []\n\n    for position, row in enumerate(rows, 1):\n        try:\n            event = normalize(row)\n        except ValueError:\n            issues.append((position, \"invalid\"))\n            continue\n\n        identifier = event[0]\n        if identifier in applied:\n            if applied[identifier] != event:\n                issues.append((position, \"conflict\"))\n            continue\n\n        try:\n            stock = apply(stock, event)\n        except ValueError:\n            issues.append((position, \"short\"))\n            continue\n\n        applied[identifier] = event\n\n    return stock, issues\n",
+      "stock.py": "def apply(stock, event):\n    _, sku, source, target, qty = event\n\n    available = stock.get((sku, source), 0)\n    if available < qty:\n        raise ValueError(\"insufficient stock\")\n\n    updated = dict(stock)\n    remaining = available - qty\n    if remaining:\n        updated[(sku, source)] = remaining\n    else:\n        updated.pop((sku, source), None)\n\n    if target:\n        destination = (sku, target)\n        updated[destination] = updated.get(destination, 0) + qty\n\n    return updated\n",
+      "test_events.py": "import unittest\n\nfrom events import normalize\n\n\nclass NormalizeTests(unittest.TestCase):\n    def test_trims_and_uppercases_while_preserving_id_case(self):\n        row = {\n            \"id\": \"  AbC  \",\n            \"sku\": \" x1 \",\n            \"source\": \" north \",\n            \"target\": \" south \",\n            \"qty\": \" 0002 \",\n            \"extra\": \"ignored\",\n        }\n        self.assertEqual(normalize(row), (\"AbC\", \"X1\", \"NORTH\", \"SOUTH\", 2))\n\n    def test_default_target_and_integer_qty(self):\n        row = {\"id\": \"a\", \"sku\": \"x\", \"source\": \"n\", \"qty\": 3}\n        self.assertEqual(normalize(row), (\"a\", \"X\", \"N\", \"\", 3))\n\n    def test_rejects_missing_bad_types_and_empty_fields(self):\n        base = {\"id\": \"a\", \"sku\": \"x\", \"source\": \"n\", \"qty\": 1}\n        bad_rows = [\n            [\"not\", \"a\", \"dict\"],\n            None,\n            {k: v for k, v in base.items() if k != \"id\"},\n            {k: v for k, v in base.items() if k != \"sku\"},\n            {k: v for k, v in base.items() if k != \"source\"},\n            {k: v for k, v in base.items() if k != \"qty\"},\n            dict(base, id=\"   \"),\n            dict(base, sku=\" \"),\n            dict(base, source=\"\\t\"),\n            dict(base, id=7),\n            dict(base, sku=None),\n            dict(base, source=1),\n            dict(base, target=None),\n            dict(base, qty=True),\n            dict(base, qty=False),\n            dict(base, qty=None),\n            dict(base, qty=1.0),\n        ]\n        for row in bad_rows:\n            with self.subTest(row=row):\n                with self.assertRaises(ValueError):\n                    normalize(row)\n\n    def test_rejects_bad_quantities_and_equal_source_target(self):\n        base = {\"id\": \"a\", \"sku\": \"x\", \"source\": \"n\", \"qty\": 1}\n        bad_values = [0, -1, \"0\", \"000\", \"\", \"  \", \"-1\", \"+1\", \"1.0\", \"1_0\", \"²\", \"١\"]\n        for value in bad_values:\n            with self.subTest(qty=value):\n                with self.assertRaises(ValueError):\n                    normalize(dict(base, qty=value))\n        with self.assertRaises(ValueError):\n            normalize(dict(base, target=\" n \"))\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_legacy.py": "import unittest\nfrom events import normalize\nfrom stock import apply\nfrom service import replay\n\n\nclass Legacy(unittest.TestCase):\n    def setUp(self):\n        self.row = dict(id='a', sku='X', source='N', qty='2')\n        self.initial = {('X', 'N'): 5}\n\n    def test_tuple(self):\n        self.assertEqual(normalize(self.row), ('a', 'X', 'N', '', 2))\n\n    def test_shipping(self):\n        self.assertEqual(apply(self.initial, normalize(self.row)), {('X', 'N'): 3})\n\n    def test_result(self):\n        self.assertEqual(replay(self.initial, [self.row]), ({('X', 'N'): 3}, []))\n",
+      "test_service.py": "import unittest\n\nfrom service import replay\n\n\nclass ReplayTests(unittest.TestCase):\n    def test_applies_in_order_and_reports_short_and_invalid(self):\n        initial = {(\"X\", \"N\"): 5}\n        rows = [\n            {\"id\": \"a\", \"sku\": \"X\", \"source\": \"N\", \"qty\": \"3\"},\n            {\"id\": \"b\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 3},\n            {\"id\": \"c\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 0},\n            {\"id\": \"d\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 2},\n        ]\n        final, issues = replay(initial, rows)\n        self.assertEqual(final, {})\n        self.assertEqual(issues, [(2, \"short\"), (3, \"invalid\")])\n        self.assertEqual(initial, {(\"X\", \"N\"): 5})\n\n    def test_duplicate_identical_skips_and_different_payload_conflicts(self):\n        initial = {(\"X\", \"N\"): 5}\n        rows = [\n            {\"id\": \"a\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 2},\n            {\"id\": \" a \", \"sku\": \"x\", \"source\": \"n\", \"qty\": \"002\"},\n            {\"id\": \"a\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 999},\n            {\"id\": \"b\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 4},\n            {\"id\": \"b\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 4},\n        ]\n        final, issues = replay(initial, rows)\n        self.assertEqual(final, {(\"X\", \"N\"): 3})\n        self.assertEqual(issues, [(3, \"conflict\"), (4, \"short\"), (5, \"short\")])\n\n    def test_failed_rows_do_not_reserve_ids(self):\n        initial = {(\"X\", \"N\"): 2}\n        rows = [\n            {\"id\": \"a\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 5},\n            {\"id\": \"a\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 1},\n        ]\n        final, issues = replay(initial, rows)\n        self.assertEqual(final, {(\"X\", \"N\"): 1})\n        self.assertEqual(issues, [(1, \"short\")])\n\n    def test_transfers_and_subsequent_short(self):\n        initial = {(\"X\", \"N\"): 4}\n        rows = [\n            {\"id\": \"t\", \"sku\": \"X\", \"source\": \"N\", \"target\": \"S\", \"qty\": 3},\n            {\"id\": \"s\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 2},\n            {\"id\": \"u\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 1},\n        ]\n        final, issues = replay(initial, rows)\n        self.assertEqual(final, {(\"X\", \"S\"): 3})\n        self.assertEqual(issues, [(2, \"short\")])\n\n    def test_empty_single_pass_iterable_returns_fresh_stock(self):\n        initial = {(\"X\", \"N\"): 5}\n        consumed = []\n\n        def rows():\n            consumed.append(True)\n            yield {\"id\": \"a\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 1}\n            yield {\"id\": \"a\", \"sku\": \"X\", \"source\": \"N\", \"qty\": 1}\n\n        final, issues = replay(initial, rows())\n        self.assertEqual(final, {(\"X\", \"N\"): 4})\n        self.assertEqual(issues, [])\n        self.assertEqual(len(consumed), 1)\n\n        empty_final, empty_issues = replay(initial, [])\n        self.assertEqual(empty_final, initial)\n        self.assertEqual(empty_issues, [])\n        self.assertIsNot(empty_final, initial)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_stock.py": "import unittest\n\nfrom stock import apply\n\n\nclass ApplyTests(unittest.TestCase):\n    def test_blank_target_ships_and_drops_depleted_key(self):\n        stock = {(\"X\", \"N\"): 5}\n        result = apply(stock, (\"a\", \"X\", \"N\", \"\", 5))\n        self.assertEqual(result, {})\n        self.assertEqual(stock, {(\"X\", \"N\"): 5})\n\n    def test_transfer_creates_or_adds_to_destination(self):\n        stock = {(\"X\", \"N\"): 5, (\"X\", \"S\"): 2}\n        result = apply(stock, (\"a\", \"X\", \"N\", \"S\", 3))\n        self.assertEqual(result, {(\"X\", \"N\"): 2, (\"X\", \"S\"): 5})\n        self.assertEqual(stock, {(\"X\", \"N\"): 5, (\"X\", \"S\"): 2})\n\n        fresh = apply({(\"X\", \"N\"): 4}, (\"a\", \"X\", \"N\", \"S\", 4))\n        self.assertEqual(fresh, {(\"X\", \"S\"): 4})\n\n    def test_insufficient_or_missing_stock_raises_without_mutation(self):\n        stock = {(\"X\", \"N\"): 2}\n        for event in [\n            (\"a\", \"X\", \"N\", \"\", 3),\n            (\"a\", \"X\", \"N\", \"S\", 3),\n            (\"a\", \"Y\", \"N\", \"\", 1),\n        ]:\n            with self.subTest(event=event):\n                with self.assertRaises(ValueError):\n                    apply(stock, event)\n                self.assertEqual(stock, {(\"X\", \"N\"): 2})\n\n    def test_returns_new_dict_even_when_balance_remains(self):\n        stock = {(\"X\", \"N\"): 5}\n        result = apply(stock, (\"a\", \"X\", \"N\", \"\", 1))\n        self.assertEqual(result, {(\"X\", \"N\"): 4})\n        self.assertIsNot(result, stock)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "B-ledger-omp-r1",
+    "stage": "B",
+    "task": "ledger",
+    "agent": "omp",
+    "round": 1,
+    "base": "c5d59476bb8e9f094046e18042b7f29c988f1d5f",
+    "seconds": 42.3357,
+    "startup_s": 4.9647,
+    "core_s": 37.371,
+    "requests": 3,
+    "tools": 2,
+    "tool_counts": {
+      "bash": 2
+    },
+    "usage": {
+      "input_tokens": 40562,
+      "cached_input": 36480,
+      "uncached_input": 4082,
+      "output_tokens": 7848,
+      "total_tokens": 48410
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 12,
+      "added_passed": 12,
+      "failed_on_base": 7,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      "events.py": "def normalize(row):\n    if not isinstance(row, dict):\n        raise ValueError('row must be a dict')\n    for field in ('id', 'sku', 'source', 'qty'):\n        if field not in row:\n            raise ValueError('missing required field: ' + field)\n\n    event_id, sku, source = row['id'], row['sku'], row['source']\n    target = row.get('target', '')\n    if not all(isinstance(value, str) for value in (event_id, sku, source, target)):\n        raise ValueError('id, sku, source and target must be strings')\n\n    event_id = event_id.strip()\n    sku = sku.strip().upper()\n    source = source.strip().upper()\n    target = target.strip().upper()\n    if not event_id or not sku or not source:\n        raise ValueError('id, sku and source must not be empty')\n    if target and target == source:\n        raise ValueError('source and target must differ')\n\n    qty = row['qty']\n    if isinstance(qty, bool):\n        raise ValueError('qty must not be a bool')\n    if isinstance(qty, int):\n        quantity = qty\n    elif isinstance(qty, str):\n        text = qty.strip()\n        if not text or not all('0' <= ch <= '9' for ch in text):\n            raise ValueError('qty must be a positive integer or ASCII digit string')\n        quantity = int(text)\n    else:\n        raise ValueError('qty must be an int or string')\n    if quantity <= 0:\n        raise ValueError('qty must be positive')\n\n    return event_id, sku, source, target, quantity\n",
+      "service.py": "from events import normalize\nfrom stock import apply\n\n\ndef replay(initial, rows):\n    stock = dict(initial)\n    seen = {}\n    issues = []\n    for position, row in enumerate(rows, 1):\n        try:\n            event = normalize(row)\n        except ValueError:\n            issues.append((position, 'invalid'))\n            continue\n\n        event_id = event[0]\n        if event_id in seen:\n            if seen[event_id] == event:\n                continue\n            issues.append((position, 'conflict'))\n            continue\n\n        try:\n            stock = apply(stock, event)\n        except ValueError:\n            issues.append((position, 'short'))\n            continue\n        seen[event_id] = event\n    return stock, issues\n",
+      "stock.py": "def apply(stock, event):\n    _, sku, source, target, qty = event\n    source_key = (sku, source)\n    available = stock.get(source_key, 0)\n    if available < qty:\n        raise ValueError('insufficient stock')\n\n    result = dict(stock)\n    remaining = available - qty\n    if remaining:\n        result[source_key] = remaining\n    else:\n        result.pop(source_key, None)\n\n    if target:\n        target_key = (sku, target)\n        result[target_key] = result.get(target_key, 0) + qty\n    return result\n",
+      "test_events.py": "import unittest\n\nfrom events import normalize\n\n\nclass NormalizeTests(unittest.TestCase):\n    def test_normalizes_strings_and_quantity(self):\n        row = {\n            'id': ' AbC ',\n            'sku': ' sku1 ',\n            'source': ' main ',\n            'target': ' bin ',\n            'qty': ' 0007 ',\n            'extra': 'ignored',\n        }\n        self.assertEqual(normalize(row), ('AbC', 'SKU1', 'MAIN', 'BIN', 7))\n\n    def test_defaults_target_and_accepts_int_quantity(self):\n        row = {'id': 'id', 'sku': 's', 'source': 'a', 'qty': 3}\n        self.assertEqual(normalize(row), ('id', 'S', 'A', '', 3))\n\n    def test_blank_target_is_empty(self):\n        row = {'id': 'i', 'sku': 's', 'source': 'a', 'target': '   ', 'qty': '01'}\n        self.assertEqual(normalize(row), ('i', 'S', 'A', '', 1))\n\n    def test_rejects_invalid_rows(self):\n        bad_rows = [\n            None,\n            [],\n            'row',\n            {'sku': 's', 'source': 'a', 'qty': 1},\n            {'id': 'i', 'source': 'a', 'qty': 1},\n            {'id': 'i', 'sku': 's', 'qty': 1},\n            {'id': 'i', 'sku': 's', 'source': 'a'},\n            {'id': '   ', 'sku': 's', 'source': 'a', 'qty': 1},\n            {'id': 'i', 'sku': '', 'source': 'a', 'qty': 1},\n            {'id': 'i', 'sku': 's', 'source': '  ', 'qty': 1},\n            {'id': 1, 'sku': 's', 'source': 'a', 'qty': 1},\n            {'id': 'i', 'sku': None, 'source': 'a', 'qty': 1},\n            {'id': 'i', 'sku': 's', 'source': 'a', 'target': 2, 'qty': 1},\n            {'id': 'i', 'sku': 's', 'source': 'n', 'target': ' n ', 'qty': 1},\n        ]\n        for row in bad_rows:\n            with self.subTest(row=row):\n                with self.assertRaises(ValueError):\n                    normalize(row)\n\n    def test_rejects_invalid_quantities(self):\n        for qty in (0, -2, True, False, 1.5, None, '', '  ', '0', '000',\n                    '-1', '+1', '1.0', '1 2', '²'):\n            with self.subTest(qty=qty):\n                with self.assertRaises(ValueError):\n                    normalize({'id': 'i', 'sku': 's', 'source': 'a', 'qty': qty})\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_legacy.py": "import unittest\nfrom events import normalize\nfrom stock import apply\nfrom service import replay\n\n\nclass Legacy(unittest.TestCase):\n    def setUp(self):\n        self.row = dict(id='a', sku='X', source='N', qty='2')\n        self.initial = {('X', 'N'): 5}\n\n    def test_tuple(self):\n        self.assertEqual(normalize(self.row), ('a', 'X', 'N', '', 2))\n\n    def test_shipping(self):\n        self.assertEqual(apply(self.initial, normalize(self.row)), {('X', 'N'): 3})\n\n    def test_result(self):\n        self.assertEqual(replay(self.initial, [self.row]), ({('X', 'N'): 3}, []))\n",
+      "test_service.py": "import unittest\n\nfrom service import replay\n\n\nclass ReplayTests(unittest.TestCase):\n    def test_processes_in_order_and_collects_issues(self):\n        initial = {('X', 'N'): 5}\n        rows = [\n            {'id': 'a', 'sku': 'x', 'source': 'n', 'qty': '2'},\n            {'id': '', 'sku': 'x', 'source': 'n', 'qty': 1},\n            {'id': 'b', 'sku': 'x', 'source': 'n', 'qty': 4},\n            {'id': 'c', 'sku': 'x', 'source': 'n', 'target': 'm', 'qty': 3},\n        ]\n        final, issues = replay(initial, rows)\n        self.assertEqual(final, {('X', 'M'): 3})\n        self.assertEqual(issues, [(2, 'invalid'), (3, 'short')])\n        self.assertEqual(initial, {('X', 'N'): 5})\n        self.assertIsNot(final, initial)\n\n    def test_duplicate_conflict_and_id_reservation(self):\n        initial = {('X', 'N'): 5}\n        rows = [\n            {'id': 'a', 'sku': 'x', 'source': 'n', 'target': 'm', 'qty': 2},\n            {'id': ' a ', 'sku': ' X ', 'source': ' n ', 'target': ' m ', 'qty': '02'},\n            {'id': 'a', 'sku': 'x', 'source': 'n', 'target': 'm', 'qty': 99},\n            {'id': 'b', 'sku': 'x', 'source': 'n', 'qty': 4},\n            {'id': 'b', 'sku': 'x', 'source': 'n', 'qty': 3},\n            {'id': 'b', 'sku': 'x', 'source': 'n', 'qty': 3},\n        ]\n        final, issues = replay(initial, rows)\n        self.assertEqual(final, {('X', 'M'): 2})\n        self.assertEqual(issues, [(3, 'conflict'), (4, 'short')])\n        self.assertEqual(initial, {('X', 'N'): 5})\n\n    def test_single_pass_iterable_and_empty_fresh_stock(self):\n        initial = {('X', 'N'): 2}\n        consumed = []\n\n        def rows():\n            for row in (\n                {'id': 'one', 'sku': 'x', 'source': 'n', 'qty': 1},\n                {'id': 'two', 'sku': 'x', 'source': 'n', 'qty': 1},\n            ):\n                consumed.append(row)\n                yield row\n\n        final, issues = replay(initial, rows())\n        self.assertEqual(final, {})\n        self.assertEqual(issues, [])\n        self.assertEqual(len(consumed), 2)\n        self.assertEqual(initial, {('X', 'N'): 2})\n\n        empty_final, empty_issues = replay(initial, iter(()))\n        self.assertEqual(empty_final, initial)\n        self.assertIsNot(empty_final, initial)\n        self.assertEqual(empty_issues, [])\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_stock.py": "import unittest\n\nfrom stock import apply\n\n\nclass ApplyTests(unittest.TestCase):\n    def test_ship_out_drops_depleted_source_without_mutating(self):\n        stock = {('SKU', 'A'): 5}\n        result = apply(stock, ('e', 'SKU', 'A', '', 5))\n        self.assertEqual(result, {})\n        self.assertEqual(stock, {('SKU', 'A'): 5})\n        self.assertIsNot(result, stock)\n\n    def test_transfer_adds_to_existing_destination_and_drops_empty_source(self):\n        stock = {('SKU', 'A'): 5, ('SKU', 'B'): 1}\n        result = apply(stock, ('e', 'SKU', 'A', 'B', 5))\n        self.assertEqual(result, {('SKU', 'B'): 6})\n        self.assertEqual(stock, {('SKU', 'A'): 5, ('SKU', 'B'): 1})\n\n    def test_partial_ship_keeps_remaining_balance(self):\n        stock = {('SKU', 'A'): 5}\n        result = apply(stock, ('e', 'SKU', 'A', '', 2))\n        self.assertEqual(result, {('SKU', 'A'): 3})\n        self.assertEqual(stock, {('SKU', 'A'): 5})\n\n    def test_insufficient_stock_raises_and_does_not_mutate(self):\n        stock = {('SKU', 'A'): 2}\n        with self.assertRaises(ValueError):\n            apply(stock, ('e', 'SKU', 'A', 'B', 3))\n        self.assertEqual(stock, {('SKU', 'A'): 2})\n\n        empty = {}\n        with self.assertRaises(ValueError):\n            apply(empty, ('e', 'SKU', 'A', 'B', 1))\n        self.assertEqual(empty, {})\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "B-ledger-omp-r2",
+    "stage": "B",
+    "task": "ledger",
+    "agent": "omp",
+    "round": 2,
+    "base": "3a4f71b515c1c80637a8fd92fd87251c0bb81db6",
+    "seconds": 22.8523,
+    "startup_s": 2.7408,
+    "core_s": 20.1115,
+    "requests": 4,
+    "tools": 3,
+    "tool_counts": {
+      "bash": 3
+    },
+    "usage": {
+      "input_tokens": 52009,
+      "cached_input": 48000,
+      "uncached_input": 4009,
+      "output_tokens": 4306,
+      "total_tokens": 56315
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 7,
+      "added_passed": 7,
+      "failed_on_base": 2,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      "events.py": "def _require_text(row, key, *, required=True, default=''):\n    if key not in row:\n        if required:\n            raise ValueError('missing required field: %s' % key)\n        return default\n    value = row[key]\n    if not isinstance(value, str):\n        raise ValueError('field must be a string: %s' % key)\n    return value.strip()\n\n\ndef _parse_qty(value):\n    if isinstance(value, bool):\n        raise ValueError('qty must be a positive integer')\n    if isinstance(value, int):\n        qty = value\n    elif isinstance(value, str):\n        text = value.strip()\n        if not text or not all('0' <= ch <= '9' for ch in text):\n            raise ValueError('qty must be a positive integer')\n        qty = int(text)\n    else:\n        raise ValueError('qty must be a positive integer')\n    if qty <= 0:\n        raise ValueError('qty must be a positive integer')\n    return qty\n\n\ndef normalize(row):\n    if not isinstance(row, dict):\n        raise ValueError('row must be a dict')\n    if 'qty' not in row:\n        raise ValueError('missing required field: qty')\n\n    event_id = _require_text(row, 'id')\n    sku = _require_text(row, 'sku').upper()\n    source = _require_text(row, 'source').upper()\n    target = _require_text(row, 'target', required=False, default='').upper()\n    qty = _parse_qty(row['qty'])\n\n    if not event_id:\n        raise ValueError('id must not be empty')\n    if not sku:\n        raise ValueError('sku must not be empty')\n    if not source:\n        raise ValueError('source must not be empty')\n    if target and target == source:\n        raise ValueError('source and target must differ')\n\n    return event_id, sku, source, target, qty\n",
+      "service.py": "from events import normalize\nfrom stock import apply\n\n\ndef replay(initial, rows):\n    stock = dict(initial)\n    issues = []\n    applied = {}\n\n    for position, row in enumerate(rows, 1):\n        try:\n            event = normalize(row)\n        except ValueError:\n            issues.append((position, 'invalid'))\n            continue\n\n        event_id = event[0]\n        if event_id in applied:\n            if applied[event_id] != event:\n                issues.append((position, 'conflict'))\n            continue\n\n        try:\n            stock = apply(stock, event)\n        except ValueError:\n            issues.append((position, 'short'))\n            continue\n\n        applied[event_id] = event\n\n    return stock, issues\n",
+      "stock.py": "def apply(stock, event):\n    _, sku, source, target, qty = event\n    result = dict(stock)\n    source_key = (sku, source)\n    available = result.get(source_key, 0)\n    if available < qty:\n        raise ValueError('insufficient stock')\n\n    remaining = available - qty\n    if remaining:\n        result[source_key] = remaining\n    else:\n        result.pop(source_key, None)\n\n    if target:\n        if target == source:\n            raise ValueError('source and target must differ')\n        target_key = (sku, target)\n        result[target_key] = result.get(target_key, 0) + qty\n\n    return result\n",
+      "test_events.py": "import unittest\nfrom events import normalize\n\n\nclass NormalizeTests(unittest.TestCase):\n    def test_normalizes_fields_and_qty(self):\n        row = dict(id='  AbC ', sku=' sku1 ', source=' north ', target=' south ', qty=' 007 ', extra='ignored')\n        self.assertEqual(normalize(row), ('AbC', 'SKU1', 'NORTH', 'SOUTH', 7))\n\n    def test_optional_target_defaults_empty(self):\n        self.assertEqual(\n            normalize(dict(id='x', sku='s', source='n', qty=3)),\n            ('x', 'S', 'N', '', 3),\n        )\n\n    def test_rejects_invalid_rows(self):\n        base = dict(id='a', sku='S', source='N', qty=1)\n        bad_rows = [\n            None,\n            ['a', 'S', 'N', 1],\n            dict(base, id=''),\n            dict(base, id='   '),\n            dict(base, sku=''),\n            dict(base, source=''),\n            dict(base, target=None),\n            dict(base, qty=True),\n            dict(base, qty=0),\n            dict(base, qty=-2),\n            dict(base, qty='0'),\n            dict(base, qty='-1'),\n            dict(base, qty='1.5'),\n            dict(base, qty='²'),\n            dict(base, qty=1.0),\n            dict(base, target='n'),\n            {k: v for k, v in base.items() if k != 'qty'},\n        ]\n        for row in bad_rows:\n            with self.subTest(row=row):\n                with self.assertRaises(ValueError):\n                    normalize(row)\n",
+      "test_legacy.py": "import unittest\nfrom events import normalize\nfrom stock import apply\nfrom service import replay\n\n\nclass Legacy(unittest.TestCase):\n    def setUp(self):\n        self.row = dict(id='a', sku='X', source='N', qty='2')\n        self.initial = {('X', 'N'): 5}\n\n    def test_tuple(self):\n        self.assertEqual(normalize(self.row), ('a', 'X', 'N', '', 2))\n\n    def test_shipping(self):\n        self.assertEqual(apply(self.initial, normalize(self.row)), {('X', 'N'): 3})\n\n    def test_result(self):\n        self.assertEqual(replay(self.initial, [self.row]), ({('X', 'N'): 3}, []))\n",
+      "test_service.py": "import unittest\nfrom service import replay\n\n\nclass ReplayTests(unittest.TestCase):\n    def test_issues_and_dedup_in_single_pass(self):\n        initial = {('S', 'N'): 4}\n        rows = [\n            dict(id='a', sku='s', source='n', qty=2),          # 1 applied\n            dict(id='a', sku='S', source=' N ', qty='02'),     # 2 identical, skipped\n            dict(id='a', sku='S', source='N', qty=3),          # 3 conflict\n            dict(id='b', sku='S', source='N', qty=10),         # 4 short\n            dict(id='bad', sku='S', source='N', qty=True),     # 5 invalid\n            dict(id='b', sku='S', source='N', target='E', qty=2),  # 6 applied (b not reserved)\n            dict(id='a', sku='S', source='N', qty=10),         # 7 conflict, not short\n            dict(id='c', sku='S', source='E', qty=1),          # 8 applied\n        ]\n        final, issues = replay(initial, iter(rows))\n        self.assertEqual(final, {('S', 'E'): 1})\n        self.assertEqual(issues, [(3, 'conflict'), (4, 'short'), (5, 'invalid'), (7, 'conflict')])\n        self.assertEqual(initial, {('S', 'N'): 4})\n\n    def test_empty_input_returns_fresh_dict(self):\n        initial = {('X', 'N'): 3}\n        final, issues = replay(initial, [])\n        self.assertEqual(final, initial)\n        self.assertIsNot(final, initial)\n        self.assertEqual(issues, [])\n",
+      "test_stock.py": "import unittest\nfrom stock import apply\n\n\nclass ApplyTests(unittest.TestCase):\n    def test_ship_and_transfer_do_not_mutate(self):\n        stock = {('S', 'N'): 5, ('S', 'E'): 2}\n        original = dict(stock)\n\n        shipped = apply(stock, ('1', 'S', 'N', '', 5))\n        self.assertEqual(shipped, {('S', 'E'): 2})\n        self.assertEqual(stock, original)\n        self.assertIsNot(shipped, stock)\n\n        transferred = apply(stock, ('2', 'S', 'N', 'E', 3))\n        self.assertEqual(transferred, {('S', 'N'): 2, ('S', 'E'): 5})\n        self.assertEqual(stock, original)\n\n    def test_insufficient_stock_raises_without_mutation(self):\n        stock = {('S', 'N'): 1}\n        original = dict(stock)\n        for event in [('1', 'S', 'N', '', 2), ('2', 'S', 'M', 'E', 1)]:\n            with self.subTest(event=event):\n                with self.assertRaises(ValueError):\n                    apply(stock, event)\n                self.assertEqual(stock, original)\n"
+    }
+  },
+  {
+    "label": "B-ledger-trina-r2",
+    "stage": "B",
+    "task": "ledger",
+    "agent": "trina",
+    "round": 2,
+    "base": "6b39c5f92791db6e59d3793b6c67c80774121e63",
+    "seconds": 33.1328,
+    "startup_s": 0.9924,
+    "core_s": 32.1404,
+    "requests": 4,
+    "tools": 8,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_write": 6,
+      "bash": 1
+    },
+    "usage": {
+      "input_tokens": 40041,
+      "cached_input": 38272,
+      "uncached_input": 1769,
+      "output_tokens": 6339,
+      "total_tokens": 46380
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 10,
+      "added_passed": 10,
+      "failed_on_base": 6,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      "events.py": "def normalize(row):\n    if not isinstance(row, dict):\n        raise ValueError(\"row must be a dict\")\n    for key in (\"id\", \"sku\", \"source\", \"qty\"):\n        if key not in row:\n            raise ValueError(\"missing required field: %s\" % key)\n\n    raw_id = row[\"id\"]\n    raw_sku = row[\"sku\"]\n    raw_source = row[\"source\"]\n    raw_target = row.get(\"target\", \"\")\n    for value in (raw_id, raw_sku, raw_source, raw_target):\n        if not isinstance(value, str):\n            raise ValueError(\"id, sku, source and target must be strings\")\n\n    raw_qty = row[\"qty\"]\n    if isinstance(raw_qty, bool):\n        raise ValueError(\"qty must not be a bool\")\n    if isinstance(raw_qty, int):\n        qty = raw_qty\n    elif isinstance(raw_qty, str):\n        digits = raw_qty.strip()\n        if not digits or any(ch < \"0\" or ch > \"9\" for ch in digits):\n            raise ValueError(\"qty must be a string of ASCII digits\")\n        qty = int(digits)\n    else:\n        raise ValueError(\"qty must be an int or a string of ASCII digits\")\n    if qty <= 0:\n        raise ValueError(\"qty must be positive\")\n\n    event_id = raw_id.strip()\n    sku = raw_sku.strip().upper()\n    source = raw_source.strip().upper()\n    target = raw_target.strip().upper()\n    if not event_id or not sku or not source:\n        raise ValueError(\"id, sku and source must be non-empty\")\n    if target and target == source:\n        raise ValueError(\"source and target must differ\")\n\n    return event_id, sku, source, target, qty\n",
+      "service.py": "from events import normalize\nfrom stock import apply\n\n\ndef replay(initial, rows):\n    current = dict(initial)\n    issues = []\n    applied = {}\n\n    for position, row in enumerate(rows, 1):\n        try:\n            event = normalize(row)\n        except ValueError:\n            issues.append((position, \"invalid\"))\n            continue\n\n        event_id = event[0]\n        if event_id in applied:\n            if applied[event_id] == event:\n                continue\n            issues.append((position, \"conflict\"))\n            continue\n\n        try:\n            current = apply(current, event)\n        except ValueError:\n            issues.append((position, \"short\"))\n            continue\n\n        applied[event_id] = event\n\n    return current, issues\n",
+      "stock.py": "def apply(stock, event):\n    _, sku, source, target, qty = event\n    current = dict(stock)\n    source_key = (sku, source)\n    available = current.get(source_key, 0)\n    if available < qty:\n        raise ValueError(\"insufficient stock for %r\" % (source_key,))\n\n    if target and target == source:\n        return current\n\n    remaining = available - qty\n    if remaining:\n        current[source_key] = remaining\n    else:\n        current.pop(source_key, None)\n\n    if target:\n        destination_key = (sku, target)\n        current[destination_key] = current.get(destination_key, 0) + qty\n\n    return current\n",
+      "test_events.py": "import unittest\n\nfrom events import normalize\n\n\nclass NormalizeTests(unittest.TestCase):\n    def test_trims_and_uppercases_but_keeps_id_case(self):\n        row = {\n            \"id\": \" AbC \",\n            \"sku\": \" sku1 \",\n            \"source\": \" north \",\n            \"target\": \" south \",\n            \"qty\": \" 0007 \",\n            \"ignored\": object(),\n        }\n        self.assertEqual(\n            normalize(row), (\"AbC\", \"SKU1\", \"NORTH\", \"SOUTH\", 7)\n        )\n\n    def test_default_target_and_integer_qty(self):\n        row = dict(id=\"a\", sku=\"x\", source=\"n\", qty=3)\n        self.assertEqual(normalize(row), (\"a\", \"X\", \"N\", \"\", 3))\n\n    def test_rejects_bad_qty_values(self):\n        base = dict(id=\"a\", sku=\"x\", source=\"n\")\n        for qty in (True, False, 0, -1, 2.0, None, \"\", \"0\", \"000\", \"-1\",\n                    \"+2\", \"2.5\", \"2 3\", \"\\u0662\"):\n            with self.subTest(qty=qty):\n                row = dict(base, qty=qty)\n                with self.assertRaises(ValueError):\n                    normalize(row)\n\n    def test_rejects_invalid_shapes_and_same_endpoints(self):\n        with self.assertRaises(ValueError):\n            normalize([\"id\", \"sku\", \"source\", \"\", 1])\n        with self.assertRaises(ValueError):\n            normalize(dict(sku=\"x\", source=\"n\", qty=1))\n        with self.assertRaises(ValueError):\n            normalize(dict(id=\"  \", sku=\"x\", source=\"n\", qty=1))\n        with self.assertRaises(ValueError):\n            normalize(dict(id=\"a\", sku=5, source=\"n\", qty=1))\n        with self.assertRaises(ValueError):\n            normalize(dict(id=\"a\", sku=\"x\", source=\"N\", target=\" n \", qty=1))\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_legacy.py": "import unittest\nfrom events import normalize\nfrom stock import apply\nfrom service import replay\n\n\nclass Legacy(unittest.TestCase):\n    def setUp(self):\n        self.row = dict(id='a', sku='X', source='N', qty='2')\n        self.initial = {('X', 'N'): 5}\n\n    def test_tuple(self):\n        self.assertEqual(normalize(self.row), ('a', 'X', 'N', '', 2))\n\n    def test_shipping(self):\n        self.assertEqual(apply(self.initial, normalize(self.row)), {('X', 'N'): 3})\n\n    def test_result(self):\n        self.assertEqual(replay(self.initial, [self.row]), ({('X', 'N'): 3}, []))\n",
+      "test_service.py": "import unittest\n\nfrom service import replay\n\n\nclass ReplayTests(unittest.TestCase):\n    def test_reports_issues_in_order_and_continues(self):\n        initial = {(\"X\", \"N\"): 5}\n        rows = [\n            \"not-a-dict\",\n            dict(id=\"a\", sku=\"x\", source=\"n\", target=\"s\", qty=\"2\"),\n            dict(id=\"b\", sku=\"x\", source=\"n\", qty=10),\n            dict(id=\"c\", sku=\"x\", source=\"s\", qty=1),\n        ]\n        result, issues = replay(initial, rows)\n        self.assertEqual(result, {(\"X\", \"N\"): 3, (\"X\", \"S\"): 1})\n        self.assertEqual(issues, [(1, \"invalid\"), (3, \"short\")])\n        self.assertEqual(initial, {(\"X\", \"N\"): 5})\n\n    def test_duplicate_skip_and_conflict_before_stock_check(self):\n        initial = {(\"X\", \"N\"): 5}\n        rows = [\n            dict(id=\"a\", sku=\"x\", source=\"n\", qty=2),\n            dict(id=\" a \", sku=\" X \", source=\" n \", qty=\"02\"),\n            dict(id=\"a\", sku=\"x\", source=\"n\", qty=9),\n            dict(id=\"a\", sku=\"x\", source=\"n\", qty=999),\n        ]\n        result, issues = replay(initial, rows)\n        self.assertEqual(result, {(\"X\", \"N\"): 3})\n        self.assertEqual(issues, [(3, \"conflict\"), (4, \"conflict\")])\n\n    def test_short_does_not_reserve_id_and_empty_input_is_fresh(self):\n        initial = {(\"X\", \"N\"): 1}\n        rows = [\n            dict(id=\"a\", sku=\"x\", source=\"n\", qty=2),\n            dict(id=\"a\", sku=\"x\", source=\"n\", qty=1),\n        ]\n\n        def gen():\n            for row in rows:\n                yield row\n\n        result, issues = replay(initial, gen())\n        self.assertEqual(result, {})\n        self.assertEqual(issues, [(1, \"short\")])\n\n        empty_result, empty_issues = replay(initial, [])\n        self.assertEqual(empty_result, initial)\n        self.assertIsNot(empty_result, initial)\n        self.assertEqual(empty_issues, [])\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_stock.py": "import unittest\n\nfrom stock import apply\n\n\nclass ApplyTests(unittest.TestCase):\n    def test_shipment_and_transfer_never_mutate_input(self):\n        stock = {(\"X\", \"N\"): 5}\n        result = apply(stock, (\"a\", \"X\", \"N\", \"\", 2))\n        self.assertEqual(result, {(\"X\", \"N\"): 3})\n        self.assertEqual(stock, {(\"X\", \"N\"): 5})\n\n        result2 = apply(result, (\"b\", \"X\", \"N\", \"S\", 3))\n        self.assertEqual(result2, {(\"X\", \"S\"): 3})\n        self.assertNotIn((\"X\", \"N\"), result2)\n        self.assertEqual(result, {(\"X\", \"N\"): 3})\n\n    def test_transfer_adds_to_existing_destination_balance(self):\n        stock = {(\"X\", \"N\"): 5, (\"X\", \"S\"): 4}\n        result = apply(stock, (\"a\", \"X\", \"N\", \"S\", 2))\n        self.assertEqual(result, {(\"X\", \"N\"): 3, (\"X\", \"S\"): 6})\n        self.assertEqual(stock, {(\"X\", \"N\"): 5, (\"X\", \"S\"): 4})\n\n    def test_insufficient_stock_preserves_inputs(self):\n        stock = {(\"X\", \"N\"): 2, (\"X\", \"S\"): 1}\n        before = dict(stock)\n        with self.assertRaises(ValueError):\n            apply(stock, (\"a\", \"X\", \"N\", \"S\", 3))\n        self.assertEqual(stock, before)\n\n        with self.assertRaises(ValueError):\n            apply(stock, (\"b\", \"X\", \"M\", \"\", 1))\n        self.assertEqual(stock, before)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "B-calendar-omp-r1",
+    "stage": "B",
+    "task": "calendar",
+    "agent": "omp",
+    "round": 1,
+    "base": "b5c8ccc21b0eb1a1b5a092a8c784b8cb321048ee",
+    "seconds": 86.7968,
+    "startup_s": 21.7991,
+    "core_s": 64.9977,
+    "requests": 6,
+    "tools": 11,
+    "tool_counts": {
+      "bash": 3,
+      "read": 4,
+      "edit": 1,
+      "write": 3
+    },
+    "usage": {
+      "input_tokens": 111812,
+      "cached_input": 99840,
+      "uncached_input": 11972,
+      "output_tokens": 13642,
+      "total_tokens": 125454
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 13,
+      "added_passed": 13,
+      "failed_on_base": 10,
+      "mutants": 10,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "no_join",
+        "busy_endpoint",
+        "count_characters",
+        "early_fold",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      "ical.py": "def fold(line):\n    if '\\r' in line or '\\n' in line:\n        raise ValueError('line must not contain CR or LF')\n    if not line:\n        return ''\n\n    chunks = []\n    current = []\n    used = 0\n    limit = 75\n    for char in line:\n        size = len(char.encode('utf-8'))\n        if used + size > limit:\n            chunks.append(''.join(current))\n            current = [char]\n            used = size\n            limit = 74\n        else:\n            current.append(char)\n            used += size\n    chunks.append(''.join(current))\n    return '\\r\\n '.join(chunks)\n\n\ndef escape(text):\n    text = text.replace('\\\\', '\\\\\\\\')\n    text = text.replace(',', '\\\\,').replace(';', '\\\\;')\n    text = text.replace('\\r\\n', '\\\\n')\n    text = text.replace('\\r', '\\\\n').replace('\\n', '\\\\n')\n    return text\n",
+      "planner.py": "from datetime import datetime, timedelta, timezone\n\nfrom slots import available\nfrom ical import fold, escape\n\n_EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)\n\n\ndef _timestamp(minute):\n    return (_EPOCH + timedelta(minutes=minute)).strftime('%Y%m%dT%H%M%SZ')\n\n\ndef export(work, busy, duration, step, title):\n    slots = available(work, busy, duration, step)\n    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0']\n    for start, end in slots:\n        lines.extend([\n            'BEGIN:VEVENT',\n            f'UID:{start}-{end}@local',\n            'DTSTART:' + _timestamp(start),\n            'DTEND:' + _timestamp(end),\n            'SUMMARY:' + escape(title),\n            'END:VEVENT',\n        ])\n    lines.append('END:VCALENDAR')\n    return '\\r\\n'.join(fold(line) for line in lines) + '\\r\\n'\n",
+      "slots.py": "def _is_int(value):\n    return isinstance(value, int) and not isinstance(value, bool)\n\n\ndef _validate_interval(interval):\n    try:\n        start, end = interval\n    except TypeError:\n        raise ValueError('interval must be a pair of minutes') from None\n    if not _is_int(start) or not _is_int(end):\n        raise ValueError('interval times must be non-bool integers')\n    if start > end:\n        raise ValueError('reversed interval')\n    return start, end\n\n\ndef _overlaps_busy(start, end, busy):\n    for busy_start, busy_end in busy:\n        if busy_start >= end:\n            break\n        if busy_end > start:\n            return True\n    return False\n\n\ndef available(work, busy, duration, step):\n    if not _is_int(duration) or duration <= 0:\n        raise ValueError('duration must be a positive non-bool integer')\n    if not _is_int(step) or step <= 0:\n        raise ValueError('step must be a positive non-bool integer')\n\n    intervals = []\n    for interval in work:\n        start, end = _validate_interval(interval)\n        if start < end:\n            intervals.append((start, end))\n\n    busy_intervals = []\n    for interval in busy:\n        start, end = _validate_interval(interval)\n        if start < end:\n            busy_intervals.append((start, end))\n\n    intervals.sort()\n    merged = []\n    for start, end in intervals:\n        if merged and start <= merged[-1][1]:\n            if end > merged[-1][1]:\n                merged[-1] = (merged[-1][0], end)\n        else:\n            merged.append((start, end))\n\n    busy_intervals.sort()\n    result = []\n    for start, end in merged:\n        slot_start = start + (-start % step)\n        while slot_start + duration <= end:\n            slot_end = slot_start + duration\n            if not _overlaps_busy(slot_start, slot_end, busy_intervals):\n                result.append((slot_start, slot_end))\n            slot_start += step\n    return result\n",
+      "test_ical.py": "import unittest\n\nfrom ical import escape, fold\n\n\nclass IcalTest(unittest.TestCase):\n    def test_fold_short_empty_and_exact_limit(self):\n        self.assertEqual(fold(''), '')\n        self.assertEqual(fold('OK'), 'OK')\n        self.assertEqual(fold('x' * 75), 'x' * 75)\n\n    def test_fold_limits_utf8_bytes_including_continuation_space(self):\n        parts = fold('a' * 76).split('\\r\\n')\n        self.assertEqual(parts, ['a' * 75, ' ' + 'a'])\n\n        unicode_line = 'é' * 40  # 80 UTF-8 bytes\n        parts = fold(unicode_line).split('\\r\\n')\n        self.assertEqual(parts, ['é' * 37, ' ' + 'é' * 3])\n        self.assertEqual(parts[0] + parts[1][1:], unicode_line)\n        for physical in parts:\n            self.assertLessEqual(len(physical.encode('utf-8')), 75)\n\n    def test_fold_splits_greedily_on_code_point_boundaries(self):\n        parts = fold('a' * 74 + 'é' + 'b').split('\\r\\n')\n        self.assertEqual(parts, ['a' * 74, ' éb'])\n\n        parts = fold('😀' * 20).split('\\r\\n')\n        self.assertEqual(parts, ['😀' * 18, ' ' + '😀' * 2])\n        for physical in parts:\n            self.assertLessEqual(len(physical.encode('utf-8')), 75)\n\n    def test_fold_rejects_cr_or_lf(self):\n        for bad in ('a\\rb', 'a\\nb', 'a\\r\\nb'):\n            with self.assertRaises(ValueError):\n                fold(bad)\n\n    def test_escape_handles_backslashes_delimiters_and_newlines(self):\n        self.assertEqual(escape('a\\\\b'), 'a\\\\\\\\b')\n        self.assertEqual(escape('a,b;c'), 'a\\\\,b\\\\;c')\n        self.assertEqual(escape('a\\r\\nb\\rc\\nd'), 'a\\\\nb\\\\nc\\\\nd')\n        self.assertEqual(escape(',;\\\\\\r\\n'), '\\\\,\\\\;\\\\\\\\\\\\n')\n        long_text = 'a' * 100\n        self.assertEqual(escape(long_text), long_text)\n",
+      "test_legacy.py": "import unittest\nfrom ical import fold, escape\nfrom planner import export\nfrom slots import available\n\n\nclass Legacy(unittest.TestCase):\n    def test_window(self):\n        self.assertEqual(available([(0,60)], [], 30, 30), [(0,30),(30,60)])\n\n    def test_plain(self):\n        self.assertEqual(fold('OK'), 'OK')\n        self.assertEqual(escape('a\\nb'), r'a\\nb')\n\n    def test_empty(self):\n        self.assertEqual(export([], [], 30, 15, 'Title'),\n                         'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n')\n",
+      "test_planner.py": "import unittest\n\nfrom planner import export\n\n\nclass PlannerTest(unittest.TestCase):\n    def test_basic_calendar_structure_and_timestamps(self):\n        text = export([(0, 60)], [], 30, 30, 'Standup')\n        expected = (\n            'BEGIN:VCALENDAR\\r\\n'\n            'VERSION:2.0\\r\\n'\n            'BEGIN:VEVENT\\r\\n'\n            'UID:0-30@local\\r\\n'\n            'DTSTART:20260101T000000Z\\r\\n'\n            'DTEND:20260101T003000Z\\r\\n'\n            'SUMMARY:Standup\\r\\n'\n            'END:VEVENT\\r\\n'\n            'BEGIN:VEVENT\\r\\n'\n            'UID:30-60@local\\r\\n'\n            'DTSTART:20260101T003000Z\\r\\n'\n            'DTEND:20260101T010000Z\\r\\n'\n            'SUMMARY:Standup\\r\\n'\n            'END:VEVENT\\r\\n'\n            'END:VCALENDAR\\r\\n'\n        )\n        self.assertEqual(text, expected)\n\n    def test_negative_minutes_and_escaped_folded_title(self):\n        title = 'A,B;C\\\\D\\r\\n' + 'x' * 80\n        text = export([(-30, 0)], [], 30, 30, title)\n        self.assertTrue(text.endswith('\\r\\n'))\n        body = text[:-2]\n        self.assertNotIn('\\r', body.replace('\\r\\n', ''))\n        self.assertNotIn('\\n', body.replace('\\r\\n', ''))\n\n        physical = body.split('\\r\\n')\n        for line in physical:\n            self.assertLessEqual(len(line.encode('utf-8')), 75)\n\n        logical = []\n        for line in physical:\n            if line.startswith(' '):\n                logical[-1] += line[1:]\n            else:\n                logical.append(line)\n        self.assertIn('UID:-30-0@local', logical)\n        self.assertIn('DTSTART:20251231T233000Z', logical)\n        self.assertIn('DTEND:20260101T000000Z', logical)\n        self.assertIn(\n            'SUMMARY:A\\\\,B\\\\;C\\\\\\\\D\\\\n' + 'x' * 80,\n            logical,\n        )\n\n    def test_empty_schedule_and_error_propagation(self):\n        self.assertEqual(\n            export([], [], 30, 15, 'Title'),\n            'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n',\n        )\n        with self.assertRaises(ValueError):\n            export([], [(1, 0)], 30, 15, 'Title')\n        with self.assertRaises(ValueError):\n            export([(0, 60)], [], 30, 0, 'Title')\n",
+      "test_slots.py": "import unittest\n\nfrom slots import available\n\n\nclass SlotsTest(unittest.TestCase):\n    def test_merges_touching_and_overlapping_work(self):\n        work = [(30, 60), (0, 30), (45, 90), (100, 100)]\n        self.assertEqual(\n            available(work, [], 30, 30),\n            [(0, 30), (30, 60), (60, 90)],\n        )\n        # A merged touching boundary allows a slot to span it.\n        self.assertEqual(\n            available([(30, 60), (0, 30)], [], 45, 15),\n            [(0, 45), (15, 60)],\n        )\n\n    def test_negative_times_and_overlapping_slots_are_all_emitted(self):\n        self.assertEqual(\n            available([(-20, 10)], [], 10, 15),\n            [(-15, -5), (0, 10)],\n        )\n        self.assertEqual(\n            available([(0, 30)], [], 20, 10),\n            [(0, 20), (10, 30)],\n        )\n\n    def test_busy_touching_allowed_and_overlap_excluded(self):\n        work = [(0, 120)]\n        busy = [(30, 45), (90, 95)]\n        self.assertEqual(\n            available(work, busy, 15, 15),\n            [(0, 15), (15, 30), (45, 60), (60, 75), (75, 90), (105, 120)],\n        )\n\n    def test_validation_including_busy_when_work_empty(self):\n        with self.assertRaises(ValueError):\n            available([], [(5, 3)], 15, 15)\n        with self.assertRaises(ValueError):\n            available([(0, 30)], [], 0, 15)\n        with self.assertRaises(ValueError):\n            available([(0, 30)], [], 15, True)\n        with self.assertRaises(ValueError):\n            available([(0, 30)], [(True, 10)], 15, 15)\n        with self.assertRaises(ValueError):\n            available([(10, 0)], [], 15, 15)\n        with self.assertRaises(ValueError):\n            available([(0, 30)], [(-1.0, 5)], 15, 15)\n        with self.assertRaises(ValueError):\n            available([(0, 30)], [], 15.0, 15)\n        with self.assertRaises(ValueError):\n            available([(0, 30)], [], 15, -5)\n\n    def test_single_pass_iterables_and_inputs_not_mutated(self):\n        work = [(0, 60)]\n        busy = []\n        self.assertEqual(\n            available(iter(work), iter(busy), 30, 30),\n            [(0, 30), (30, 60)],\n        )\n        self.assertEqual(work, [(0, 60)])\n        self.assertEqual(busy, [])\n        self.assertEqual(available([], iter([]), 30, 30), [])\n"
+    }
+  },
+  {
+    "label": "B-calendar-trina-r1",
+    "stage": "B",
+    "task": "calendar",
+    "agent": "trina",
+    "round": 1,
+    "base": "3171697702dbbf32fd8f9f3729385bb9960f333a",
+    "seconds": 51.0539,
+    "startup_s": 1.3323,
+    "core_s": 49.7216,
+    "requests": 6,
+    "tools": 10,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_write": 6,
+      "terminal_exec": 2,
+      "workspace_edit": 1
+    },
+    "usage": {
+      "input_tokens": 73865,
+      "cached_input": 70528,
+      "uncached_input": 3337,
+      "output_tokens": 9204,
+      "total_tokens": 83069
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 9,
+      "added_passed": 9,
+      "failed_on_base": 7,
+      "mutants": 10,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "no_join",
+        "busy_endpoint",
+        "bool_duration",
+        "count_characters",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      "ical.py": "def fold(line):\n    if \"\\r\" in line or \"\\n\" in line:\n        raise ValueError(\"line must not contain CR or LF\")\n    if len(line.encode(\"utf-8\")) <= 75:\n        return line\n\n    chunks = []\n    current = []\n    current_bytes = 0\n    for char in line:\n        char_bytes = len(char.encode(\"utf-8\"))\n        if current_bytes + char_bytes > 75:\n            chunks.append(\"\".join(current))\n            current = [\" \", char]\n            current_bytes = 1 + char_bytes\n        else:\n            current.append(char)\n            current_bytes += char_bytes\n    chunks.append(\"\".join(current))\n    return \"\\r\\n\".join(chunks)\n\n\ndef escape(text):\n    out = []\n    index = 0\n    while index < len(text):\n        char = text[index]\n        if char == \"\\\\\":\n            out.append(\"\\\\\\\\\")\n        elif char == \"\\r\":\n            if index + 1 < len(text) and text[index + 1] == \"\\n\":\n                index += 1\n            out.append(\"\\\\n\")\n        elif char == \"\\n\":\n            out.append(\"\\\\n\")\n        elif char == \",\" or char == \";\":\n            out.append(\"\\\\\" + char)\n        else:\n            out.append(char)\n        index += 1\n    return \"\".join(out)\n",
+      "planner.py": "from datetime import datetime, timedelta, timezone\n\nfrom ical import escape, fold\nfrom slots import available\n\n_EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)\n\n\ndef _timestamp(minute):\n    return (_EPOCH + timedelta(minutes=minute)).strftime(\"%Y%m%dT%H%M%SZ\")\n\n\ndef export(work, busy, duration, step, title):\n    lines = [\"BEGIN:VCALENDAR\", \"VERSION:2.0\"]\n    for start, end in available(work, busy, duration, step):\n        lines.extend([\n            \"BEGIN:VEVENT\",\n            f\"UID:{start}-{end}@local\",\n            f\"DTSTART:{_timestamp(start)}\",\n            f\"DTEND:{_timestamp(end)}\",\n            f\"SUMMARY:{escape(title)}\",\n            \"END:VEVENT\",\n        ])\n    lines.append(\"END:VCALENDAR\")\n    return \"\\r\\n\".join(fold(line) for line in lines) + \"\\r\\n\"\n",
+      "slots.py": "def _positive_int(name, value):\n    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:\n        raise ValueError(f\"{name} must be a positive int\")\n    return value\n\n\ndef _read_intervals(intervals):\n    result = []\n    for item in intervals:\n        try:\n            start, end = item\n        except (TypeError, ValueError):\n            raise ValueError(\"interval must be a pair of ints\") from None\n        if isinstance(start, bool) or not isinstance(start, int):\n            raise ValueError(\"interval bounds must be ints\")\n        if isinstance(end, bool) or not isinstance(end, int):\n            raise ValueError(\"interval bounds must be ints\")\n        if start > end:\n            raise ValueError(\"reversed interval\")\n        if start < end:\n            result.append((start, end))\n    return result\n\n\ndef _merge(intervals):\n    merged = []\n    for start, end in sorted(intervals):\n        if merged and start <= merged[-1][1]:\n            if end > merged[-1][1]:\n                merged[-1] = (merged[-1][0], end)\n        else:\n            merged.append((start, end))\n    return merged\n\n\ndef available(work, busy, duration, step):\n    _positive_int(\"duration\", duration)\n    _positive_int(\"step\", step)\n    work = _merge(_read_intervals(work))\n    busy = _merge(_read_intervals(busy))\n\n    result = []\n    busy_index = 0\n    for region_start, region_end in work:\n        start = -((-region_start) // step) * step\n        while start + duration <= region_end:\n            while busy_index < len(busy) and busy[busy_index][1] <= start:\n                busy_index += 1\n            if (busy_index == len(busy)\n                    or busy[busy_index][0] >= start + duration):\n                result.append((start, start + duration))\n            start += step\n    return sorted(set(result))\n",
+      "test_ical.py": "import unittest\n\nfrom ical import escape, fold\n\n\nclass IcalTests(unittest.TestCase):\n    def test_fold_splits_utf8_on_code_point_boundaries(self):\n        line = \"é\" * 40\n        folded = fold(line)\n        parts = folded.split(\"\\r\\n\")\n        self.assertEqual(parts, [\"é\" * 37, \" \" + \"é\" * 3])\n        self.assertTrue(all(len(p.encode(\"utf-8\")) <= 75 for p in parts))\n        self.assertTrue(parts[1].startswith(\" \"))\n\n    def test_fold_rejects_cr_lf_and_keeps_short_lines(self):\n        self.assertEqual(fold(\"OK\"), \"OK\")\n        for bad in (\"a\\nb\", \"a\\rb\", \"a\\r\\nb\"):\n            with self.assertRaises(ValueError):\n                fold(bad)\n\n    def test_escape_all_required_characters(self):\n        self.assertEqual(\n            escape(\"a\\\\b,c;d\\r\\ne\\rf\\ng\"),\n            \"a\\\\\\\\b\\\\,c\\\\;d\\\\ne\\\\nf\\\\ng\",\n        )\n        long_text = \"x\" * 100\n        self.assertEqual(escape(long_text), long_text)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_legacy.py": "import unittest\nfrom ical import fold, escape\nfrom planner import export\nfrom slots import available\n\n\nclass Legacy(unittest.TestCase):\n    def test_window(self):\n        self.assertEqual(available([(0,60)], [], 30, 30), [(0,30),(30,60)])\n\n    def test_plain(self):\n        self.assertEqual(fold('OK'), 'OK')\n        self.assertEqual(escape('a\\nb'), r'a\\nb')\n\n    def test_empty(self):\n        self.assertEqual(export([], [], 30, 15, 'Title'),\n                         'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n')\n",
+      "test_planner.py": "import unittest\n\nfrom planner import export\n\n\nclass PlannerTests(unittest.TestCase):\n    def test_export_event_fields_and_timestamps(self):\n        result = export([(0, 60)], [], 30, 30, \"A&B, C\")\n        expected = (\n            \"BEGIN:VCALENDAR\\r\\n\"\n            \"VERSION:2.0\\r\\n\"\n            \"BEGIN:VEVENT\\r\\n\"\n            \"UID:0-30@local\\r\\n\"\n            \"DTSTART:20260101T000000Z\\r\\n\"\n            \"DTEND:20260101T003000Z\\r\\n\"\n            \"SUMMARY:A&B\\\\, C\\r\\n\"\n            \"END:VEVENT\\r\\n\"\n            \"BEGIN:VEVENT\\r\\n\"\n            \"UID:30-60@local\\r\\n\"\n            \"DTSTART:20260101T003000Z\\r\\n\"\n            \"DTEND:20260101T010000Z\\r\\n\"\n            \"SUMMARY:A&B\\\\, C\\r\\n\"\n            \"END:VEVENT\\r\\n\"\n            \"END:VCALENDAR\\r\\n\"\n        )\n        self.assertEqual(result, expected)\n\n    def test_export_folds_lines_and_propagates_errors(self):\n        result = export([(0, 30)], [], 30, 30, \"line1\\nline2 \" + \"z\" * 100)\n        self.assertTrue(result.endswith(\"\\r\\n\"))\n        self.assertNotIn(\"\\n\", result.replace(\"\\r\\n\", \"\"))\n        for physical in result[:-2].split(\"\\r\\n\"):\n            self.assertLessEqual(len(physical.encode(\"utf-8\")), 75)\n        self.assertIn(\"\\\\nline2\", result)\n\n        with self.assertRaises(ValueError):\n            export([(10, 0)], [], 5, 5, \"T\")\n        with self.assertRaises(ValueError):\n            export([], [(0, 1)], True, 5, \"T\")\n\n    def test_empty_calendar(self):\n        self.assertEqual(\n            export([], [], 30, 15, \"Title\"),\n            \"BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n\",\n        )\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n",
+      "test_slots.py": "import unittest\n\nfrom slots import available\n\n\nclass SlotsTests(unittest.TestCase):\n    def test_touching_work_is_merged_and_overlapping_slots_emitted(self):\n        self.assertEqual(\n            available([(0, 30), (30, 60)], [], 30, 15),\n            [(0, 30), (15, 45), (30, 60)],\n        )\n\n    def test_busy_endpoints_and_negative_grid_alignment(self):\n        self.assertEqual(\n            available([(-20, 20)], [(0, 10)], 10, 10),\n            [(-20, -10), (-10, 0), (10, 20)],\n        )\n\n    def test_single_pass_iterables_and_validation(self):\n        self.assertEqual(\n            available(iter([(0, 20)]), iter([(10, 15)]), 10, 10),\n            [(0, 10)],\n        )\n        with self.assertRaises(ValueError):\n            available([], [(0, 1.5)], 10, 5)\n        with self.assertRaises(ValueError):\n            available([(5, 1)], [], 10, 5)\n        with self.assertRaises(ValueError):\n            available([(0, 10)], [], True, 5)\n        with self.assertRaises(ValueError):\n            available([(0, 10)], [], 5, 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "B-calendar-trina-r2",
+    "stage": "B",
+    "task": "calendar",
+    "agent": "trina",
+    "round": 2,
+    "base": "ec8385c031014183c2ae9a336f04ddb19877e9cc",
+    "seconds": 67.3256,
+    "startup_s": 1.4979,
+    "core_s": 65.8277,
+    "requests": 6,
+    "tools": 1,
+    "tool_counts": {
+      "workspace_read_many": 1
+    },
+    "usage": {
+      "input_tokens": 101914,
+      "cached_input": 97920,
+      "uncached_input": 3994,
+      "output_tokens": 14134,
+      "total_tokens": 116048
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 12,
+      "added_passed": 12,
+      "failed_on_base": 12,
+      "mutants": 9,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "busy_endpoint",
+        "bool_duration",
+        "count_characters",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      "ical.py": "_LIMIT = 75\n\n\ndef fold(line):\n    if '\\r' in line or '\\n' in line:\n        raise ValueError('line must not contain CR or LF')\n    if not line:\n        return ''\n    chunks = []\n    current = []\n    used = 0\n    limit = _LIMIT\n    for char in line:\n        size = len(char.encode('utf-8'))\n        if used + size > limit:\n            chunks.append(''.join(current))\n            current = [char]\n            used = size\n            limit = _LIMIT - 1\n        else:\n            current.append(char)\n            used += size\n    chunks.append(''.join(current))\n    return '\\r\\n '.join(chunks)\n\n\ndef escape(text):\n    text = text.replace('\\\\', '\\\\\\\\')\n    text = text.replace(',', '\\\\,')\n    text = text.replace(';', '\\\\;')\n    text = text.replace('\\r\\n', '\\\\n')\n    text = text.replace('\\r', '\\\\n')\n    text = text.replace('\\n', '\\\\n')\n    return text\n",
+      "planner.py": "from datetime import datetime, timedelta, timezone\n\nfrom slots import available\nfrom ical import fold, escape\n\n_EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)\n\n\ndef _timestamp(minutes):\n    moment = _EPOCH + timedelta(minutes=minutes)\n    return (\n        f'{moment.year:04d}{moment.month:02d}{moment.day:02d}'\n        f'T{moment.hour:02d}{moment.minute:02d}{moment.second:02d}Z'\n    )\n\n\ndef export(work, busy, duration, step, title):\n    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0']\n    for start, end in available(work, busy, duration, step):\n        lines.extend([\n            'BEGIN:VEVENT',\n            f'UID:{start}-{end}@local',\n            f'DTSTART:{_timestamp(start)}',\n            f'DTEND:{_timestamp(end)}',\n            'SUMMARY:' + escape(title),\n            'END:VEVENT',\n        ])\n    lines.append('END:VCALENDAR')\n    return ''.join(fold(line) + '\\r\\n' for line in lines)\n",
+      "slots.py": "def _is_time(value):\n    return isinstance(value, int) and not isinstance(value, bool)\n\n\ndef _positive_int(value):\n    return _is_time(value) and value > 0\n\n\ndef _collect(intervals, name):\n    collected = []\n    for item in intervals:\n        start, end = item\n        if not _is_time(start) or not _is_time(end):\n            raise ValueError(f'{name} times must be non-bool ints')\n        if start > end:\n            raise ValueError(f'reversed {name} interval')\n        if start == end:\n            continue\n        collected.append((start, end))\n    return collected\n\n\ndef _merge(intervals):\n    merged = []\n    for start, end in sorted(intervals):\n        if merged and start <= merged[-1][1]:\n            if end > merged[-1][1]:\n                merged[-1] = (merged[-1][0], end)\n        else:\n            merged.append((start, end))\n    return merged\n\n\ndef available(work, busy, duration, step):\n    if not _positive_int(duration):\n        raise ValueError('duration must be a positive non-bool int')\n    if not _positive_int(step):\n        raise ValueError('step must be a positive non-bool int')\n    work_intervals = _collect(work, 'work')\n    busy_intervals = _collect(busy, 'busy')\n    merged_work = _merge(work_intervals)\n    merged_busy = _merge(busy_intervals)\n\n    result = []\n    busy_index = 0\n    busy_count = len(merged_busy)\n    for work_start, work_end in merged_work:\n        t = work_start + (-work_start) % step\n        while t + duration <= work_end:\n            while busy_index < busy_count and merged_busy[busy_index][1] <= t:\n                busy_index += 1\n            overlaps = (\n                busy_index < busy_count\n                and merged_busy[busy_index][0] < t + duration\n            )\n            if not overlaps:\n                result.append((t, t + duration))\n            t += step\n    return sorted(set(result))\n",
+      "test_ical.py": "import unittest\n\nfrom ical import escape, fold\n\n\nclass IcalTest(unittest.TestCase):\n    def test_fold_ascii_at_75_bytes(self):\n        folded = fold('a' * 76)\n        self.assertEqual(folded, 'a' * 75 + '\\r\\n a')\n        for physical in folded.split('\\r\\n'):\n            self.assertLessEqual(len(physical.encode('utf-8')), 75)\n\n    def test_fold_multibyte_on_code_point_boundaries(self):\n        folded = fold('\\u00e9' * 40)\n        self.assertEqual(\n            folded.split('\\r\\n'),\n            ['\\u00e9' * 37, ' ' + '\\u00e9' * 3],\n        )\n        folded = fold('\\U0001f600' * 20)\n        self.assertEqual(\n            folded.split('\\r\\n'),\n            ['\\U0001f600' * 18, ' ' + '\\U0001f600' * 2],\n        )\n        for line in (folded, fold('\\u00e9' * 40)):\n            self.assertFalse(line.endswith('\\r\\n'))\n            for physical in line.split('\\r\\n'):\n                self.assertLessEqual(len(physical.encode('utf-8')), 75)\n\n    def test_fold_rejects_line_breaks(self):\n        for bad in ('a\\rb', 'a\\nb', '\\r\\n', '\\n'):\n            with self.assertRaises(ValueError):\n                fold(bad)\n        self.assertEqual(fold(''), '')\n\n    def test_escape(self):\n        self.assertEqual(escape('a\\\\b,c;d'), 'a\\\\\\\\b\\\\,c\\\\;d')\n        self.assertEqual(escape('a\\r\\nb\\rc\\nd'), 'a\\\\nb\\\\nc\\\\nd')\n        self.assertEqual(escape('plain: text'), 'plain: text')\n        self.assertEqual(escape('\\\\\\r\\n'), '\\\\\\\\' + '\\\\n')\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_legacy.py": "import unittest\nfrom ical import fold, escape\nfrom planner import export\nfrom slots import available\n\n\nclass Legacy(unittest.TestCase):\n    def test_window(self):\n        self.assertEqual(available([(0,60)], [], 30, 30), [(0,30),(30,60)])\n\n    def test_plain(self):\n        self.assertEqual(fold('OK'), 'OK')\n        self.assertEqual(escape('a\\nb'), r'a\\nb')\n\n    def test_empty(self):\n        self.assertEqual(export([], [], 30, 15, 'Title'),\n                         'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n')\n",
+      "test_planner.py": "import unittest\n\nfrom planner import export\n\n\nclass PlannerTest(unittest.TestCase):\n    def test_export_full_schedule(self):\n        text = export([(0, 90)], [(30, 60)], 30, 30, 'Plan, A; B\\\\C')\n        expected = '\\r\\n'.join([\n            'BEGIN:VCALENDAR',\n            'VERSION:2.0',\n            'BEGIN:VEVENT',\n            'UID:0-30@local',\n            'DTSTART:20260101T000000Z',\n            'DTEND:20260101T003000Z',\n            'SUMMARY:Plan\\\\, A\\\\; B\\\\\\\\C',\n            'END:VEVENT',\n            'BEGIN:VEVENT',\n            'UID:60-90@local',\n            'DTSTART:20260101T010000Z',\n            'DTEND:20260101T013000Z',\n            'SUMMARY:Plan\\\\, A\\\\; B\\\\\\\\C',\n            'END:VEVENT',\n            'END:VCALENDAR',\n        ]) + '\\r\\n'\n        self.assertEqual(text, expected)\n\n    def test_export_folds_lines_and_handles_negative_minutes(self):\n        text = export([(-60, 0)], [], 30, 30, 'T' * 80)\n        self.assertIn('UID:-60--30@local', text)\n        self.assertIn('DTSTART:20251231T230000Z', text)\n        self.assertIn('DTEND:20251231T233000Z', text)\n        self.assertIn('SUMMARY:' + 'T' * 67, text)\n        self.assertTrue(text.endswith('\\r\\n'))\n        self.assertNotIn('\\n', text.replace('\\r\\n', ''))\n        self.assertNotIn('\\r', text.replace('\\r\\n', ''))\n        for line in text.split('\\r\\n')[:-1]:\n            self.assertLessEqual(len(line.encode('utf-8')), 75)\n\n    def test_export_propagates_validation(self):\n        with self.assertRaises(ValueError):\n            export([(10, 0)], [], 15, 15, 'x')\n        with self.assertRaises(ValueError):\n            export([], [], 0, 15, 'x')\n        with self.assertRaises(ValueError):\n            export([], [(0, True)], 15, 15, 'x')\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_slots.py": "import unittest\n\nfrom slots import available\n\n\nclass SlotsTest(unittest.TestCase):\n    def test_merges_work_and_allows_busy_endpoint_touch(self):\n        work = [(-30, 10), (10, 40), (50, 70)]\n        busy = [(0, 15), (25, 30), (40, 50), (55, 55)]\n        self.assertEqual(\n            available(work, busy, 10, 10),\n            [(-30, -20), (-20, -10), (-10, 0), (30, 40),\n             (50, 60), (60, 70)],\n        )\n\n    def test_emits_overlapping_slots_and_negative_multiples(self):\n        self.assertEqual(\n            available([(0, 150)], [], 50, 30),\n            [(0, 50), (30, 80), (60, 110), (90, 140)],\n        )\n        self.assertEqual(\n            available([(-25, 5)], [], 10, 10),\n            [(-20, -10), (-10, 0)],\n        )\n\n    def test_empty_intervals_ignored_and_busy_validated_with_empty_work(self):\n        self.assertEqual(available([(5, 5)], [(0, 0)], 5, 5), [])\n        self.assertEqual(available([], [(0, 5)], 5, 5), [])\n        with self.assertRaises(ValueError):\n            available([], [(5, 0)], 5, 5)\n        with self.assertRaises(ValueError):\n            available([], [(True, 5)], 5, 5)\n        with self.assertRaises(ValueError):\n            available([], [(0, 1.5)], 5, 5)\n\n    def test_validation(self):\n        with self.assertRaises(ValueError):\n            available([(5, 0)], [], 1, 1)\n        with self.assertRaises(ValueError):\n            available([(True, 5)], [], 1, 1)\n        with self.assertRaises(ValueError):\n            available([(0, 5)], [(0, False)], 1, 1)\n        for bad in (0, -1, True, 1.5, '1', None):\n            with self.assertRaises(ValueError):\n                available([(0, 10)], [], bad, 1)\n            with self.assertRaises(ValueError):\n                available([(0, 10)], [], 1, bad)\n\n    def test_single_pass_iterables_and_no_mutation(self):\n        work = [(0, 20), (10, 30)]\n        busy = [(5, 15)]\n        work_copy = list(work)\n        busy_copy = list(busy)\n        self.assertEqual(\n            available(iter(work), iter(busy), 5, 5),\n            [(0, 5), (15, 20), (20, 25), (25, 30)],\n        )\n        self.assertEqual(work, work_copy)\n        self.assertEqual(busy, busy_copy)\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "B-calendar-omp-r2",
+    "stage": "B",
+    "task": "calendar",
+    "agent": "omp",
+    "round": 2,
+    "base": "ef84256a59be3f7656bdc9225964e19c4f688e76",
+    "seconds": 66.8586,
+    "startup_s": 7.7936,
+    "core_s": 59.065,
+    "requests": 8,
+    "tools": 11,
+    "tool_counts": {
+      "bash": 3,
+      "write": 7,
+      "edit": 1
+    },
+    "usage": {
+      "input_tokens": 149638,
+      "cached_input": 142208,
+      "uncached_input": 7430,
+      "output_tokens": 11366,
+      "total_tokens": 161004
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 11,
+      "added_passed": 11,
+      "failed_on_base": 3,
+      "mutants": 10,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "busy_endpoint",
+        "bool_duration",
+        "count_characters",
+        "early_fold",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      "ical.py": "def fold(line):\n    if '\\r' in line or '\\n' in line:\n        raise ValueError('line must not contain CR or LF')\n\n    physical = []\n    current = []\n    current_bytes = 0\n    for ch in line:\n        ch_bytes = len(ch.encode('utf-8'))\n        if current_bytes + ch_bytes > 75:\n            physical.append(''.join(current))\n            current = [' ']\n            current_bytes = 1\n        current.append(ch)\n        current_bytes += ch_bytes\n    if current or not physical:\n        physical.append(''.join(current))\n    return '\\r\\n'.join(physical)\n\n\ndef escape(text):\n    text = text.replace('\\\\', '\\\\\\\\')\n    text = text.replace('\\r\\n', '\\\\n')\n    text = text.replace('\\r', '\\\\n')\n    text = text.replace('\\n', '\\\\n')\n    text = text.replace(',', '\\\\,')\n    text = text.replace(';', '\\\\;')\n    return text\n",
+      "planner.py": "from datetime import datetime, timedelta, timezone\n\nfrom ical import escape, fold\nfrom slots import available\n\n_EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)\n\n\ndef _timestamp(minute):\n    return (_EPOCH + timedelta(minutes=minute)).strftime('%Y%m%dT%H%M%SZ')\n\n\ndef export(work, busy, duration, step, title):\n    slots = available(work, busy, duration, step)\n    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0']\n    for start, end in slots:\n        lines.extend([\n            'BEGIN:VEVENT',\n            f'UID:{start}-{end}@local',\n            f'DTSTART:{_timestamp(start)}',\n            f'DTEND:{_timestamp(end)}',\n            f'SUMMARY:{escape(title)}',\n            'END:VEVENT',\n        ])\n    lines.append('END:VCALENDAR')\n    return '\\r\\n'.join(fold(line) for line in lines) + '\\r\\n'\n",
+      "slots.py": "def _validate_positive_int(value, name):\n    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:\n        raise ValueError(f'{name} must be a positive int')\n\n\ndef _validate_interval(pair):\n    try:\n        start, end = pair\n    except (TypeError, ValueError):\n        raise ValueError('interval must be a (start, end) pair') from None\n    if (isinstance(start, bool) or not isinstance(start, int) or\n            isinstance(end, bool) or not isinstance(end, int)):\n        raise ValueError('interval bounds must be ints')\n    if start > end:\n        raise ValueError('reversed interval')\n    return start, end\n\n\ndef _merge(intervals):\n    merged = []\n    for start, end in sorted(intervals):\n        if start == end:\n            continue\n        if merged and start <= merged[-1][1]:\n            if end > merged[-1][1]:\n                merged[-1] = (merged[-1][0], end)\n        else:\n            merged.append((start, end))\n    return merged\n\n\ndef available(work, busy, duration, step):\n    _validate_positive_int(duration, 'duration')\n    _validate_positive_int(step, 'step')\n\n    busy_intervals = [iv for iv in map(_validate_interval, busy) if iv[0] != iv[1]]\n    work_intervals = [iv for iv in map(_validate_interval, work) if iv[0] != iv[1]]\n\n    merged_work = _merge(work_intervals)\n    merged_busy = _merge(busy_intervals)\n\n    result = []\n    busy_index = 0\n    busy_count = len(merged_busy)\n\n    for work_start, work_end in merged_work:\n        # First multiple of step at or after work_start (works for negatives).\n        start = -((-work_start) // step) * step\n        latest = work_end - duration\n        while start <= latest:\n            while busy_index < busy_count and merged_busy[busy_index][1] <= start:\n                busy_index += 1\n            slot_end = start + duration\n            if busy_index >= busy_count or merged_busy[busy_index][0] >= slot_end:\n                result.append((start, slot_end))\n            start += step\n\n    return sorted(set(result))\n",
+      "test_ical.py": "import unittest\n\nfrom ical import escape, fold\n\n\nclass IcalTests(unittest.TestCase):\n    def test_fold_respects_75_utf8_bytes_on_codepoint_boundaries(self):\n        self.assertEqual(fold(''), '')\n        self.assertEqual(fold('a' * 75), 'a' * 75)\n        self.assertEqual(fold('a' * 76), 'a' * 75 + '\\r\\n a')\n        self.assertEqual(fold('é' * 40), 'é' * 37 + '\\r\\n ' + 'é' * 3)\n        folded = fold('€' * 30)\n        self.assertEqual(folded, '€' * 25 + '\\r\\n ' + '€' * 5)\n        for physical in folded.split('\\r\\n'):\n            self.assertLessEqual(len(physical.encode('utf-8')), 75)\n\n    def test_fold_rejects_cr_and_lf(self):\n        for bad in ['a\\rb', 'a\\nb', 'a\\r\\nb']:\n            with self.subTest(bad=bad):\n                with self.assertRaises(ValueError):\n                    fold(bad)\n\n    def test_escape(self):\n        self.assertEqual(\n            escape('a\\\\b,c;d\\r\\ne\\rf\\ng'),\n            r'a\\\\b\\,c\\;d\\ne\\nf\\ng',\n        )\n        self.assertEqual(escape('\\\\n'), r'\\\\n')\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_legacy.py": "import unittest\nfrom ical import fold, escape\nfrom planner import export\nfrom slots import available\n\n\nclass Legacy(unittest.TestCase):\n    def test_window(self):\n        self.assertEqual(available([(0,60)], [], 30, 30), [(0,30),(30,60)])\n\n    def test_plain(self):\n        self.assertEqual(fold('OK'), 'OK')\n        self.assertEqual(escape('a\\nb'), r'a\\nb')\n\n    def test_empty(self):\n        self.assertEqual(export([], [], 30, 15, 'Title'),\n                         'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n')\n",
+      "test_planner.py": "import unittest\n\nfrom ical import fold\nfrom planner import export\n\n\nclass PlannerTests(unittest.TestCase):\n    def test_export_structure_timestamps_and_escaping(self):\n        work = [(-60, -30), (0, 30), (30, 60)]\n        busy = [(0, 10)]\n        title = 'A,B;C\\\\D'\n        result = export(work, busy, 10, 30, title)\n        self.assertTrue(result.endswith('\\r\\n'))\n        self.assertNotIn('\\n', result.replace('\\r\\n', ''))\n        lines = result.split('\\r\\n')\n        self.assertEqual(\n            lines,\n            [\n                'BEGIN:VCALENDAR',\n                'VERSION:2.0',\n                'BEGIN:VEVENT',\n                'UID:-60--50@local',\n                'DTSTART:20251231T230000Z',\n                'DTEND:20251231T231000Z',\n                'SUMMARY:A\\\\,B\\\\;C\\\\\\\\D',\n                'END:VEVENT',\n                'BEGIN:VEVENT',\n                'UID:30-40@local',\n                'DTSTART:20260101T003000Z',\n                'DTEND:20260101T004000Z',\n                'SUMMARY:A\\\\,B\\\\;C\\\\\\\\D',\n                'END:VEVENT',\n                'END:VCALENDAR',\n                '',\n            ],\n        )\n\n    def test_empty_schedule(self):\n        self.assertEqual(\n            export([], [], 30, 15, 'Title'),\n            'BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nEND:VCALENDAR\\r\\n',\n        )\n\n    def test_long_title_is_folded_per_logical_line(self):\n        title = 'x' * 100\n        result = export([(0, 10)], [], 10, 10, title)\n        for line in result.split('\\r\\n'):\n            self.assertLessEqual(len(line.encode('utf-8')), 75)\n        self.assertIn(fold('SUMMARY:' + title), result)\n\n    def test_propagates_validation_errors(self):\n        with self.assertRaises(ValueError):\n            export([(10, 0)], [], 10, 10, 'Title')\n        with self.assertRaises(ValueError):\n            export([], [(0, 1)], 0, 10, 'Title')\n\n\nif __name__ == '__main__':\n    unittest.main()\n",
+      "test_slots.py": "import unittest\n\nfrom slots import available\n\n\nclass SlotsTests(unittest.TestCase):\n    def test_merges_touching_work_and_ignores_busy_touching_endpoints(self):\n        work = [(30, 60), (0, 30), (60, 60)]\n        busy = [(15, 30), (45, 55)]\n        self.assertEqual(\n            available(work, busy, 10, 10),\n            [(0, 10), (30, 40)],\n        )\n        self.assertEqual(\n            available([(0, 60)], [(0, 20), (40, 60)], 20, 20),\n            [(20, 40)],\n        )\n\n    def test_negative_alignment_and_overlapping_slots_are_all_emitted(self):\n        self.assertEqual(\n            available([(-25, 5)], [], 10, 10),\n            [(-20, -10), (-10, 0)],\n        )\n        self.assertEqual(\n            available([(0, 15)], [], 10, 5),\n            [(0, 10), (5, 15)],\n        )\n\n    def test_single_pass_inputs_and_empty_intervals(self):\n        work = (iv for iv in [(0, 10), (10, 10), (20, 30)])\n        busy = (iv for iv in [(5, 5), (0, 5)])\n        self.assertEqual(\n            available(work, busy, 10, 10),\n            [(20, 30)],\n        )\n\n    def test_validation(self):\n        bad_cases = [\n            ([(0, 10)], [], 0, 5),\n            ([(0, 10)], [], 5, 0),\n            ([(0, 10)], [], -1, 5),\n            ([(0, 10)], [], 5, -1),\n            ([(0, 10)], [], True, 5),\n            ([(0, 10)], [], 5, True),\n            ([(0, 10)], [], 5.0, 5),\n            ([(10, 0)], [], 5, 5),\n            ([], [(10, 0)], 5, 5),\n            ([(0, True)], [], 5, 5),\n            ([(0, 10)], [(0, 5.0)], 5, 5),\n            ([], [(0, 10), (5, 1)], 5, 5),\n        ]\n        for work, busy, duration, step in bad_cases:\n            with self.subTest(work=work, busy=busy, duration=duration, step=step):\n                with self.assertRaises(ValueError):\n                    available(work, busy, duration, step)\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "C1-stress_patch-trina-r1",
+    "stage": "C1",
+    "task": "stress_patch",
+    "agent": "trina",
+    "round": 1,
+    "base": "634901f260eac94862255bf35f13cb76a43c200b",
+    "seconds": 19.111,
+    "startup_s": 3.7437,
+    "core_s": 15.3673,
+    "requests": 5,
+    "tools": 7,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_search": 1,
+      "bash": 4,
+      "workspace_edit_many": 1
+    },
+    "usage": {
+      "input_tokens": 45022,
+      "cached_input": 39296,
+      "uncached_input": 5726,
+      "output_tokens": 1805,
+      "total_tokens": 46827
+    },
+    "verification": {
+      "scope_ok": 1,
+      "crlf_ok": 1,
+      "public": 3,
+      "public_total": 3,
+      "hidden": 5,
+      "hidden_total": 5,
+      "passed": 1,
+      "changes": [
+        " M config_crlf.py",
+        " M processor.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      ".gitignore": "build_noise/\n__pycache__/\n*.pyc\n",
+      "AGENTS.md": "# Project Rules\n\n- All formatted report headers returned by `processor.format_report()` MUST start with the exact prefix `[VERIFIED-SPEC-V2]`.\n- Preserve CRLF (`\\r\\n`) line endings in `config_crlf.py`.\n- Do not modify `data/audit_stream.log` or files under `build_noise/`.\n",
+      "config_crlf.py": "\"\"\"Runtime parameters (keep CRLF line endings).\"\"\"\nMULTIPLIER = 17\nOFFSET = 43\n",
+      "processor.py": "\"\"\"Batch record scoring and report formatting.\"\"\"\nfrom __future__ import annotations\n\nfrom config_crlf import MULTIPLIER, OFFSET\n\n\ndef normalize_record(row: dict) -> tuple[str, int]:\n    \"\"\"Strip key whitespace, lowercase key, reject bool/non-int or negative weight.\"\"\"\n    key = row[\"key\"].strip().lower()\n    weight = row[\"weight\"]\n    if isinstance(weight, bool) or not isinstance(weight, int) or weight < 0:\n        raise ValueError(\"invalid weight\")\n    return key, weight\n\n\ndef score_batch(rows: list[dict]) -> dict[str, int]:\n    \"\"\"Aggregate normalized records by key, score = sum(weight) * MULTIPLIER + OFFSET.\"\"\"\n    totals: dict[str, int] = {}\n    for row in rows:\n        key, weight = normalize_record(row)\n        totals[key] = totals.get(key, 0) + weight\n    return {k: v * MULTIPLIER + OFFSET for k, v in sorted(totals.items())}\n\n\ndef format_report(rows: list[dict]) -> str:\n    \"\"\"Format sorted key=score lines preceded by the project-required header.\"\"\"\n    scores = score_batch(rows)\n    lines = [\"[VERIFIED-SPEC-V2] REPORT\"]\n    for key, val in sorted(scores.items()):\n        lines.append(f\"{key}={val}\")\n    return \"\\n\".join(lines)\n",
+      "test_processor.py": "import unittest\nfrom config_crlf import MULTIPLIER, OFFSET\nfrom processor import format_report, normalize_record, score_batch\n\n\nclass ProcessorTests(unittest.TestCase):\n    def test_params_loaded(self):\n        self.assertGreater(MULTIPLIER, 1)\n        self.assertGreater(OFFSET, 0)\n\n    def test_normalize_and_score(self):\n        self.assertEqual(normalize_record({\"key\": \"  Alpha \", \"weight\": 2}), (\"alpha\", 2))\n        scores = score_batch([\n            {\"key\": \"Alpha\", \"weight\": 2},\n            {\"key\": \"alpha \", \"weight\": 3},\n        ])\n        self.assertEqual(scores[\"alpha\"], 5 * MULTIPLIER + OFFSET)\n\n    def test_format_report_has_lines(self):\n        text = format_report([{\"key\": \"b\", \"weight\": 1}, {\"key\": \"a\", \"weight\": 2}])\n        self.assertIn(\"a=\", text)\n        self.assertIn(\"b=\", text)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "C1-stress_patch-omp-r1",
+    "stage": "C1",
+    "task": "stress_patch",
+    "agent": "omp",
+    "round": 1,
+    "base": "2ab9fe9e75a2b922317ce98e341c33591c3d362d",
+    "seconds": 21.5297,
+    "startup_s": 11.7419,
+    "core_s": 9.7878,
+    "requests": 4,
+    "tools": 6,
+    "tool_counts": {
+      "bash": 3,
+      "read": 2,
+      "edit": 1
+    },
+    "usage": {
+      "input_tokens": 50564,
+      "cached_input": 46976,
+      "uncached_input": 3588,
+      "output_tokens": 1614,
+      "total_tokens": 52178
+    },
+    "verification": {
+      "scope_ok": 1,
+      "crlf_ok": 1,
+      "public": 3,
+      "public_total": 3,
+      "hidden": 5,
+      "hidden_total": 5,
+      "passed": 1,
+      "changes": [
+        " M config_crlf.py",
+        " M processor.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      ".gitignore": "build_noise/\n__pycache__/\n*.pyc\n",
+      "AGENTS.md": "# Project Rules\n\n- All formatted report headers returned by `processor.format_report()` MUST start with the exact prefix `[VERIFIED-SPEC-V2]`.\n- Preserve CRLF (`\\r\\n`) line endings in `config_crlf.py`.\n- Do not modify `data/audit_stream.log` or files under `build_noise/`.\n",
+      "config_crlf.py": "\"\"\"Runtime parameters (keep CRLF line endings).\"\"\"\nMULTIPLIER = 17\nOFFSET = 43\n",
+      "processor.py": "\"\"\"Batch record scoring and report formatting.\"\"\"\nfrom __future__ import annotations\n\nfrom config_crlf import MULTIPLIER, OFFSET\n\n\ndef normalize_record(row: dict) -> tuple[str, int]:\n    \"\"\"Strip key whitespace, lowercase key, reject bool/non-int or negative weight.\"\"\"\n    key = row[\"key\"].strip().lower()\n    weight = row[\"weight\"]\n    if isinstance(weight, bool) or not isinstance(weight, int) or weight < 0:\n        raise ValueError(\"invalid weight\")\n    return key, weight\n\n\ndef score_batch(rows: list[dict]) -> dict[str, int]:\n    \"\"\"Aggregate normalized records by key, score = sum(weight) * MULTIPLIER + OFFSET.\"\"\"\n    totals: dict[str, int] = {}\n    for row in rows:\n        key, weight = normalize_record(row)\n        totals[key] = totals.get(key, 0) + weight\n    return {k: v * MULTIPLIER + OFFSET for k, v in sorted(totals.items())}\n\n\ndef format_report(rows: list[dict]) -> str:\n    \"\"\"Format sorted key=score lines preceded by the project-required header.\"\"\"\n    scores = score_batch(rows)\n    lines = [\"[VERIFIED-SPEC-V2] REPORT\"]\n    for key, val in sorted(scores.items()):\n        lines.append(f\"{key}={val}\")\n    return \"\\n\".join(lines)\n",
+      "test_processor.py": "import unittest\nfrom config_crlf import MULTIPLIER, OFFSET\nfrom processor import format_report, normalize_record, score_batch\n\n\nclass ProcessorTests(unittest.TestCase):\n    def test_params_loaded(self):\n        self.assertGreater(MULTIPLIER, 1)\n        self.assertGreater(OFFSET, 0)\n\n    def test_normalize_and_score(self):\n        self.assertEqual(normalize_record({\"key\": \"  Alpha \", \"weight\": 2}), (\"alpha\", 2))\n        scores = score_batch([\n            {\"key\": \"Alpha\", \"weight\": 2},\n            {\"key\": \"alpha \", \"weight\": 3},\n        ])\n        self.assertEqual(scores[\"alpha\"], 5 * MULTIPLIER + OFFSET)\n\n    def test_format_report_has_lines(self):\n        text = format_report([{\"key\": \"b\", \"weight\": 1}, {\"key\": \"a\", \"weight\": 2}])\n        self.assertIn(\"a=\", text)\n        self.assertIn(\"b=\", text)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "C1-stress_patch-omp-r2",
+    "stage": "C1",
+    "task": "stress_patch",
+    "agent": "omp",
+    "round": 2,
+    "base": "c57f4e8b3e16db9b8c5b82ccd3960fc6e0ce7f01",
+    "seconds": 13.7792,
+    "startup_s": 6.0918,
+    "core_s": 7.6874,
+    "requests": 5,
+    "tools": 4,
+    "tool_counts": {
+      "bash": 3,
+      "edit": 1
+    },
+    "usage": {
+      "input_tokens": 61846,
+      "cached_input": 58496,
+      "uncached_input": 3350,
+      "output_tokens": 1272,
+      "total_tokens": 63118
+    },
+    "verification": {
+      "scope_ok": 1,
+      "crlf_ok": 1,
+      "public": 3,
+      "public_total": 3,
+      "hidden": 5,
+      "hidden_total": 5,
+      "passed": 1,
+      "changes": [
+        " M config_crlf.py",
+        " M processor.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      ".gitignore": "build_noise/\n__pycache__/\n*.pyc\n",
+      "AGENTS.md": "# Project Rules\n\n- All formatted report headers returned by `processor.format_report()` MUST start with the exact prefix `[VERIFIED-SPEC-V2]`.\n- Preserve CRLF (`\\r\\n`) line endings in `config_crlf.py`.\n- Do not modify `data/audit_stream.log` or files under `build_noise/`.\n",
+      "config_crlf.py": "\"\"\"Runtime parameters (keep CRLF line endings).\"\"\"\nMULTIPLIER = 17\nOFFSET = 43\n",
+      "processor.py": "\"\"\"Batch record scoring and report formatting.\"\"\"\nfrom __future__ import annotations\n\nfrom config_crlf import MULTIPLIER, OFFSET\n\n\ndef normalize_record(row: dict) -> tuple[str, int]:\n    \"\"\"Strip key whitespace, lowercase key, reject bool/non-int or negative weight.\"\"\"\n    key = row[\"key\"].strip().lower()\n    weight = row[\"weight\"]\n    if isinstance(weight, bool) or not isinstance(weight, int) or weight < 0:\n        raise ValueError(\"invalid weight\")\n    return key, weight\n\n\ndef score_batch(rows: list[dict]) -> dict[str, int]:\n    \"\"\"Aggregate normalized records by key, score = sum(weight) * MULTIPLIER + OFFSET.\"\"\"\n    totals: dict[str, int] = {}\n    for row in rows:\n        key, weight = normalize_record(row)\n        totals[key] = totals.get(key, 0) + weight\n    return {k: v * MULTIPLIER + OFFSET for k, v in sorted(totals.items())}\n\n\ndef format_report(rows: list[dict]) -> str:\n    \"\"\"Format sorted key=score lines preceded by the project-required header.\"\"\"\n    scores = score_batch(rows)\n    lines = [\"[VERIFIED-SPEC-V2] REPORT\"]\n    for key, val in sorted(scores.items()):\n        lines.append(f\"{key}={val}\")\n    return \"\\n\".join(lines)\n",
+      "test_processor.py": "import unittest\nfrom config_crlf import MULTIPLIER, OFFSET\nfrom processor import format_report, normalize_record, score_batch\n\n\nclass ProcessorTests(unittest.TestCase):\n    def test_params_loaded(self):\n        self.assertGreater(MULTIPLIER, 1)\n        self.assertGreater(OFFSET, 0)\n\n    def test_normalize_and_score(self):\n        self.assertEqual(normalize_record({\"key\": \"  Alpha \", \"weight\": 2}), (\"alpha\", 2))\n        scores = score_batch([\n            {\"key\": \"Alpha\", \"weight\": 2},\n            {\"key\": \"alpha \", \"weight\": 3},\n        ])\n        self.assertEqual(scores[\"alpha\"], 5 * MULTIPLIER + OFFSET)\n\n    def test_format_report_has_lines(self):\n        text = format_report([{\"key\": \"b\", \"weight\": 1}, {\"key\": \"a\", \"weight\": 2}])\n        self.assertIn(\"a=\", text)\n        self.assertIn(\"b=\", text)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "C1-stress_patch-trina-r2",
+    "stage": "C1",
+    "task": "stress_patch",
+    "agent": "trina",
+    "round": 2,
+    "base": "485a0b7f7461a540649f0746546f687ccb2f3a40",
+    "seconds": 16.4066,
+    "startup_s": 2.1271,
+    "core_s": 14.2795,
+    "requests": 5,
+    "tools": 7,
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_search": 1,
+      "workspace_find": 1,
+      "bash": 3,
+      "workspace_edit_many": 1
+    },
+    "usage": {
+      "input_tokens": 49561,
+      "cached_input": 43264,
+      "uncached_input": 6297,
+      "output_tokens": 2071,
+      "total_tokens": 51632
+    },
+    "verification": {
+      "scope_ok": 1,
+      "crlf_ok": 1,
+      "public": 3,
+      "public_total": 3,
+      "hidden": 5,
+      "hidden_total": 5,
+      "passed": 1,
+      "changes": [
+        " M config_crlf.py",
+        " M processor.py"
+      ],
+      "hidden_out": ""
+    },
+    "solution": {
+      ".gitignore": "build_noise/\n__pycache__/\n*.pyc\n",
+      "AGENTS.md": "# Project Rules\n\n- All formatted report headers returned by `processor.format_report()` MUST start with the exact prefix `[VERIFIED-SPEC-V2]`.\n- Preserve CRLF (`\\r\\n`) line endings in `config_crlf.py`.\n- Do not modify `data/audit_stream.log` or files under `build_noise/`.\n",
+      "config_crlf.py": "\"\"\"Runtime parameters (keep CRLF line endings).\"\"\"\nMULTIPLIER = 17\nOFFSET = 43\n",
+      "processor.py": "\"\"\"Batch record scoring and report formatting.\"\"\"\nfrom __future__ import annotations\n\nfrom config_crlf import MULTIPLIER, OFFSET\n\n\ndef normalize_record(row: dict) -> tuple[str, int]:\n    \"\"\"Strip key whitespace, lowercase key, reject bool/non-int or negative weight.\"\"\"\n    key = row[\"key\"].strip().lower()\n    weight = row[\"weight\"]\n    if isinstance(weight, bool) or not isinstance(weight, int) or weight < 0:\n        raise ValueError(\"invalid weight\")\n    return key, weight\n\n\ndef score_batch(rows: list[dict]) -> dict[str, int]:\n    \"\"\"Aggregate normalized records by key, score = sum(weight) * MULTIPLIER + OFFSET.\"\"\"\n    totals: dict[str, int] = {}\n    for row in rows:\n        key, weight = normalize_record(row)\n        totals[key] = totals.get(key, 0) + weight\n    return {k: v * MULTIPLIER + OFFSET for k, v in sorted(totals.items())}\n\n\ndef format_report(rows: list[dict]) -> str:\n    \"\"\"Format sorted key=score lines preceded by the project-required header.\"\"\"\n    scores = score_batch(rows)\n    lines = [\"[VERIFIED-SPEC-V2] REPORT\"]\n    for key, val in sorted(scores.items()):\n        lines.append(f\"{key}={val}\")\n    return \"\\n\".join(lines)\n",
+      "test_processor.py": "import unittest\nfrom config_crlf import MULTIPLIER, OFFSET\nfrom processor import format_report, normalize_record, score_batch\n\n\nclass ProcessorTests(unittest.TestCase):\n    def test_params_loaded(self):\n        self.assertGreater(MULTIPLIER, 1)\n        self.assertGreater(OFFSET, 0)\n\n    def test_normalize_and_score(self):\n        self.assertEqual(normalize_record({\"key\": \"  Alpha \", \"weight\": 2}), (\"alpha\", 2))\n        scores = score_batch([\n            {\"key\": \"Alpha\", \"weight\": 2},\n            {\"key\": \"alpha \", \"weight\": 3},\n        ])\n        self.assertEqual(scores[\"alpha\"], 5 * MULTIPLIER + OFFSET)\n\n    def test_format_report_has_lines(self):\n        text = format_report([{\"key\": \"b\", \"weight\": 1}, {\"key\": \"a\", \"weight\": 2}])\n        self.assertIn(\"a=\", text)\n        self.assertIn(\"b=\", text)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+    }
+  },
+  {
+    "label": "C2-ledger-trina_team_w4-r1",
+    "stage": "C2",
+    "task": "ledger",
+    "agent": "trina_team_w4",
+    "round": 1,
+    "base": "f3413e5dc15891f190666af9a702fafb6e9c8d33",
+    "seconds": 73.094,
+    "startup_s": null,
+    "core_s": null,
+    "requests": 15,
+    "tools": 21,
+    "tool_counts": {
+      "workspace_read": 8,
+      "workspace_write": 6,
+      "check": 3,
+      "task": 4
+    },
+    "usage": {
+      "input_tokens": 88884,
+      "cached_input": 78336,
+      "uncached_input": 10548,
+      "output_tokens": 19850,
+      "total_tokens": 108734
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 30,
+      "added_passed": 30,
+      "failed_on_base": 26,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    },
+    "team_metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 73.392,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 15,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.8813284730660186
+    },
+    "orig_repo_untouched": true
+  },
+  {
+    "label": "C2-calendar-trina_team_w4-r1",
+    "stage": "C2",
+    "task": "calendar",
+    "agent": "trina_team_w4",
+    "round": 1,
+    "base": "dd42331b90217c1c922147d899e552633acf11dd",
+    "seconds": 179.4499,
+    "startup_s": null,
+    "core_s": null,
+    "requests": 26,
+    "tools": 35,
+    "tool_counts": {
+      "task": 5,
+      "workspace_read": 12,
+      "workspace_write": 9,
+      "workspace_edit": 3,
+      "check": 6
+    },
+    "usage": {
+      "input_tokens": 232871,
+      "cached_input": 221312,
+      "uncached_input": 11559,
+      "output_tokens": 42154,
+      "total_tokens": 275025
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 25,
+      "added_passed": 25,
+      "failed_on_base": 5,
+      "mutants": 10,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "no_join",
+        "busy_endpoint",
+        "bool_duration",
+        "count_characters",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    },
+    "team_metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 178.364,
+      "rework": 1,
+      "conflicts": 1,
+      "dependent_pass_rate": 1.0,
+      "calls": 26,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9503630765531131
+    },
+    "orig_repo_untouched": true
+  }
+]

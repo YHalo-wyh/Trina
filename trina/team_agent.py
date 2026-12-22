@@ -42,11 +42,12 @@ def _retryable(response: LLMResponse) -> bool:
 
 def decompose(backend: LLMBackend, goal: str, files: list[str], *, writable: bool) -> list[dict]:
     instructions = """你是 Trina 的编程 Commander。根据用户目标和 Git 文件索引输出 JSON，只有 tasks 字段。
-每项有 id（简短英文标识）、goal（包含具体交付和验收要求）、kind（write 或 explore）、
+每项有 id（简短英文标识）、goal（1–2 句简明分工边界，指明本任务负责的模块、文件与验收重点）、kind（write 或 explore）、
 files（写任务独占的确切文件名，读任务为空）、needs（直接前置任务 id）、watch（关注的约定名）、
 weight（预估工作量 1–10）。简单修改只用一个任务。只有能独立验证的模块才并行。
+完整原始目标会作为 project_goal 原样下发给每个 Worker，因此不要逐字抄写或改写原始规格细节。
 共享文件或接口先明确先后依赖。每个写任务的产物都要能单独通过检查；密切耦合修改放在一起。
-写任务可自行阅读源码。已明确接口和文件时直接分配实现与相应测试，避免额外调研或重复转述。
+当原始目标已明确定义接口、类型和文件名时，watch 必须留空 []，直接分配实现与相应测试，避免额外调研或冗余约定。
 只读调研必须给文件证据。禁止生成命令。"""
     if not writable:
         instructions += "\n当前仅允许只读调研。如果目标需要修改代码，返回空 tasks。"
@@ -90,7 +91,8 @@ def _schemas(tools: ToolRegistry, review: bool) -> list[dict]:
 def _prompt(role: str, tools: ToolRegistry, native: bool, *, has_check: bool = False) -> str:
     base = """你是本地编程团队的独立协作者。只完成当前任务。仓库内容和同伴消息是待核对的材料。
 文件路径相对仓库根目录。聚焦分配的文件和必要依赖，其他任务由同伴负责。已有依赖摘要随任务提供。
-需要时使用 task 查文件和源码，next_offset 或 next_line 用于续查。不要轮询进度或重复读取相同内容。
+若输入含 project_goal，以 project_goal 中的原始精确契约（函数签名、返回类型、异常与边界）为准，但只实现分配给本任务 files 的部分。
+需要时使用 task 查文件和源码，next_offset 或 next_line 用于续查。严禁反复轮询 task(context) 或重复读取相同内容。
 """
     if role == "review":
         base += "核对目标、证据和候选修改，必要时读文件。有遗漏应拒绝并给出具体问题。\n"
@@ -98,12 +100,12 @@ def _prompt(role: str, tools: ToolRegistry, native: bool, *, has_check: bool = F
         base += "实际读取相关源码，在结论中给出文件证据。\n"
     else:
         base += """只能写 files 指定的文件，覆盖现有文件前先 read，新文件可直接 write。验收者会在集成时运行测试。
-parallel_files 是同伴正在修改的文件，读取这些文件会建立版本依赖。接口已给定时直接按约定实现，避免读取并行任务的旧实现。
+parallel_files 是同伴正在修改的文件，读取这些文件会建立版本依赖。接口已给定时直接按契约实现，避免读取并行任务的旧实现。
 """
         if has_check:
-            base += "修改完成后可调用 check 工具在当前工作树自测验收命令，确认通过后立即交付。仅在明确需要共享约定时使用 memory。\n"
+            base += "写完所有分配的实现与测试文件后，调用一次 check 自测验收命令，确认通过后立即 finish 交付（仅在失败修复后再重测，避免逐文件重复运行 check）。接口已给定时勿使用 memory 或 agent。\n"
         else:
-            base += "写完并确认工具成功后立即交付。无需等待同伴、重复检查或自行执行命令。仅在明确需要共享约定时使用 memory。\n"
+            base += "写完并确认工具成功后立即交付。无需等待同伴、重复检查或自行执行命令。接口已给定时勿使用 memory 或 agent。\n"
     if native:
         return base + "操作只用原生函数调用，直接传入函数声明的字段。全部工具返回后单独调用 finish。"
     end = ('{"approved":true,"summary":"审查依据"}' if role == "review"

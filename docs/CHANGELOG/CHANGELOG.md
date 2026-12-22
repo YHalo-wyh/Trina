@@ -1,5 +1,13 @@
 # Trina 更新日志
 
+## 0.6.58 · 2026-12-22 · 多任务团队四路并发、原始目标透传与单命令收敛
+
+- **原始总目标零失真透传**：`TeamBoard.create()` 持久化保存 `--goal` 原始总目标并通过 `context()` 以 `project_goal` 原样透传给每个 Worker；`Commander.decompose()` 只需输出 1–2 句分工边界并在接口契约已明确时将 `watch` 留空，消除规划转述丢失类型或边界条件的问题。
+- **放宽无重叠写任务并发上限**：`trina/team_plan.py` 将 `SLOTS["write"]` 与 `SLOTS["explore"]` 从 `2` / `3` 提升至 `MAX_WORKERS = 4`，验收继续维持 `review = 1` 串行推进集成基线，文件独占锁保证写冲突拦截。
+- **收紧 Worker 自测与通信节律**：`trina/team_agent.py` 明确写 Worker 写完分配的实现与测试文件后调用一次 `check` 通过即立刻 `finish`，禁止无故轮询 `task(context)` 或在接口已明确时滥用 `memory`/`agent`。
+- **单 Agent 编程路由收敛与规约对齐**：`trina/tools/profile.py` 在完整注册表同时存在 `bash` 与 `terminal_exec` 时模型 Schema 收敛为 11 个正交核心工具（不含 `bash` 的极简注册表保留 `terminal_exec`），`PentestAgent` 保留 `terminal_exec` 执行白名单兼容旧回放脚本；`ChatAgent` 对常规编程扩展（`workspace_git`/`eval`）保持单调冻结，对受控本地预览工具 `browser` 按规约第 15 节随当前轮次同步开关可见性与执行白名单。
+- **文档、规约与对照评测同步**：对齐 [ADR-0052](../../ADR/0052-tools-and-standard-skills.md)–[ADR-0055](../../ADR/0055-worker-tool-protocol.md)、[架构文档](../ARCHITECTURE.md)、[团队协作说明](../CODE_TEAM.md)、[编程运行时规约](../../规约/编程运行时.md) 与 [机器规约](../../规约/规约.json)；沉淀 [Trina 0.6.57/0.6.58 与 Oh My Pi 19.8.6 性能效率评测报告](../../评测/2026-12-22_Trina0657_OMP1986_性能效率评测/评测报告.md) 及原始脱敏数据（`/team auto` 三题由 1/3 `726.64s` / `1.20M` Token 提升至 3/3 全通过 `201.98s` / `594K` Token，单 Agent C1 由 `35.52s` 降至 `26.54s`）。
+
 ## 0.6.57 · 2026-12-22 · 编码运行时优化、三方言原生工具与规约对齐
 
 - **工具观察与前缀缓存稳定**：`ToolResultView` 新增视图级字段去重（`matches`/`text`、`output`/`stdout`）并解除大列表 12 项硬截断；按工具类别分档分配观察预算（批量读 24K、读写/检索/命令/Git/技能 16K、其余 6K，运行时硬上限 64K）。编程路由扩展为 12 个常驻核心工具并统一经 `FrozenToolSchemas` 单调冻结扩展工具声明；编程路由无新增事实时静默推进基线不再追加空渗透状态增量；Anthropic 缓存策略新增多轮尾部滑动 `ephemeral` 断点。

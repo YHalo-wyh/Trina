@@ -50,8 +50,8 @@ class ToolCatalogTests(unittest.TestCase):
             route="code",
             check_availability=False,
         )
-        visible = filter_tool_catalog(entries, query="argv", group="visible")
-        self.assertIn("shell", {item.name for item in visible})
+        visible = filter_tool_catalog(entries, query="bash", group="visible")
+        self.assertIn("bash", {item.name for item in visible})
         hidden = filter_tool_catalog(entries, query="browser", group="hidden")
         self.assertTrue(hidden)
         self.assertTrue(all(not item.visible for item in hidden))

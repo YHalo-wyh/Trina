@@ -105,7 +105,8 @@ class CodeTeam:
                 backend = make_backend(self.config.llm)
                 tasks = decompose(backend, goal, repo.files(base), writable=bool(check))
                 planning = backend.ledger.to_dict()
-            self.board.create(tasks, base, check=check or [], review=review, workers=workers, planning=planning)
+            self.board.create(tasks, base, check=check or [], review=review, workers=workers,
+                              planning=planning, goal=goal)
             if self._cancelled.is_set():
                 self.board.cancel_open()
             repo.ctx.audit.append("team.created", base=base, tasks=[t["id"] for t in tasks])

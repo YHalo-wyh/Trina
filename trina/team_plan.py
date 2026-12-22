@@ -6,7 +6,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
 
 MAX_WORKERS = 4
-SLOTS = {"write": 2, "explore": 3, "review": 1}
+SLOTS = {"write": MAX_WORKERS, "explore": MAX_WORKERS, "review": 1}
 
 
 def filename(value: str) -> str:

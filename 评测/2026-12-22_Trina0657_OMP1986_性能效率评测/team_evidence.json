@@ -1,0 +1,941 @@
+[
+  {
+    "stage": "C2",
+    "case": "ledger",
+    "agent": "trina_team_w4",
+    "seconds": 73.094,
+    "exit_code": 0,
+    "orig_repo_untouched": true,
+    "tasks_info": null,
+    "subagents": null,
+    "max_subagent_parallel": null,
+    "requests": 15,
+    "tools": 21,
+    "tool_counts": {
+      "workspace_read": 8,
+      "workspace_write": 6,
+      "check": 3,
+      "task": 4
+    },
+    "usage": {
+      "input_tokens": 88884,
+      "cached_input": 78336,
+      "uncached_input": 10548,
+      "output_tokens": 19850,
+      "total_tokens": 108734
+    },
+    "metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 73.392,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 15,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.8813284730660186
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 30,
+      "added_passed": 30,
+      "failed_on_base": 26,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    }
+  },
+  {
+    "stage": "C2",
+    "case": "calendar",
+    "agent": "trina_team_w4",
+    "seconds": 179.4499,
+    "exit_code": 0,
+    "orig_repo_untouched": true,
+    "tasks_info": null,
+    "subagents": null,
+    "max_subagent_parallel": null,
+    "requests": 26,
+    "tools": 35,
+    "tool_counts": {
+      "task": 5,
+      "workspace_read": 12,
+      "workspace_write": 9,
+      "workspace_edit": 3,
+      "check": 6
+    },
+    "usage": {
+      "input_tokens": 232871,
+      "cached_input": 221312,
+      "uncached_input": 11559,
+      "output_tokens": 42154,
+      "total_tokens": 275025
+    },
+    "metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 178.364,
+      "rework": 1,
+      "conflicts": 1,
+      "dependent_pass_rate": 1.0,
+      "calls": 26,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9503630765531131
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 25,
+      "added_passed": 25,
+      "failed_on_base": 5,
+      "mutants": 10,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "no_join",
+        "busy_endpoint",
+        "bool_duration",
+        "count_characters",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    }
+  },
+  {
+    "stage": "T1",
+    "case": "ledger",
+    "agent": "trina_team_auto",
+    "seconds": 107.4123,
+    "exit_code": 0,
+    "orig_repo_untouched": true,
+    "tasks_info": [
+      {
+        "id": "events_normalize",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "events.py",
+          "test_events.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "stock_apply",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "stock.py",
+          "test_stock.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "service_replay",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "service.py",
+          "test_service.py"
+        ],
+        "needs": [
+          "events_normalize",
+          "stock_apply"
+        ]
+      }
+    ],
+    "subagents": null,
+    "max_subagent_parallel": null,
+    "requests": 21,
+    "tools": 31,
+    "tool_counts": {
+      "workspace_read": 10,
+      "task": 7,
+      "workspace_write": 6,
+      "workspace_edit": 1,
+      "check": 3,
+      "memory": 4
+    },
+    "usage": {
+      "input_tokens": 112339,
+      "cached_input": 102400,
+      "uncached_input": 9939,
+      "output_tokens": 23594,
+      "total_tokens": 135933
+    },
+    "metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 54.35,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 21,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9115267182367655
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 20,
+      "added_passed": 20,
+      "failed_on_base": 19,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    }
+  },
+  {
+    "stage": "T1",
+    "case": "ledger",
+    "agent": "omp_team",
+    "seconds": 130.2121,
+    "exit_code": 0,
+    "orig_repo_untouched": false,
+    "tasks_info": null,
+    "subagents": [
+      {
+        "name": "EventsModule",
+        "turns": 4,
+        "tools": 5,
+        "input": 42201,
+        "output": 2124,
+        "total": 44325,
+        "duration_s": 86.78
+      },
+      {
+        "name": "ServiceIntegration",
+        "turns": 4,
+        "tools": 7,
+        "input": 58010,
+        "output": 8761,
+        "total": 66771,
+        "duration_s": 59.54
+      },
+      {
+        "name": "StockModule",
+        "turns": 4,
+        "tools": 5,
+        "input": 42975,
+        "output": 2698,
+        "total": 45673,
+        "duration_s": 84.79
+      },
+      {
+        "name": "changes",
+        "turns": 0,
+        "tools": 0,
+        "input": 0,
+        "output": 0,
+        "total": 0,
+        "duration_s": null
+      }
+    ],
+    "max_subagent_parallel": 3,
+    "requests": 27,
+    "tools": 39,
+    "tool_counts": {
+      "bash": 5,
+      "glob": 1,
+      "todo": 5,
+      "task": 2,
+      "wait": 5,
+      "read": 15,
+      "write": 6
+    },
+    "usage": {
+      "input_tokens": 457059,
+      "cached_input": 433664,
+      "uncached_input": 23395,
+      "output_tokens": 23846,
+      "total_tokens": 480905
+    },
+    "metrics": null,
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 16,
+      "added_passed": 16,
+      "failed_on_base": 9,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    }
+  },
+  {
+    "stage": "T1",
+    "case": "calendar",
+    "agent": "omp_team",
+    "seconds": 97.4679,
+    "exit_code": 0,
+    "orig_repo_untouched": false,
+    "tasks_info": null,
+    "subagents": [
+      {
+        "name": "IcalModule",
+        "turns": 6,
+        "tools": 8,
+        "input": 75499,
+        "output": 6528,
+        "total": 82027,
+        "duration_s": 78.43
+      },
+      {
+        "name": "SlotsModule",
+        "turns": 4,
+        "tools": 7,
+        "input": 56058,
+        "output": 9127,
+        "total": 65185,
+        "duration_s": 81.48
+      },
+      {
+        "name": "changes",
+        "turns": 0,
+        "tools": 0,
+        "input": 0,
+        "output": 0,
+        "total": 0,
+        "duration_s": null
+      }
+    ],
+    "max_subagent_parallel": 2,
+    "requests": 20,
+    "tools": 26,
+    "tool_counts": {
+      "bash": 8,
+      "task": 1,
+      "wait": 3,
+      "write": 6,
+      "read": 8
+    },
+    "usage": {
+      "input_tokens": 300118,
+      "cached_input": 281088,
+      "uncached_input": 19030,
+      "output_tokens": 23078,
+      "total_tokens": 323196
+    },
+    "metrics": null,
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 21,
+      "added_passed": 21,
+      "failed_on_base": 0,
+      "mutants": 11,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "busy_endpoint",
+        "bool_duration",
+        "count_characters",
+        "early_fold",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "drop_day",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    }
+  },
+  {
+    "stage": "T1",
+    "case": "calendar",
+    "agent": "trina_team_auto",
+    "seconds": 118.7364,
+    "exit_code": 1,
+    "orig_repo_untouched": true,
+    "tasks_info": [
+      {
+        "id": "slots-core",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "slots.py",
+          "test_slots.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "ical-codec",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "ical.py",
+          "test_ical.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "planner-export",
+        "kind": "write",
+        "status": "failed",
+        "attempt": 1,
+        "files": [
+          "planner.py",
+          "test_planner.py"
+        ],
+        "needs": [
+          "slots-core",
+          "ical-codec"
+        ]
+      }
+    ],
+    "subagents": null,
+    "max_subagent_parallel": null,
+    "requests": 24,
+    "tools": 47,
+    "tool_counts": {
+      "task": 19,
+      "workspace_read": 15,
+      "memory": 5,
+      "workspace_write": 4,
+      "check": 3,
+      "workspace_edit": 1
+    },
+    "usage": {
+      "input_tokens": 178370,
+      "cached_input": 167168,
+      "uncached_input": 11202,
+      "output_tokens": 30374,
+      "total_tokens": 208744
+    },
+    "metrics": {
+      "accepted": 2,
+      "total": 3,
+      "elapsed_seconds": 109.982,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 0.0,
+      "calls": 24,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9371979592980882
+    },
+    "verification": {
+      "passed": 0,
+      "finished": null,
+      "metrics": {
+        "accepted": 2,
+        "total": 3,
+        "elapsed_seconds": 109.982,
+        "rework": 0,
+        "conflicts": 0,
+        "dependent_pass_rate": 0.0,
+        "calls": 24,
+        "cost_per_accepted_usd": null,
+        "cache_hit_rate": 0.9371979592980882
+      }
+    }
+  },
+  {
+    "stage": "T2",
+    "case": "pipeline_hub",
+    "agent": "trina_team_auto",
+    "seconds": 500.487,
+    "exit_code": 0,
+    "orig_repo_untouched": true,
+    "tasks_info": [
+      {
+        "id": "parser",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "parser_mod.py",
+          "test_parser_mod.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "ratelimit",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "ratelimit_mod.py",
+          "test_ratelimit_mod.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "circuit",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "circuit_mod.py",
+          "test_circuit_mod.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "aggregator",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 2,
+        "files": [
+          "aggregator_mod.py",
+          "test_aggregator_mod.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "hub",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "hub.py",
+          "test_hub.py"
+        ],
+        "needs": [
+          "parser",
+          "ratelimit",
+          "circuit",
+          "aggregator"
+        ]
+      }
+    ],
+    "subagents": null,
+    "max_subagent_parallel": null,
+    "requests": 60,
+    "tools": 97,
+    "tool_counts": {
+      "task": 26,
+      "workspace_read": 32,
+      "workspace_write": 12,
+      "workspace_edit": 6,
+      "check": 6,
+      "agent": 4,
+      "memory": 11
+    },
+    "usage": {
+      "input_tokens": 736074,
+      "cached_input": 693504,
+      "uncached_input": 42570,
+      "output_tokens": 123463,
+      "total_tokens": 859537
+    },
+    "metrics": {
+      "accepted": 5,
+      "total": 5,
+      "elapsed_seconds": 438.806,
+      "rework": 1,
+      "conflicts": 1,
+      "dependent_pass_rate": 1.0,
+      "calls": 60,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9421661409043113
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 1,
+      "legacy_total": 1,
+      "hidden": 19,
+      "hidden_total": 20,
+      "added_tests": 28,
+      "added_passed": 28,
+      "failed_on_base": 10,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "parser_keep_service_case",
+        "parser_drop_line_num",
+        "parser_allow_bad_status",
+        "ratelimit_closed_boundary",
+        "ratelimit_no_bool_check",
+        "circuit_never_open",
+        "circuit_never_half_open",
+        "agg_wrong_error_threshold",
+        "agg_wrong_slowest_order",
+        "agg_no_p95",
+        "hub_swap_order",
+        "hub_drop_circuit_states"
+      ],
+      "passed": 0,
+      "changes": [
+        " M aggregator_mod.py",
+        " M circuit_mod.py",
+        " M hub.py",
+        " M parser_mod.py",
+        " M ratelimit_mod.py",
+        "?? test_aggregator_mod.py",
+        "?? test_circuit_mod.py",
+        "?? test_hub.py",
+        "?? test_parser_mod.py",
+        "?? test_ratelimit_mod.py"
+      ],
+      "hidden_out": "01_parser_skips_comments_blanks_and_normalizes)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/tmp/tmpa_aq1xc4/test_holdout.py\", line 21, in test_01_parser_skips_comments_blanks_and_normalizes\n    self.assertEqual(recs[0], {\nAssertionError: {'line': 3, 'ts_ms': '100', 'tenant': 'Acme', 'service': 'auth[64 chars]ge')} != {'line': 3, 'ts_ms': 100, 'tenant': 'Acme', 'service': 'auth',[62 chars]ge')}\n  {'latency_ms': 12,\n   'line': 3,\n   'service': 'auth',\n   'status': 200,\n   'tags': ('fast', 'auth', 'edge'),\n   'tenant': 'Acme',\n-  'ts_ms': '100'}\n?           -   -\n\n+  'ts_ms': 100}\n\n----------------------------------------------------------------------\nRan 20 tests in 0.001s\n\nFAILED (failures=1)\n__UNITTEST_SUMMARY__ 19 20\n\n"
+    }
+  },
+  {
+    "stage": "T2",
+    "case": "pipeline_hub",
+    "agent": "omp_team",
+    "seconds": 148.4816,
+    "exit_code": 0,
+    "orig_repo_untouched": false,
+    "tasks_info": null,
+    "subagents": [
+      {
+        "name": "AggregatorModule",
+        "turns": 5,
+        "tools": 6,
+        "input": 57718,
+        "output": 3040,
+        "total": 60758,
+        "duration_s": 97.09
+      },
+      {
+        "name": "CircuitModule",
+        "turns": 4,
+        "tools": 5,
+        "input": 46503,
+        "output": 3785,
+        "total": 50288,
+        "duration_s": 99.69
+      },
+      {
+        "name": "ParserModule",
+        "turns": 6,
+        "tools": 6,
+        "input": 68615,
+        "output": 3265,
+        "total": 71880,
+        "duration_s": 105.49
+      },
+      {
+        "name": "RatelimitModule",
+        "turns": 4,
+        "tools": 5,
+        "input": 43165,
+        "output": 2512,
+        "total": 45677,
+        "duration_s": 103.25
+      },
+      {
+        "name": "changes",
+        "turns": 0,
+        "tools": 0,
+        "input": 0,
+        "output": 0,
+        "total": 0,
+        "duration_s": null
+      }
+    ],
+    "max_subagent_parallel": 4,
+    "requests": 33,
+    "tools": 38,
+    "tool_counts": {
+      "bash": 9,
+      "todo": 4,
+      "task": 1,
+      "wait": 3,
+      "write": 10,
+      "edit": 4,
+      "read": 5,
+      "glob": 2
+    },
+    "usage": {
+      "input_tokens": 663039,
+      "cached_input": 626432,
+      "uncached_input": 36607,
+      "output_tokens": 39952,
+      "total_tokens": 702991
+    },
+    "metrics": null,
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 1,
+      "legacy_total": 1,
+      "hidden": 20,
+      "hidden_total": 20,
+      "added_tests": 46,
+      "added_passed": 46,
+      "failed_on_base": 16,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "parser_keep_service_case",
+        "parser_drop_line_num",
+        "parser_allow_bad_status",
+        "ratelimit_closed_boundary",
+        "ratelimit_no_bool_check",
+        "circuit_never_open",
+        "circuit_never_half_open",
+        "agg_wrong_error_threshold",
+        "agg_wrong_slowest_order",
+        "agg_no_p95",
+        "hub_swap_order",
+        "hub_drop_circuit_states"
+      ],
+      "passed": 1,
+      "changes": [
+        " M aggregator_mod.py",
+        " M circuit_mod.py",
+        " M hub.py",
+        " M parser_mod.py",
+        " M ratelimit_mod.py",
+        "?? test_aggregator_mod.py",
+        "?? test_circuit_mod.py",
+        "?? test_hub.py",
+        "?? test_parser_mod.py",
+        "?? test_ratelimit_mod.py"
+      ],
+      "hidden_out": ""
+    }
+  },
+  {
+    "stage": "T2",
+    "case": "pipeline_hub",
+    "agent": "trina_team_w4",
+    "seconds": 158.9356,
+    "exit_code": 0,
+    "orig_repo_untouched": true,
+    "tasks_info": [
+      {
+        "id": "parser",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "parser_mod.py",
+          "test_parser_mod.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "ratelimit",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "ratelimit_mod.py",
+          "test_ratelimit_mod.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "circuit",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "circuit_mod.py",
+          "test_circuit_mod.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "aggregator",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "aggregator_mod.py",
+          "test_aggregator_mod.py"
+        ],
+        "needs": []
+      },
+      {
+        "id": "hub",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "hub.py",
+          "test_hub.py"
+        ],
+        "needs": [
+          "parser",
+          "ratelimit",
+          "circuit",
+          "aggregator"
+        ]
+      }
+    ],
+    "subagents": null,
+    "max_subagent_parallel": null,
+    "requests": 36,
+    "tools": 44,
+    "tool_counts": {
+      "task": 11,
+      "workspace_read": 16,
+      "workspace_write": 11,
+      "check": 5,
+      "workspace_edit": 1
+    },
+    "usage": {
+      "input_tokens": 354872,
+      "cached_input": 326400,
+      "uncached_input": 28472,
+      "output_tokens": 46141,
+      "total_tokens": 401013
+    },
+    "metrics": {
+      "accepted": 5,
+      "total": 5,
+      "elapsed_seconds": 157.726,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 36,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9197682544692171
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 1,
+      "legacy_total": 1,
+      "hidden": 20,
+      "hidden_total": 20,
+      "added_tests": 57,
+      "added_passed": 57,
+      "failed_on_base": 31,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "parser_keep_service_case",
+        "parser_drop_line_num",
+        "parser_allow_bad_status",
+        "ratelimit_closed_boundary",
+        "ratelimit_no_bool_check",
+        "circuit_never_open",
+        "circuit_never_half_open",
+        "agg_wrong_error_threshold",
+        "agg_wrong_slowest_order",
+        "agg_no_p95",
+        "hub_swap_order",
+        "hub_drop_circuit_states"
+      ],
+      "passed": 1,
+      "changes": [
+        " M aggregator_mod.py",
+        " M circuit_mod.py",
+        " M hub.py",
+        " M parser_mod.py",
+        " M ratelimit_mod.py",
+        "?? test_aggregator_mod.py",
+        "?? test_circuit_mod.py",
+        "?? test_hub.py",
+        "?? test_parser_mod.py",
+        "?? test_ratelimit_mod.py"
+      ],
+      "hidden_out": ""
+    }
+  }
+]

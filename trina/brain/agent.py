@@ -483,7 +483,11 @@ class PentestAgent:
             # 没有可解析的硬性目标时，目标台账只会诱发一次无效查询。
             # 权威验证器仍可通过 terminal_exec 进入事实库并参与最终判定。
             visible_names.difference_update({"list_goals", "prove_goal"})
-        ctx.extra["tool_allowlist"] = set(visible_names)
+        allowlist = set(visible_names)
+        if task_route_key == "code" and "bash" in visible_names and "terminal_exec" in self.registry.names():
+            # 编程路由默认只向模型暴露 bash 收敛重叠 Schema，但保留 terminal_exec 执行白名单兼容旧回放与显式调用。
+            allowlist.add("terminal_exec")
+        ctx.extra["tool_allowlist"] = allowlist
         ctx.extra["tool_route"] = task_route_key
         ctx.extra["tool_route_browser"] = "browser" in visible_names
         ctx.extra["tool_route_terminal_session"] = terminal_session_needed

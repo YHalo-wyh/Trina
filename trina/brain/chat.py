@@ -643,14 +643,25 @@ class ChatAgent:
             if not isinstance(frozen, FrozenToolSchemas):
                 frozen = FrozenToolSchemas()
                 self.ctx.extra["_frozen_schemas"] = frozen
-            # 动态扩展工具同样交由 FrozenToolSchemas 单调冻结（只增不减），撤回由 tool_allowlist 在执行层拦截，
-            # 防止轮次间反复插拔 tools 数组打碎供应商整段历史 KV 缓存。
+            # 常规工具与编码扩展（workspace_git/eval）交由 FrozenToolSchemas 单调冻结以稳定 KV 缓存；
+            # 受控预览工具 browser 按规约第 15 节随当前轮次同步开关可见性与执行白名单。
+            allowlist = set(self.ctx.extra.get("tool_allowlist", ()))
+            schema_include = set(allowlist)
+            browser_active = "browser" in schema_include
+            schema_include.discard("browser")
             candidate_schemas = tool_schemas(
                 self.registry,
-                include=set(self.ctx.extra.get("tool_allowlist", ())),
+                include=schema_include,
                 exclude=() if self.ctx.extra.get("subworkers") else ("worker_tasks",),
             )
             tool_payload = frozen.freeze(candidate_schemas)
+            if browser_active and tool_payload is not None:
+                browser_entry = tool_schemas(self.registry, include={"browser"}, include_finish=False)
+                if browser_entry:
+                    if tool_payload and (tool_payload[-1].get("function") or {}).get("name") == FINISH_TOOL_NAME:
+                        tool_payload = [*tool_payload[:-1], *browser_entry, tool_payload[-1]]
+                    else:
+                        tool_payload = [*tool_payload, *browser_entry]
             self.ctx.extra["_chat_tool_payload"] = tool_payload
         from ..events import ModelEventStream
         self._message_id = uuid.uuid4().hex

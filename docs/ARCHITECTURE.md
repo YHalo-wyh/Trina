@@ -26,11 +26,11 @@ Trina 基于 pi 底座，用 Python 实现决策循环。以“读完两个文�
 
 一次 `/team` 运行对应一个 `run_id` 和一张任务图。Commander 根据目标和仓库文件索引生成计划，也可以用 `--plan` 直接载入[任务清单](CODE_TEAM.md#指定任务图)。`needs` 指明必须通过验收的前置任务，`files` 划定写入范围，`watch` 订阅共享约定。
 
-图中按职责分组。计划只需指定调研（`explore`）或开发（`write`），调度器在每项结果提交后分配验收角色（`review`）。[并发配置](../trina/team_plan.py)将三类角色分别限制为 3、2、1 项，合计最多同时运行 4 项。实际数量取决于就绪任务、文件占用和 `--workers` 设置。
+图中按职责分组。计划只需指定调研（`explore`）或开发（`write`），调度器在每项结果提交后分配验收角色（`review`）。[并发配置](../trina/team_plan.py)将调研与无文件重叠写任务的并发上限均设为总并发上限（默认 4），验收保持单并发（1）串行推进集成基线，合计最多同时运行 4 项。实际数量取决于就绪任务、文件占用和 `--workers` 设置。
 
 控制台先在本地解析命令。`console_ui.COMMANDS` 提供名称、用法、参数补全和可用时机。`interactive.Console.handle` 负责分发，除退出词与运行中控制词外命令必须以 `/` 开头，空闲 `!<cmd>` 经 `run_external` 执行本地命令；阅读页由 `console_panels.show_page` 展示。打开 `/status` 只读当前项目和会话快照。切到 `/diff` 后才经 `workspace_git` 请求差异，`/tools run` 复用原有工具执行链。非交互终端输出文本。
 
-普通消息由 `ChatAgent` 进入模型对话。编程路由常驻 12 个核心工具，按需扩展的工具经 `FrozenToolSchemas` 单调冻结以稳定前缀缓存。项目约定（`AGENTS.override.md`/`AGENTS.md`/`CLAUDE.md`）由 `context.discover_project_instructions` 发现，同技能简要索引一起注入稳定合同；技能目录由 `skills.discover_skills` 发现，`/skills` 和 `read_skill` 复用相同的文件读取与路径检查。浏览技能不会触发脚本。
+普通消息由 `ChatAgent` 进入模型对话。编程路由常驻 11 个正交核心工具（完整注册表下由 `bash` 统一承担命令行执行，无 `bash` 时保留 `terminal_exec`），按需扩展的工具经 `FrozenToolSchemas` 单调冻结以稳定前缀缓存。项目约定（`AGENTS.override.md`/`AGENTS.md`/`CLAUDE.md`）由 `context.discover_project_instructions` 发现，同技能简要索引一起注入稳定合同；技能目录由 `skills.discover_skills` 发现，`/skills` 和 `read_skill` 复用相同的文件读取与路径检查。浏览技能不会触发脚本。
 
 `/team` 使用 [CodeTeam](../trina/team.py) 和 [TeamBoard](../trina/team_board.py)。调度器按依赖、文件范围和并发上限发放租约。Worker 各自有独立工作树与模型会话。共享约定先作为提案随产物提交，验收通过后再和集成版本一起更新。租约过期、取消或过时的提交无法推进任务。验收失败的任务保留反馈，依赖它的任务等待。详见[并发、重试和恢复](CODE_TEAM.md#调度和验收)。
 

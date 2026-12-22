@@ -82,7 +82,7 @@ class TeamBoard:
                    (self.run_id, time.time(), task["id"], old + 1, status, _json(detail)))
 
     def create(self, raw: list[dict], base: str, *, check: list[str], review: bool = False,
-               workers: int = MAX_WORKERS, planning: dict | None = None) -> None:
+               workers: int = MAX_WORKERS, planning: dict | None = None, goal: str = "") -> None:
         mode, specs = plan(raw)
         if not 1 <= workers <= MAX_WORKERS:
             raise ValueError("并发数必须在 1–4 之间")
@@ -92,6 +92,8 @@ class TeamBoard:
             raise ValueError("--check 需要非空的命令参数数组")
         run = dict(run_id=self.run_id, base=base, head=base, mode=mode, workers=workers,
                    check=check, review=review, started=time.time(), planning=planning or {})
+        if goal and goal.strip():
+            run["goal"] = goal.strip()
         with self._tx() as db:
             db.execute("INSERT INTO runs VALUES(?,?)", (self.run_id, _json(run)))
             for spec in specs:
@@ -283,8 +285,9 @@ class TeamBoard:
             return self._fact(db, key)
 
     def context(self, claim: dict) -> dict:
-        """只传依赖摘要和同伴进度，避免重复载入事件、其他任务的产物和审计。"""
+        """只传依赖摘要、原始总目标和同伴进度，避免重复载入事件、其他任务的产物和审计。"""
         with self._tx(read=True) as db:
+            run = self._run(db)
             task = self._owned(db, claim)
             peers, parallel = {}, {}
             for name, status, files in db.execute(
@@ -299,7 +302,11 @@ class TeamBoard:
                                  json_extract(data,'$.integrated') AS revision FROM tasks WHERE run=? AND name=?""",
                                  (self.run_id, name)).fetchone()
                 deps[name] = {"summary": row["summary"], "rev": row["rev"], "commit": row["revision"]}
-            return {"peers": peers, "dependencies": deps, "parallel_files": parallel}
+            ctx_data: dict = {"peers": peers, "dependencies": deps, "parallel_files": parallel}
+            project_goal = str(run.get("goal") or "").strip()
+            if project_goal and project_goal != str(task.get("goal") or "").strip():
+                ctx_data["project_goal"] = project_goal
+            return ctx_data
 
     def snapshot(self, after: int = 0) -> dict:
         with self._tx(read=True) as db:

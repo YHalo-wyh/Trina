@@ -23,8 +23,10 @@ class ToolProfileTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         registry = build_registry()
         core = visible_tool_names(registry, "code")
-        self.assertEqual(len(core), 12)
+        self.assertEqual(len(core), 11)
         self.assertTrue({"bash", "list_skills", "read_skill"} <= core)
+        self.assertNotIn("terminal_exec", core)
+        self.assertIn("terminal_exec", visible_tool_names(build_registry(["workspace"]), "code"))
         self.assertFalse(core.intersection(CODE_OPTIONAL))
         for protocol in ("json", "native"):
             config = TrinaConfig().with_overrides(run__workspace=str(Path(tmp.name) / "runs"),

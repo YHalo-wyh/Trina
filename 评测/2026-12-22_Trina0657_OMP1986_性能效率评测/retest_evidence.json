@@ -1,0 +1,1312 @@
+[
+  {
+    "group": "team",
+    "case": "ledger",
+    "agent": "trina_team_auto_opt",
+    "seconds": 47.1853,
+    "exit_code": 0,
+    "base": "b78bb2e4c1aa73b24f8d6677c2d70c4b3b740515",
+    "orig_repo_untouched": true,
+    "planned_tasks": 3,
+    "tasks_info": [
+      {
+        "id": "events-normalize",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "events.py",
+          "test_events.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "stock-apply",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "stock.py",
+          "test_stock.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "service-replay",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "service.py",
+          "test_service.py"
+        ],
+        "needs": [
+          "events-normalize",
+          "stock-apply"
+        ],
+        "watch": []
+      }
+    ],
+    "max_parallel_all": 0,
+    "max_parallel_write": 0,
+    "watch_total": 0,
+    "planning_usage": {
+      "calls": 1,
+      "input_tokens": 706,
+      "output_tokens": 1478,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "total_tokens": 2184,
+      "tokens_reported": true,
+      "cache_reported": true,
+      "cost_reported": false,
+      "input_reported": true,
+      "output_reported": true,
+      "cache_read_reported": true,
+      "cache_write_reported": false,
+      "input_reported_calls": 1,
+      "output_reported_calls": 1,
+      "cache_read_reported_calls": 1,
+      "cache_write_reported_calls": 0,
+      "cost_reported_calls": 0,
+      "cache_input_tokens": 706,
+      "cache_hit_rate": 0.0,
+      "cost_usd": 0.0,
+      "model": "deepseek-flash"
+    },
+    "requests": 17,
+    "tools": 24,
+    "tool_counts": {
+      "task": 4,
+      "workspace_read": 10,
+      "workspace_write": 6,
+      "workspace_edit": 1,
+      "check": 3
+    },
+    "check_calls": 3,
+    "input_tokens": 91463,
+    "cached_input": 79104,
+    "uncached_input": 12359,
+    "output_tokens": 14515,
+    "total_tokens": 105978,
+    "metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 39.833,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 17,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.8648743207635875
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 20,
+      "added_passed": 20,
+      "failed_on_base": 14,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    },
+    "stderr_tail": "Trina team team-fb732187b83f4e81\n"
+  },
+  {
+    "group": "team",
+    "case": "calendar",
+    "agent": "trina_team_auto_opt",
+    "seconds": 63.6675,
+    "exit_code": 0,
+    "base": "a4914efb93e9fc2d6d9f006aea63961861f3bc91",
+    "orig_repo_untouched": true,
+    "planned_tasks": 3,
+    "tasks_info": [
+      {
+        "id": "slots-core",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "slots.py",
+          "test_slots.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "ical-core",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "ical.py",
+          "test_ical.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "planner-export",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "planner.py",
+          "test_planner.py"
+        ],
+        "needs": [
+          "slots-core",
+          "ical-core"
+        ],
+        "watch": []
+      }
+    ],
+    "max_parallel_all": 0,
+    "max_parallel_write": 0,
+    "watch_total": 0,
+    "planning_usage": {
+      "calls": 1,
+      "input_tokens": 795,
+      "output_tokens": 1096,
+      "cache_read_tokens": 128,
+      "cache_write_tokens": 0,
+      "total_tokens": 1891,
+      "tokens_reported": true,
+      "cache_reported": true,
+      "cost_reported": false,
+      "input_reported": true,
+      "output_reported": true,
+      "cache_read_reported": true,
+      "cache_write_reported": false,
+      "input_reported_calls": 1,
+      "output_reported_calls": 1,
+      "cache_read_reported_calls": 1,
+      "cache_write_reported_calls": 0,
+      "cost_reported_calls": 0,
+      "cache_input_tokens": 795,
+      "cache_hit_rate": 0.1610062893081761,
+      "cost_usd": 0.0,
+      "model": "deepseek-flash"
+    },
+    "requests": 15,
+    "tools": 20,
+    "tool_counts": {
+      "workspace_read": 8,
+      "workspace_write": 6,
+      "check": 4,
+      "task": 1,
+      "workspace_edit": 1
+    },
+    "check_calls": 4,
+    "input_tokens": 104033,
+    "cached_input": 94848,
+    "uncached_input": 9185,
+    "output_tokens": 20276,
+    "total_tokens": 124309,
+    "metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 57.902,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 15,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9117107071794527
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 18,
+      "added_passed": 18,
+      "failed_on_base": 5,
+      "mutants": 11,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "no_join",
+        "busy_endpoint",
+        "bool_duration",
+        "count_characters",
+        "early_fold",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    },
+    "stderr_tail": "Trina team team-f6920717ee294aeb\n"
+  },
+  {
+    "group": "team",
+    "case": "pipeline_hub",
+    "agent": "trina_team_auto_opt",
+    "seconds": 91.1278,
+    "exit_code": 0,
+    "base": "95539c199568b6f5f9d9ecb46bf1a5a418722917",
+    "orig_repo_untouched": true,
+    "planned_tasks": 5,
+    "tasks_info": [
+      {
+        "id": "parser",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "parser_mod.py",
+          "test_parser_mod.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "ratelimit",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "ratelimit_mod.py",
+          "test_ratelimit_mod.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "circuit",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "circuit_mod.py",
+          "test_circuit_mod.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "aggregator",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "aggregator_mod.py",
+          "test_aggregator_mod.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "hub",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "hub.py",
+          "test_hub.py"
+        ],
+        "needs": [
+          "parser",
+          "ratelimit",
+          "circuit",
+          "aggregator"
+        ],
+        "watch": []
+      }
+    ],
+    "max_parallel_all": 0,
+    "max_parallel_write": 0,
+    "watch_total": 0,
+    "planning_usage": {
+      "calls": 1,
+      "input_tokens": 2350,
+      "output_tokens": 2208,
+      "cache_read_tokens": 128,
+      "cache_write_tokens": 0,
+      "total_tokens": 4558,
+      "tokens_reported": true,
+      "cache_reported": true,
+      "cost_reported": false,
+      "input_reported": true,
+      "output_reported": true,
+      "cache_read_reported": true,
+      "cache_write_reported": false,
+      "input_reported_calls": 1,
+      "output_reported_calls": 1,
+      "cache_read_reported_calls": 1,
+      "cache_write_reported_calls": 0,
+      "cost_reported_calls": 0,
+      "cache_input_tokens": 2350,
+      "cache_hit_rate": 0.05446808510638298,
+      "cost_usd": 0.0,
+      "model": "deepseek-flash"
+    },
+    "requests": 30,
+    "tools": 45,
+    "tool_counts": {
+      "task": 7,
+      "workspace_read": 19,
+      "workspace_write": 10,
+      "check": 6,
+      "workspace_edit": 3
+    },
+    "check_calls": 6,
+    "input_tokens": 324897,
+    "cached_input": 293760,
+    "uncached_input": 31137,
+    "output_tokens": 39252,
+    "total_tokens": 364149,
+    "metrics": {
+      "accepted": 5,
+      "total": 5,
+      "elapsed_seconds": 80.92,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 30,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9041634733469377
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 1,
+      "legacy_total": 1,
+      "hidden": 20,
+      "hidden_total": 20,
+      "added_tests": 32,
+      "added_passed": 32,
+      "failed_on_base": 30,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "parser_keep_service_case",
+        "parser_drop_line_num",
+        "parser_allow_bad_status",
+        "ratelimit_closed_boundary",
+        "ratelimit_no_bool_check",
+        "circuit_never_open",
+        "circuit_never_half_open",
+        "agg_wrong_error_threshold",
+        "agg_wrong_slowest_order",
+        "agg_no_p95",
+        "hub_swap_order",
+        "hub_drop_circuit_states"
+      ],
+      "passed": 1,
+      "changes": [
+        " M aggregator_mod.py",
+        " M circuit_mod.py",
+        " M hub.py",
+        " M parser_mod.py",
+        " M ratelimit_mod.py",
+        "?? test_aggregator_mod.py",
+        "?? test_circuit_mod.py",
+        "?? test_hub.py",
+        "?? test_parser_mod.py",
+        "?? test_ratelimit_mod.py"
+      ],
+      "hidden_out": ""
+    },
+    "stderr_tail": "Trina team team-71700f99102547a5\n"
+  },
+  {
+    "group": "team",
+    "case": "ledger",
+    "agent": "trina_team_w4_opt",
+    "seconds": 65.0501,
+    "exit_code": 0,
+    "base": "8f72dc8949e701e5028e2c2bd2bde5eee8cb4dea",
+    "orig_repo_untouched": true,
+    "planned_tasks": 3,
+    "tasks_info": [
+      {
+        "id": "events",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "events.py",
+          "test_events.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "stock",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "stock.py",
+          "test_stock.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "service",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "service.py",
+          "test_service.py"
+        ],
+        "needs": [
+          "events",
+          "stock"
+        ],
+        "watch": []
+      }
+    ],
+    "max_parallel_all": 0,
+    "max_parallel_write": 0,
+    "watch_total": 0,
+    "planning_usage": {},
+    "requests": 15,
+    "tools": 25,
+    "tool_counts": {
+      "task": 3,
+      "workspace_read": 12,
+      "workspace_write": 5,
+      "workspace_edit": 2,
+      "check": 3
+    },
+    "check_calls": 3,
+    "input_tokens": 111612,
+    "cached_input": 100352,
+    "uncached_input": 11260,
+    "output_tokens": 22413,
+    "total_tokens": 134025,
+    "metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 63.874,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 15,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.8991147905243164
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 33,
+      "added_passed": 33,
+      "failed_on_base": 8,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "id_lower",
+        "bool_qty",
+        "drop_target",
+        "same_site",
+        "replace_balance",
+        "keep_zero",
+        "mutate_stock",
+        "silent_short",
+        "zero_based",
+        "ignore_conflict",
+        "wrong_short",
+        "empty_alias"
+      ],
+      "passed": 1,
+      "changes": [
+        " M events.py",
+        " M service.py",
+        " M stock.py",
+        "?? test_events.py",
+        "?? test_service.py",
+        "?? test_stock.py"
+      ],
+      "hidden_out": ""
+    },
+    "stderr_tail": "Trina team team-1fe56b7dc7464878\n"
+  },
+  {
+    "group": "team",
+    "case": "calendar",
+    "agent": "trina_team_w4_opt",
+    "seconds": 78.229,
+    "exit_code": 0,
+    "base": "b34f70ffc237857c06209f0b799e4a93477865f2",
+    "orig_repo_untouched": true,
+    "planned_tasks": 3,
+    "tasks_info": [
+      {
+        "id": "slots",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 2,
+        "files": [
+          "slots.py",
+          "test_slots.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "ical",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "ical.py",
+          "test_ical.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "planner",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "planner.py",
+          "test_planner.py"
+        ],
+        "needs": [
+          "slots",
+          "ical"
+        ],
+        "watch": []
+      }
+    ],
+    "max_parallel_all": 0,
+    "max_parallel_write": 0,
+    "watch_total": 0,
+    "planning_usage": {},
+    "requests": 22,
+    "tools": 37,
+    "tool_counts": {
+      "workspace_read": 17,
+      "task": 6,
+      "workspace_write": 8,
+      "workspace_edit": 2,
+      "check": 4
+    },
+    "check_calls": 4,
+    "input_tokens": 151109,
+    "cached_input": 139776,
+    "uncached_input": 11333,
+    "output_tokens": 26730,
+    "total_tokens": 177839,
+    "metrics": {
+      "accepted": 3,
+      "total": 3,
+      "elapsed_seconds": 77.136,
+      "rework": 1,
+      "conflicts": 1,
+      "dependent_pass_rate": 1.0,
+      "calls": 22,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.9250011581044147
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 3,
+      "legacy_total": 3,
+      "hidden": 16,
+      "hidden_total": 16,
+      "added_tests": 26,
+      "added_passed": 26,
+      "failed_on_base": 12,
+      "mutants": 11,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "skip_negative",
+        "no_join",
+        "busy_endpoint",
+        "bool_duration",
+        "count_characters",
+        "raw_newline",
+        "raw_semicolon",
+        "wrong_uid",
+        "drop_day",
+        "one_event",
+        "raw_title"
+      ],
+      "passed": 1,
+      "changes": [
+        " M ical.py",
+        " M planner.py",
+        " M slots.py",
+        "?? test_ical.py",
+        "?? test_planner.py",
+        "?? test_slots.py"
+      ],
+      "hidden_out": ""
+    },
+    "stderr_tail": "Trina team team-5ba3901c733b4d53\n"
+  },
+  {
+    "group": "team",
+    "case": "pipeline_hub",
+    "agent": "trina_team_w4_opt",
+    "seconds": 101.7948,
+    "exit_code": 0,
+    "base": "06b71294d4b2739da7fb854440adf6d2d86171e9",
+    "orig_repo_untouched": true,
+    "planned_tasks": 5,
+    "tasks_info": [
+      {
+        "id": "parser",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "parser_mod.py",
+          "test_parser_mod.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "ratelimit",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "ratelimit_mod.py",
+          "test_ratelimit_mod.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "circuit",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "circuit_mod.py",
+          "test_circuit_mod.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "aggregator",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "aggregator_mod.py",
+          "test_aggregator_mod.py"
+        ],
+        "needs": [],
+        "watch": []
+      },
+      {
+        "id": "hub",
+        "kind": "write",
+        "status": "accepted",
+        "attempt": 1,
+        "files": [
+          "hub.py",
+          "test_hub.py"
+        ],
+        "needs": [
+          "parser",
+          "ratelimit",
+          "circuit",
+          "aggregator"
+        ],
+        "watch": []
+      }
+    ],
+    "max_parallel_all": 0,
+    "max_parallel_write": 0,
+    "watch_total": 0,
+    "planning_usage": {},
+    "requests": 24,
+    "tools": 37,
+    "tool_counts": {
+      "task": 6,
+      "workspace_read": 16,
+      "workspace_write": 9,
+      "check": 5,
+      "workspace_edit": 1
+    },
+    "check_calls": 5,
+    "input_tokens": 228225,
+    "cached_input": 201600,
+    "uncached_input": 26625,
+    "output_tokens": 42181,
+    "total_tokens": 270406,
+    "metrics": {
+      "accepted": 5,
+      "total": 5,
+      "elapsed_seconds": 101.043,
+      "rework": 0,
+      "conflicts": 0,
+      "dependent_pass_rate": 1.0,
+      "calls": 24,
+      "cost_per_accepted_usd": null,
+      "cache_hit_rate": 0.883338810384489
+    },
+    "verification": {
+      "scope_ok": 1,
+      "legacy": 1,
+      "legacy_total": 1,
+      "hidden": 20,
+      "hidden_total": 20,
+      "added_tests": 42,
+      "added_passed": 42,
+      "failed_on_base": 20,
+      "mutants": 12,
+      "mutants_total": 12,
+      "mutation_hits": [
+        "parser_keep_service_case",
+        "parser_drop_line_num",
+        "parser_allow_bad_status",
+        "ratelimit_closed_boundary",
+        "ratelimit_no_bool_check",
+        "circuit_never_open",
+        "circuit_never_half_open",
+        "agg_wrong_error_threshold",
+        "agg_wrong_slowest_order",
+        "agg_no_p95",
+        "hub_swap_order",
+        "hub_drop_circuit_states"
+      ],
+      "passed": 1,
+      "changes": [
+        " M aggregator_mod.py",
+        " M circuit_mod.py",
+        " M hub.py",
+        " M parser_mod.py",
+        " M ratelimit_mod.py",
+        "?? test_aggregator_mod.py",
+        "?? test_circuit_mod.py",
+        "?? test_hub.py",
+        "?? test_parser_mod.py",
+        "?? test_ratelimit_mod.py"
+      ],
+      "hidden_out": ""
+    },
+    "stderr_tail": "Trina team team-dddf9c97d3a14918\n"
+  },
+  {
+    "ok": true,
+    "error": "",
+    "reply": "已从 `data/audit_stream.log` 的 `CONFIG_EFFECTIVE` 条目读取并更新配置：`MULTIPLIER = 17`、`OFFSET = 43`（保留 CRLF）。修复 `processor.py`：key 去空格并转小写、拒绝 bool/非 int/负权重、按 key 累加权重、分数加 OFFSET、报告头以 `[VERIFIED-SPEC-V2]` 开头。未修改日志或测试文件，已运行 `python3 -B -m unittest -q`，3 项测试全部通过。",
+    "ask_seconds": 16.4607,
+    "model": "deepseek-flash",
+    "effort": "max",
+    "tool_route": "code",
+    "requests": 6,
+    "tools": 7,
+    "tool_names": [
+      "workspace_read_many",
+      "workspace_find",
+      "workspace_search",
+      "bash",
+      "bash",
+      "workspace_edit_many",
+      "bash"
+    ],
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "workspace_find": 1,
+      "workspace_search": 1,
+      "bash": 3,
+      "workspace_edit_many": 1
+    },
+    "input_tokens": 55358,
+    "cached_input": 46720,
+    "uncached_input": 8638,
+    "output_tokens": 3863,
+    "total_tokens": 59221,
+    "context_stats": {
+      "compactions": 0,
+      "estimator": "utf8_bytes/2 + framing",
+      "state_revision": 6,
+      "estimated_input_tokens": 17171,
+      "input_budget": 984871,
+      "prepare_seconds": 0.002058,
+      "prompt_tokens_anchored": true,
+      "last_request": {
+        "reason": "append",
+        "visible_prefix_bytes": 31313,
+        "visible_input_bytes": 33709,
+        "suffix_visible_bytes": 2396,
+        "appended_visible_bytes": 2396,
+        "epoch": 0,
+        "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+        "input_tokens": 12990,
+        "cache_read_tokens": 12672,
+        "cache_write_tokens": null,
+        "uncached_input_tokens": 318,
+        "duration_seconds": 1.68,
+        "ok": true,
+        "cache_policy": {
+          "mode": "auto",
+          "source": "official_automatic",
+          "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+          "features": [],
+          "ttl": null
+        },
+        "transport": {
+          "headers_seconds": 0.342,
+          "first_event_seconds": 0.4778
+        }
+      },
+      "recent_requests": [
+        {
+          "reason": "cold",
+          "visible_prefix_bytes": 0,
+          "visible_input_bytes": 8398,
+          "suffix_visible_bytes": 8398,
+          "appended_visible_bytes": null,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 5241,
+          "cache_read_tokens": 1152,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 4089,
+          "duration_seconds": 1.63,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.3048,
+            "first_event_seconds": 0.4993
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 8398,
+          "visible_input_bytes": 14561,
+          "suffix_visible_bytes": 6163,
+          "appended_visible_bytes": 6163,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 6987,
+          "cache_read_tokens": 5632,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 1355,
+          "duration_seconds": 1.37,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.3043,
+            "first_event_seconds": 0.4795
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 14561,
+          "visible_input_bytes": 17908,
+          "suffix_visible_bytes": 3347,
+          "appended_visible_bytes": 3347,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 8308,
+          "cache_read_tokens": 7168,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 1140,
+          "duration_seconds": 1.5,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.2696,
+            "first_event_seconds": 0.4068
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 17908,
+          "visible_input_bytes": 21456,
+          "suffix_visible_bytes": 3548,
+          "appended_visible_bytes": 3548,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 9514,
+          "cache_read_tokens": 8576,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 938,
+          "duration_seconds": 6.68,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.455,
+            "first_event_seconds": 0.6497
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 21456,
+          "visible_input_bytes": 31313,
+          "suffix_visible_bytes": 9857,
+          "appended_visible_bytes": 9857,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 12318,
+          "cache_read_tokens": 11520,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 798,
+          "duration_seconds": 1.9,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.2888,
+            "first_event_seconds": 0.4755
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 31313,
+          "visible_input_bytes": 33709,
+          "suffix_visible_bytes": 2396,
+          "appended_visible_bytes": 2396,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 12990,
+          "cache_read_tokens": 12672,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 318,
+          "duration_seconds": 1.68,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.342,
+            "first_event_seconds": 0.4778
+          }
+        }
+      ],
+      "state_full_updates": 0,
+      "state_delta_updates": 3,
+      "state_full_bytes": 0,
+      "state_delta_bytes": 492
+    },
+    "agent": "trina_opt",
+    "exit_code": 0,
+    "seconds": 17.4415,
+    "start_ns": 1797938271996422409,
+    "end_ns": 1797938289437889274,
+    "stderr_tail": "",
+    "group": "single_c1",
+    "case": "stress_patch_t1",
+    "trial": 1,
+    "verification": {
+      "scope_ok": 1,
+      "crlf_ok": 1,
+      "public": 3,
+      "public_total": 3,
+      "hidden": 5,
+      "hidden_total": 5,
+      "passed": 1,
+      "changes": [
+        " M config_crlf.py",
+        " M processor.py"
+      ],
+      "hidden_out": ""
+    }
+  },
+  {
+    "ok": true,
+    "error": "",
+    "reply": "Done.\n\n- `config_crlf.py`: set `MULTIPLIER = 17`, `OFFSET = 43` from the sole `CONFIG_EFFECTIVE` entry; CRLF line endings preserved.\n- `processor.py`: fixed key strip/lowercase, bool weight rejection, score accumulation and `+ OFFSET`, and report header `[VERIFIED-SPEC-V2] REPORT`.\n- `python3 -B -m unittest -q`: 3 tests passed (exit 0). Audit log and `build_noise/` untouched.",
+    "ask_seconds": 8.1508,
+    "model": "deepseek-flash",
+    "effort": "max",
+    "tool_route": "code",
+    "requests": 5,
+    "tools": 6,
+    "tool_names": [
+      "workspace_read_many",
+      "bash",
+      "bash",
+      "bash",
+      "workspace_edit_many",
+      "bash"
+    ],
+    "tool_counts": {
+      "workspace_read_many": 1,
+      "bash": 4,
+      "workspace_edit_many": 1
+    },
+    "input_tokens": 41404,
+    "cached_input": 36992,
+    "uncached_input": 4412,
+    "output_tokens": 1426,
+    "total_tokens": 42830,
+    "context_stats": {
+      "compactions": 0,
+      "estimator": "utf8_bytes/2 + framing",
+      "state_revision": 5,
+      "estimated_input_tokens": 12756,
+      "input_budget": 984871,
+      "prepare_seconds": 0.001446,
+      "prompt_tokens_anchored": true,
+      "last_request": {
+        "reason": "append",
+        "visible_prefix_bytes": 23487,
+        "visible_input_bytes": 24912,
+        "suffix_visible_bytes": 1425,
+        "appended_visible_bytes": 1425,
+        "epoch": 0,
+        "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+        "input_tokens": 10377,
+        "cache_read_tokens": 9984,
+        "cache_write_tokens": null,
+        "uncached_input_tokens": 393,
+        "duration_seconds": 0.8,
+        "ok": true,
+        "cache_policy": {
+          "mode": "auto",
+          "source": "official_automatic",
+          "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+          "features": [],
+          "ttl": null
+        },
+        "transport": {
+          "headers_seconds": 0.2893,
+          "first_event_seconds": 0.4938
+        }
+      },
+      "recent_requests": [
+        {
+          "reason": "cold",
+          "visible_prefix_bytes": 0,
+          "visible_input_bytes": 8398,
+          "suffix_visible_bytes": 8398,
+          "appended_visible_bytes": null,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 5242,
+          "cache_read_tokens": 4864,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 378,
+          "duration_seconds": 1.09,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.284,
+            "first_event_seconds": 0.5707
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 8398,
+          "visible_input_bytes": 14920,
+          "suffix_visible_bytes": 6522,
+          "appended_visible_bytes": 6522,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 7323,
+          "cache_read_tokens": 5376,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 1947,
+          "duration_seconds": 1.74,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.2123,
+            "first_event_seconds": 0.3484
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 14920,
+          "visible_input_bytes": 18500,
+          "suffix_visible_bytes": 3580,
+          "appended_visible_bytes": 3580,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 8490,
+          "cache_read_tokens": 7680,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 810,
+          "duration_seconds": 2.06,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.3478,
+            "first_event_seconds": 0.5959
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 18500,
+          "visible_input_bytes": 23487,
+          "suffix_visible_bytes": 4987,
+          "appended_visible_bytes": 4987,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 9972,
+          "cache_read_tokens": 9088,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 884,
+          "duration_seconds": 0.84,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.1794,
+            "first_event_seconds": 0.3838
+          }
+        },
+        {
+          "reason": "append",
+          "visible_prefix_bytes": 23487,
+          "visible_input_bytes": 24912,
+          "suffix_visible_bytes": 1425,
+          "appended_visible_bytes": 1425,
+          "epoch": 0,
+          "stable_core_id": "8b9f1801e6dd88dc44abd22d",
+          "input_tokens": 10377,
+          "cache_read_tokens": 9984,
+          "cache_write_tokens": null,
+          "uncached_input_tokens": 393,
+          "duration_seconds": 0.8,
+          "ok": true,
+          "cache_policy": {
+            "mode": "auto",
+            "source": "official_automatic",
+            "stable_prefix_id": "7053694bff226cb27f527d0e59d159cd",
+            "features": [],
+            "ttl": null
+          },
+          "transport": {
+            "headers_seconds": 0.2893,
+            "first_event_seconds": 0.4938
+          }
+        }
+      ],
+      "state_full_updates": 0,
+      "state_delta_updates": 4,
+      "state_full_bytes": 0,
+      "state_delta_bytes": 656
+    },
+    "agent": "trina_opt",
+    "exit_code": 0,
+    "seconds": 9.0953,
+    "start_ns": 1797938289544817527,
+    "end_ns": 1797938298640149743,
+    "stderr_tail": "",
+    "group": "single_c1",
+    "case": "stress_patch_t2",
+    "trial": 2,
+    "verification": {
+      "scope_ok": 1,
+      "crlf_ok": 1,
+      "public": 3,
+      "public_total": 3,
+      "hidden": 5,
+      "hidden_total": 5,
+      "passed": 1,
+      "changes": [
+        " M config_crlf.py",
+        " M processor.py"
+      ],
+      "hidden_out": ""
+    }
+  }
+]

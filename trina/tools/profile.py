@@ -97,7 +97,11 @@ def visible_tool_names(registry: Any, route: str = "general", *, browser: bool |
         selected.update(available & CTF_WEB_TOOLS)
     if route == "code":
         # 编程任务只需要读、搜、改、测试和可选 Git 操作。
+        # 当注册表已提供 bash 时，收敛掉重叠的 terminal_exec 避免模型犹豫与多余 Schema 开销；
+        # 仅含 workspace 子集（如沙箱或精简测试注册表）时自动保留 terminal_exec。
         selected = available & CODE_CORE_TOOLS
+        if "bash" in selected and "terminal_exec" in selected:
+            selected.discard("terminal_exec")
     if route == "binary":
         selected.update(available & {"workspace_read_many"})
         selected.difference_update(available & CTF_BINARY_WEB_TOOLS)

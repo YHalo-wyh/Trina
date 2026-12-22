@@ -578,6 +578,43 @@ class P1OptimizationTests(unittest.TestCase):
         self.assertNotIn("write", seen_tools[0])
         self.assertNotIn("bash", seen_tools[0])
 
+    def test_p2_team_four_way_parallel_writes_and_project_goal_passthrough(self):
+        from trina.team_board import TeamBoard
+        from trina.tools.profile import visible_tool_names
+
+        board = TeamBoard(self.root / "board.sqlite3", "team-par4")
+        tasks = [
+            {"id": f"m{i}", "goal": f"只实现 mod_{i}.py", "kind": "write", "files": [f"mod_{i}.py"]}
+            for i in range(1, 5)
+        ] + [
+            {"id": "overlap", "goal": "重叠文件", "kind": "write", "files": ["MOD_1.py"]},
+            {"id": "hub", "goal": "集成层", "kind": "write", "files": ["hub.py"], "needs": ["m1", "m2", "m3", "m4"]},
+        ]
+        full_goal = "原始完整规格：ts_ms 必须是 int，严禁改写。"
+        board.create(tasks, "base123", check=["python3", "-m", "unittest"], workers=4, goal=full_goal)
+
+        # 4 个文件无重叠写任务应可一次性全部并行认领；重叠文件被拦截
+        claims, _ = board.claim_batch(4)
+        self.assertEqual({c["id"] for c in claims}, {"m1", "m2", "m3", "m4"})
+        self.assertIsNone(board.claim())
+
+        # 每个 Worker 都能拿到无失真的 project_goal
+        ctx_m1 = board.context(claims[0])
+        self.assertEqual(ctx_m1.get("project_goal"), full_goal)
+
+        # 提交 2 个后，验收角色仍保持 review=1 串行集成保护
+        board.submit(claims[0], {"summary": "m1 ok", "patch_sha256": "d1"})
+        board.submit(claims[1], {"summary": "m2 ok", "patch_sha256": "d2"})
+        rev_claims, _ = board.claim_batch(4)
+        self.assertEqual(sum(1 for c in rev_claims if c["role"] == "review"), 1)
+
+        # 完整注册表 code 路由收敛到单一 bash 命令入口；极简注册表自动保留 terminal_exec
+        full_code = visible_tool_names(build_registry(), "code")
+        self.assertIn("bash", full_code)
+        self.assertNotIn("terminal_exec", full_code)
+        minimal_code = visible_tool_names(build_registry(["workspace"]), "code")
+        self.assertIn("terminal_exec", minimal_code)
+
 
 if __name__ == "__main__":
     unittest.main()

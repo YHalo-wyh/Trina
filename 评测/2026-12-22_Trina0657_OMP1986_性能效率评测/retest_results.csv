@@ -1,0 +1,9 @@
+﻿group,case,agent,seconds,ask_seconds,requests,tools,input_tokens,cached_input,uncached_input,output_tokens,total_tokens,cache_hit_pct,passed,hidden,mutants,tasks,watch_total,check_calls,rework,conflicts,orig_repo_untouched
+team,ledger,trina_team_auto_opt,47.19,,17,24,91463,79104,12359,14515,105978,86.5,1,16/16,12/12,3,0,3,0,0,True
+team,calendar,trina_team_auto_opt,63.67,,15,20,104033,94848,9185,20276,124309,91.2,1,16/16,11/12,3,0,4,0,0,True
+team,pipeline_hub,trina_team_auto_opt,91.13,,30,45,324897,293760,31137,39252,364149,90.4,1,20/20,12/12,5,0,6,0,0,True
+team,ledger,trina_team_w4_opt,65.05,,15,25,111612,100352,11260,22413,134025,89.9,1,16/16,12/12,3,0,3,0,0,True
+team,calendar,trina_team_w4_opt,78.23,,22,37,151109,139776,11333,26730,177839,92.5,1,16/16,11/12,3,0,4,1,1,True
+team,pipeline_hub,trina_team_w4_opt,101.79,,24,37,228225,201600,26625,42181,270406,88.3,1,20/20,12/12,5,0,5,0,0,True
+single_c1,stress_patch_t1,trina_opt,17.44,16.46,6,7,55358,46720,8638,3863,59221,84.4,1,5/5,,,,,,,
+single_c1,stress_patch_t2,trina_opt,9.1,8.15,5,6,41404,36992,4412,1426,42830,89.3,1,5/5,,,,,,,
