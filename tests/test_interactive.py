@@ -576,7 +576,7 @@ class TestConsole(unittest.TestCase):
                 console._cleanup()
 
     def test_status_and_help_and_quit(self):
-        console, output = self._console(["help", "status", "approve verify", "quit"])
+        console, output = self._console(["/help", "/status", "/approve verify", "quit"])
         self.assertEqual(console.run(), 0)
         blob = "\n".join(output)
         self.assertIn("会话与模型", blob)
@@ -712,7 +712,7 @@ class TestConsole(unittest.TestCase):
         self.assertIn("追加检查会话失效", "\n".join(output))
 
     def test_revoke_and_grant(self):
-        console, output = self._console(["revoke lab-http", "grant lab-http", "quit"])
+        console, output = self._console(["/revoke lab-http", "/grant lab-http", "quit"])
         console.run()
         blob = "\n".join(output)
         self.assertIn("已撤销 lab-http", blob)
@@ -789,7 +789,7 @@ class TestConsole(unittest.TestCase):
         console, output = self._console([])
         console.session.thread = threading.Thread(target=lambda: time.sleep(0.5))
         console.session.thread.start()
-        console.handle("tools")
+        console.handle("/tools")
         self.assertTrue(any("任务运行中" in line for line in output))
         console.session.thread.join(timeout=2)
 

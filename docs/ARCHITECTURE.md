@@ -14,7 +14,7 @@ Trina 基于 pi 底座，用 Python 实现决策循环。以“读完两个文�
 | 工具执行 | [ToolRegistry](../trina/tools/registry.py) | 校验实际工具、参数和可用权限，落实超时、执行与审计。被运行时跳过的位置不会进入工具执行 |
 | 持久化与协作 | [EventBus](../trina/events.py)、[TeamBoard](../trina/team_board.py) | 前者提供事件续读和重放，后者保存任务认领、依赖、验收与集成版本 |
 
-一次普通提问可以引发多轮模型请求，一轮请求可以提出多个动作。对话和单次任务可以在明确允许的读取操作上并发提交。团队内部的并发由 CodeTeam 在多个 Worker 之间调度。Commander 根据目标调用 `decompose()` 生成任务清单，用户直接提供清单时跳过这一步。
+一次普通提问可以引发多轮模型请求，一轮请求可以提出多个动作。对话、单次任务与编程 Worker 均可在明确声明 `read_only=True` 的读取操作上并发提交并按原序归并。团队跨任务并发由 CodeTeam 在多个 Worker 之间调度。Commander 根据目标调用 `decompose()` 生成任务清单，用户直接提供清单时跳过这一步。
 
 [逐项决策与代价](../ADR/0061-pi-runtime-boundaries.md) · [运行时契约](../规约/编程运行时.md#pi-底座的运行契约) · [离线复验](../harness/pi-runtime.md)
 
@@ -28,9 +28,9 @@ Trina 基于 pi 底座，用 Python 实现决策循环。以“读完两个文�
 
 图中按职责分组。计划只需指定调研（`explore`）或开发（`write`），调度器在每项结果提交后分配验收角色（`review`）。[并发配置](../trina/team_plan.py)将三类角色分别限制为 3、2、1 项，合计最多同时运行 4 项。实际数量取决于就绪任务、文件占用和 `--workers` 设置。
 
-控制台先在本地解析命令。`console_ui.COMMANDS` 提供名称、用法、参数补全和可用时机。`interactive.Console.handle` 负责分发，阅读页由 `console_panels.show_page` 展示。打开 `/status` 只读当前项目和会话快照。切到 `/diff` 后才经 `workspace_git` 请求差异，`/tools run` 复用原有工具执行链。非交互终端输出文本。
+控制台先在本地解析命令。`console_ui.COMMANDS` 提供名称、用法、参数补全和可用时机。`interactive.Console.handle` 负责分发，除退出词与运行中控制词外命令必须以 `/` 开头，空闲 `!<cmd>` 经 `run_external` 执行本地命令；阅读页由 `console_panels.show_page` 展示。打开 `/status` 只读当前项目和会话快照。切到 `/diff` 后才经 `workspace_git` 请求差异，`/tools run` 复用原有工具执行链。非交互终端输出文本。
 
-普通消息由 `ChatAgent` 进入模型对话。编程工具集合由 `tools.profile` 按本轮输入选择。技能目录由 `skills.discover_skills` 发现，`/skills` 和 `read_skill` 复用相同的文件读取与路径检查。浏览技能不会触发脚本。
+普通消息由 `ChatAgent` 进入模型对话。编程路由常驻 12 个核心工具，按需扩展的工具经 `FrozenToolSchemas` 单调冻结以稳定前缀缓存。项目约定（`AGENTS.override.md`/`AGENTS.md`/`CLAUDE.md`）由 `context.discover_project_instructions` 发现，同技能简要索引一起注入稳定合同；技能目录由 `skills.discover_skills` 发现，`/skills` 和 `read_skill` 复用相同的文件读取与路径检查。浏览技能不会触发脚本。
 
 `/team` 使用 [CodeTeam](../trina/team.py) 和 [TeamBoard](../trina/team_board.py)。调度器按依赖、文件范围和并发上限发放租约。Worker 各自有独立工作树与模型会话。共享约定先作为提案随产物提交，验收通过后再和集成版本一起更新。租约过期、取消或过时的提交无法推进任务。验收失败的任务保留反馈，依赖它的任务等待。详见[并发、重试和恢复](CODE_TEAM.md#调度和验收)。
 
@@ -141,7 +141,7 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；预览截图
 | 模块 | 关键类型 / 函数 | 约定 |
 |---|---|---|
 | `trina.config` | `TrinaConfig.load(path, overrides)`、`ScopeConfig`、`scope_prompt_block()`、`runtime_root` | `scope.trust_mode` 默认 `full`，`restricted` 恢复旧边界；环境变量可覆盖标量；未知字段直接报错；源码产物写项目根、Wheel 产物写 `~/.trina` |
-| `trina.scope` | `ScopeGuard.check_target/check_argv/check_payload/check_http/check_action_level/check_destructive/check_brute_scale/throttle`；`Decision`；`ScopeViolation` | full 模式对合法格式直接放行；restricted 按网段、等级、破坏性、禁止模式和规模裁决；两者都记录审计并保留限速与执行租约 |
+| `trina.scope` | `ScopeGuard.check_target/check_argv/check_payload/check_http/check_action_level/check_destructive/check_brute_scale/throttle`、`execute_posix_pty`、`spawn_managed_process`；`Decision`；`ScopeViolation` | full 模式对合法格式直接放行；restricted 按网段、等级、破坏性、禁止模式和规模裁决；统一收口外部命令、POSIX PTY 与内核进程启动，记录审计并保留限速与执行租约 |
 | `trina.audit` | `AuditLog.open/append/verify/summary` | 每条记录 `hash = sha256(canonical(record - hash))`，`prev_hash` 链接；写入即 fsync；敏感字段自动脱敏 |
 | `trina.events` | `EventBus.publish/replay/subscribe/wait`、`EventSubscription.poll/ack`、`ModelEventStream` | 模型、工具、后台作业和调度共用持久事件流；SQLite 提交后按序投递，以 `(stream_id, seq)` 标识事件；显式确认命名消费者游标，重放不执行动作；详见[事件协议](EVENTS.md) |
 | `trina.event_view` | `EventTranscript.consume` | 实时与重放共用投影；按调用 ID 更新工具窗口，正文直接排版，按事件身份去重 |
@@ -149,7 +149,8 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；预览截图
 | `trina.tools.registry` | `ToolSpec`/`ParamSpec`/`ToolResult`/`ToolContext`/`Tool`/`ToolRegistry.execute` | 执行链是**唯一**入口；工具实现 `run(ctx, **params)`，返回 `ToolResult`；按题型和能力租约导出最小 Schema 与执行白名单；超时结果给出当前工作目录和缩小范围提示 |
 | `trina.tool_catalog` / `trina.tool_picker` | `build_tool_catalog/filter_tool_catalog`、`select_tool` | 从真实注册表、当前白名单、路由和运行步骤生成只读工具目录；解释可见性并按视口绘制，不保存第二份绑定或执行工具 |
 | `trina.todo` / `trina.tools.todo` | `TodoList`、`todo` | 会话级任务清单的唯一状态源；工具更新发布 `todo.updated`，Chat 快照保存并恢复，状态不代替执行证据 |
-| `trina.tools.workspace` | `terminal_exec`、`workspace_read/read_many/write/edit` | 前台 argv 命令和项目文件工具。命令经 `run_external`，路径经 `ScopeGuard.check_workspace_path`。代码路由在进程内读取，在 WSL 的 Windows 盘符挂载点并行读取已校验的文件，按请求顺序回收。写入原子替换，编辑要求精确匹配数 |
+| `trina.tools.workspace` | `terminal_exec`、`workspace_read/read_many/write/edit/edit_many/find` | 前台 argv 命令和进程内项目文件工具。命令经 `run_external`，路径经 `ScopeGuard.check_workspace_path`。`read` 流式读取任意大文件、支持单行/正文截断与可选内容哈希锚点；写入用随机临时文件 + `fsync` 原子替换并保留 LF/CRLF 行尾；`edit` 支持多 hunk 原子修改与 diff 输出；`edit_many` 支持同文件多处原子替换；`find` 优先经 `rg --files` 遵守 `.gitignore` |
+| `trina.tools.bash` / `trina.kernels` | `bash`、`eval`、`KernelManager` | `bash` 与 POSIX PTY 统一经 `run_external` 执行，沙箱下转交隔离后端；`eval` 内核经 `scope.spawn_managed_process` 启动并剥离宿主 API Key，沙箱下 fail-closed 拒绝 |
 | `trina.tools.web_search` | `web_search` | Google/Bing 免费搜索与 DeepSeek Search 适配；查询过滤、结构化结果、统一 `[n]` 引用和原始交通证据 |
 | `trina.coordination` / `trina.tools.coordination` | `CoordinationRuntime.plan/claim/settle/publish_state/worker_view/search_traces`、`shared_context/shared_trace_*` | Intent 是唯一任务状态；事件驱动规划、共享 Todo 派生视图、租约/去重/恢复、事实索引与探索视图、跨 Worker 可追踪观察和失败；共享事实只通过按需索引读取，不共享完整对话或直接合并当前题事实 |
 | `trina.browser` / `trina.tools.browser` | `Browser`、`preview.cjs` | 离线渲染项目内 HTML，按动作返回文本或 PNG。见[本地 HTML 预览](BROWSER_TOOLS.md) |
@@ -168,13 +169,13 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；预览截图
 | `trina.bench` | `BenchmarkRunner.run`、`BenchmarkClient.fork`、`BenchCommander` | 平台适配层；每题映射为 Task，由 Swarm Worker Pool 并发执行（默认 2、上限 3）；独立控制面会话，submit 的 `correct` 是唯一成功判据；轮次边界 Commander 按部分结果/新增事实决定续做或加时（ADR-0039） |
 | `trina.board` | `render_board(state, hypotheses=)`、`summarise`、`latest_state_file`、`load_run_state` | 工作台视图的**唯一**渲染实现（控制台 `/board` 与 `trina watch` 共用）；`load_run_state` 把 state.json 还原成 `RunState` |
 | `trina.brain.prompts` | `action_example`、`render_system_prompt`、`build_system_prompt`、`build_runtime_context`、`build_step_prompt`、`parse_action` | 任务、对话与通用 Worker 共用七模块 Agent system，按任务路由加载；聊天允许直接回答，二进制说明按需适用；动作协议、范围、工具与任务事实仍由运行数据提供，详见 [提示词说明](PROMPTS.md) |
-| `trina.context` | `normalize_briefs`、`render_commander_briefs`、`brief_digest` | 只处理 Commander 定向情报；不合并其他任务的事实、证据、结果、假设或历史；接收方重新验证后才可写入当前任务状态 |
-| `trina.conversation` | `ConversationContext.state_update/prepare/before_request/after_response` | 每任务状态差量、周期完整状态、原子归档及继承检查点；保护用户约束、事实和最近工具链；区分可见前缀变化与实际用量 |
-| `trina.llm.cache` | `CachePolicy.for_request/apply` | 供应商缓存字段在请求边界适配；内部前缀标识、明确能力及一次有界降级；不推测服务端 KV 命中 |
-| `trina.chat_store` | `ChatStore.save/list/load/acquire` | 按项目保存 SQLite 事务快照，列表只查元数据；对话独占锁先于读取；不导出供应商配置、不执行历史动作 |
+| `trina.context` | `discover_project_instructions`、`project_context_block`、`normalize_briefs`、`render_commander_briefs`、`brief_digest` | 发现至 Git 根或沙箱根的 `AGENTS.md`/`CLAUDE.md` 项目约定；并处理 Commander 定向情报，不合并其他任务的事实、证据、结果、假设或历史 |
+| `trina.conversation` | `ConversationContext.state_update/sync_silent/prepare/before_request/after_response` | 每任务状态差量（编程路由无变化静默推进）、两阶段上下文压缩（先剪枝旧工具输出，再归档构建检查点并支持在线编程可选语义摘要）、保护用户约束与最近工具链 |
+| `trina.llm.cache` | `CachePolicy.for_request/apply` | 供应商缓存字段在请求边界适配（含 Anthropic 尾部滑动断点）；内部前缀标识、明确能力及一次有界降级；不推测服务端 KV 命中 |
+| `trina.chat_store` | `ChatStore.save/list/load/acquire` | 按项目保存 SQLite WAL 事务快照，支持多模态内容块列表；列表只查元数据；对话独占锁先于读取；不导出供应商配置、不执行历史动作 |
 | `trina.session_title` | `generate_session_title`、`fallback_session_title`、`parse_generated_title` | 首条有效请求先生成确定性临时标题；当前对话轮次完成并保存后，隔离的小型标题协议生成目标级短标题，避免与主请求争用连接；失败时保留临时标题 |
 | `trina.brain.chat` | `ChatAgent.ask/save/close`、`ChatAgent.resume(config, run_id, **kwargs)` | **对话式大脑**：使用标准 API 的原生 `tools` / `tool_calls` 并维护 assistant-tool 配对；同一原生响应的多个调用按顺序执行后一次回灌，避免共享状态并发写；JSON/DSML 仅为兼容回退且不会显示成正文；共用护栏、控制器、审计和审批；自动保存及跨实例恢复，但不恢复旧进程或重放工具 |
-| `trina.llm` | `complete_messages(messages, on_event=, tools=)`、`LLMStreamEvent`、`LLMUsage` | 标准结构化消息与三个 API 方言的 SSE 解析；后端级 HTTP 连接复用、传输阶段计时、正常 EOF 兼容、截断校验与真实用量汇总；OMP 后端已删除 |
+| `trina.llm` | `complete_messages(messages, on_event=, tools=)`、`image_content_block`、`LLMStreamEvent`、`LLMUsage` | 标准结构化消息与多模态图片块；Chat / Anthropic / Responses 三个 API 方言均支持原生工具调用序列化与 SSE 增量解析；后端级 HTTP 连接复用、正常 EOF 兼容、截断校验与真实用量汇总 |
 | `trina.providers` / `trina.model_ui` | `ProviderPreset`、`ProviderProfile`、`ProfileStore`、`ModelManager` | 以供应商整条配置管理地址、单个 Key、模型、备注、思考档位与上下文窗口；只接受仓库外的 v2 文件，旧格式明确拒绝；编辑、切换与删除由同一管理层原子保存 |
 | `trina.provider_form` | `ProviderEditor` | 单页草稿表单；测试通过回调复用 LLM 后端，字段修改使旧结果失效，保存前校验，取消和测试不写入配置，不切换当前供应商 |
 | `trina.adapters` | `load_adapter/list_adapters`、`RangeAdapter.prepare/status/ground_truth/check_flag`、`score_tsecbench` | 环境自描述（目标与校验模式），评测框架据此自动判分 |
@@ -275,7 +276,7 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；预览截图
 
 Commander 通过 `trina/capabilities/catalog.py` 发现统一能力；`broker.py` 根据依赖、策略与版本快照签发任务租约；`runtime.py` 将 Tool、CLI 或 MCP 能力投影为当前 Worker 的 ToolRegistry。Schema 与 Guidance 按租约加载，调用前后验证 TTL 和释放状态。清单同目录的 `AGENT.md` 是约定式 Guidance，只进入当前任务的 user 合同。通用 Worker 可在任务间复用执行环境，事实图、凭据、假设和对话仍默认独立。Commander 只转发相关证据索引与带来源的线索。清单、API、运行限制与验收见 [Capability Fabric](CAPABILITY_FABRIC.md)、[临时任务模块](TASK_MODULES.md)、[ADR-0021](../ADR/0021-capability-fabric.md)和[ADR-0037](../ADR/0037-proactive-workers-and-pluggable-task-modules.md)。
 
-任务与对话使用结构化消息，稳定 system 和初始合同处于前缀，动态状态与观察只追加到后方。接近本地窗口预算时创建可复核的继承检查点，不调用模型生成摘要；不同任务不复用完整对话。DeepSeek 自动预算为 500K，明确识别的百万窗口型号为 1M，其他型号保守回退且可由 `/model context` 覆盖。详见 [模型传输与缓存](MODELS.md#上下文窗口)与[缓存运行时](CACHE_RUNTIME.md)。
+任务与对话使用结构化消息，稳定 system 和初始合同（含 `<project_context>` 项目约定与技能索引）处于前缀，动态状态与观察只追加到后方。接近本地窗口预算时执行两阶段维护：先剪枝较旧大体积工具输出并保留证据引用，仍超限时创建可复核的继承检查点（在线编程会话可选附加结构化中文交接摘要，失败安全降级）；不同任务不复用完整对话。DeepSeek 自动预算为 500K，明确识别的百万窗口型号为 1M，其他型号保守回退且可由 `/model context` 覆盖。详见 [模型传输与缓存](MODELS.md#上下文窗口)与[缓存运行时](CACHE_RUNTIME.md)。
 
 ## 9. 浏览器能力
 
@@ -287,7 +288,7 @@ Commander 通过 `trina/capabilities/catalog.py` 发现统一能力；`broker.py
 
 ## 10. 本地编程协作
 
-控制台可用 [`/sandbox`](GUARDRAILS.md#控制台中的编程沙箱) 显式改变编程执行环境。[SandboxSession](../trina/sandbox.py) 在自检通过后生成独立 Git 基线。新配置只存在于当前控制台，普通对话索引、团队任务板及工作树都绑定该副本。文件工具直接编辑副本。`run_external` 在宿主程序解析前把 `terminal_exec` 和 `team.check` 转交给隔离后端，启动器仍经原有护栏、超时和审计。每条命令使用新的只读输入与临时工作区。模型客户端、管理 Git 和审计位于宿主。详见 [ADR-0060](../ADR/0060-coding-sandbox.md)。
+控制台可用 [`/sandbox`](GUARDRAILS.md#控制台中的编程沙箱) 显式改变编程执行环境。[SandboxSession](../trina/sandbox.py) 在自检通过后生成独立 Git 基线。新配置只存在于当前控制台，普通对话索引、团队任务板及工作树都绑定该副本。文件工具直接编辑副本。`run_external` 在宿主程序解析前把 `terminal_exec`、`bash` 和 `team.check` 转交给隔离后端，启动器仍经原有护栏、超时和审计；`eval` 持久内核在沙箱开启时 fail-closed 拒绝。每条命令使用新的只读输入与临时工作区。模型客户端、管理 Git 和审计位于宿主。详见 [ADR-0060](../ADR/0060-coding-sandbox.md)。
 
 [![协作设计中的模式选择、任务分派、Worker 消息、共享状态和验收反馈。](assets/trina-workflow.png)](assets/trina-workflow.svg)
 

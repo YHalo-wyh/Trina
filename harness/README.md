@@ -40,13 +40,14 @@ python -m scripts.verify_course_pack
 | --- | --- | --- | --- |
 | pi 底座、批量调用和转向 | `pi_core`、`brain/runtime`、对应入口的回调 | 监听器失败不打断运行。转向时已发出的组收齐结果，跳过的位置不执行。追加消息不得重置预算 | [复验步骤](pi-runtime.md) · [0061](../ADR/0061-pi-runtime-boundaries.md) |
 | 事件回放与断点续读 | `events`、`ToolRegistry`、事件消费者 | 确认前允许重投，确认后从下一条继续。恢复时不重复执行工具 | `tests.test_events` · [事件模型](../docs/EVENTS.md) |
-| 命令、按键、鼠标 | `console_ui`、`interactive`、`console_panels` | 回车打开、Esc 恢复草稿。点查看项不执行写操作 | `tests.test_console_panels` · [0051](../ADR/0051-console-command-routing.md) |
-| 正文、工具记录和团队看板 | `event_view`、`transcript`、`command_output`、`team_console` | 同宽重绘所有卡，展开与复制指向同一次调用。拒绝读入被替换的记录，过期 Worker 回调不覆盖新状态 | `tests.test_console_output`、`tests.test_team.BoardTests` · [0062](../ADR/0062-console-output-and-dispatch.md) |
-| 工具和技能 | `tools/profile`、`skills`、`ToolRegistry` | 当轮装配、项目覆盖、正文截断。下一轮撤下无关项，拒绝越界 | `tests.test_tool_profile`、`tests.test_skills` · [0052](../ADR/0052-tools-and-standard-skills.md) |
+| 命令、按键、鼠标与规划 | `console_ui`、`interactive`、`console_panels`、`plan_review` | 显式 `/` 前缀防自然语言劫持，空闲 `!cmd` 经 `run_external` 执行，Ctrl 快捷键统一，`/plan` 在线只读探索不触发写入，点查看项不执行写操作 | `tests.test_console_panels`、`tests.test_interactive`、`tests.test_omp_optimizations` · [0051](../ADR/0051-console-command-routing.md) |
+| 正文、工具记录、观察预算与团队看板 | `event_view`、`transcript`、`command_output`、`tools/registry`、`team_console` | 同宽重绘所有卡，展开与复制指向同一次调用。视图去重且按分档预算展开长结果，拒绝读入被替换的记录，过期 Worker 回调不覆盖新状态 | `tests.test_console_output`、`tests.test_omp_optimizations`、`tests.test_team.BoardTests` · [0062](../ADR/0062-console-output-and-dispatch.md) |
+| 上下文压缩、缓存与三方言协议 | `conversation`、`llm/cache`、`llm/openai_backend`、`chat_store` | 编程路由空状态静默推进，Anthropic 尾部滑动断点，两阶段剪枝与可选语义摘要失败降级，三方言原生工具与多模态图片块可持久恢复 | `tests.test_cache_runtime`、`tests.test_llm_streaming`、`tests.test_omp_optimizations` · [0022](../ADR/0022-standard-messages-and-streaming.md)、[0024](../ADR/0024-cache-aware-context-lifecycle.md) |
+| 工具装配、项目约定、技能与工作区读写 | `tools/profile`、`context`、`skills`、`tools/workspace`、`tools/search`、`ToolRegistry` | 12 项核心常驻与单调冻结，项目 `AGENTS.md`/`CLAUDE.md` 发现不越沙箱，大文件流式读与多 hunk 原子编辑保留行尾，`rg` 遵守 `.gitignore`，技能越界被拒绝 | `tests.test_tool_profile`、`tests.test_skills`、`tests.test_workspace_tools`、`tests.test_workspace_search`、`tests.test_omp_optimizations` · [0052](../ADR/0052-tools-and-standard-skills.md) |
 | 计划与调度 | `team_plan`、`team_board` | 关键路径优先、文件预留、依赖解锁。无效图、迟到或取消的认领被拒绝 | `tests.test_team.BoardTests` · [0053](../ADR/0053-coding-task-graph.md)、[0054](../ADR/0054-team-board-and-leases.md) |
-| 协议与角色 | `team_agent`、`tools/team` | 调用 ID 对应回执，传输重试不重复写入。旧内容、重复 ID 和部分交付不得通过 | `tests.test_team_protocol` · [0055](../ADR/0055-worker-tool-protocol.md) |
+| 协议、Worker 自测与只读并发 | `team_agent`、`tools/team` | 调用 ID 对应回执，写 Worker 仅可运行预设 `check`，只读调用线程池并发且按序归并，传输重试不重复写入，旧内容、重复 ID 和部分交付不得通过 | `tests.test_team_protocol`、`tests.test_omp_optimizations` · [0055](../ADR/0055-worker-tool-protocol.md) |
 | 代码集成与恢复 | `team_git`、`team`、`team_console` | 独立验收、原分支不变、失败单项重试。过期读集、篡改补丁和不同检查参数被拒绝 | `tests.test_team.TeamIntegrationTests` · [0056](../ADR/0056-worktree-and-acceptance.md)、[0057](../ADR/0057-recovery-and-delivery.md) |
-| 编程沙箱 | `sandbox`、`interactive`、`tools/external`、`team_git` | 自检失败暂停执行，副本编辑保留，命令和团队验收的临时写入丢弃 | [实机步骤](#编程沙箱复验) · [0060](../ADR/0060-coding-sandbox.md) |
+| 编程沙箱、PTY 与持久内核 | `sandbox`、`scope`、`interactive`、`tools/external`、`tools/bash`、`kernels`、`team_git` | 自检失败暂停执行，副本编辑保留，`bash`/命令与团队验收经隔离执行并丢弃临时写入，`eval` 沙箱下 fail-closed 拒绝且剥离宿主凭据 | [实机步骤](#编程沙箱复验) · [0060](../ADR/0060-coding-sandbox.md) |
 | 规约与工作单 | `scripts/verify_contract`、`scripts/project_verification` | 规则可定位、预检只读、预算受限。输入变化与证据冲突必须可见 | `tests.test_contract`、`tests.test_project_verification` · [0058](../ADR/0058-project-verification.md) |
 | 文档、图片和证据 | Markdown 链接、截图来源及暂存范围 | 从公开材料能复验结论。公开成品没有本地路径、令牌和隐含元数据 | [采集清单](evidence.md) · [0059](../ADR/0059-evidence-and-redaction.md) |
 
@@ -68,7 +69,7 @@ python -m scripts.verify_contract --json
 python -m scripts.verify_course_pack
 python -m unittest -v tests.test_contract tests.test_project_verification
 python -m unittest -v tests.test_pi_core tests.test_agent_runtime
-python -m unittest -v tests.test_console_panels tests.test_tool_profile tests.test_skills
+python -m unittest -v tests.test_console_panels tests.test_tool_profile tests.test_skills tests.test_omp_optimizations
 python -m unittest -v tests.test_team tests.test_team_protocol
 python -m unittest discover -s tests
 git diff --check

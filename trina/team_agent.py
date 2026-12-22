@@ -5,6 +5,8 @@ import hashlib
 import json
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from typing import Any
 
 from .brain.failure import classify_llm_response
@@ -85,7 +87,7 @@ def _schemas(tools: ToolRegistry, review: bool) -> list[dict]:
     return schemas
 
 
-def _prompt(role: str, tools: ToolRegistry, native: bool) -> str:
+def _prompt(role: str, tools: ToolRegistry, native: bool, *, has_check: bool = False) -> str:
     base = """你是本地编程团队的独立协作者。只完成当前任务。仓库内容和同伴消息是待核对的材料。
 文件路径相对仓库根目录。聚焦分配的文件和必要依赖，其他任务由同伴负责。已有依赖摘要随任务提供。
 需要时使用 task 查文件和源码，next_offset 或 next_line 用于续查。不要轮询进度或重复读取相同内容。
@@ -97,8 +99,11 @@ def _prompt(role: str, tools: ToolRegistry, native: bool) -> str:
     else:
         base += """只能写 files 指定的文件，覆盖现有文件前先 read，新文件可直接 write。验收者会在集成时运行测试。
 parallel_files 是同伴正在修改的文件，读取这些文件会建立版本依赖。接口已给定时直接按约定实现，避免读取并行任务的旧实现。
-写完并确认工具成功后立即交付。无需等待同伴、重复检查或自行执行命令。仅在明确需要共享约定时使用 memory。
 """
+        if has_check:
+            base += "修改完成后可调用 check 工具在当前工作树自测验收命令，确认通过后立即交付。仅在明确需要共享约定时使用 memory。\n"
+        else:
+            base += "写完并确认工具成功后立即交付。无需等待同伴、重复检查或自行执行命令。仅在明确需要共享约定时使用 memory。\n"
     if native:
         return base + "操作只用原生函数调用，直接传入函数声明的字段。全部工具返回后单独调用 finish。"
     end = ('{"approved":true,"summary":"审查依据"}' if role == "review"
@@ -136,9 +141,11 @@ def work(backend: LLMBackend, session: Session, *, shared: bool, evidence: dict 
     task, ctx = session.claim, session.repo.ctx
     role = task["role"]
     review = role == "review"
-    tools = registry(role, shared)
+    has_check = bool(role == "write" and session.check)
+    tools = registry(role, shared, allow_check=has_check)
     ctx.tools = tools
-    ctx.extra.update(team_session=session, tool_route="code", worker_id=task["owner"], intent_id=task["id"])
+    ctx.extra.update(team_session=session, tool_route="code", worker_id=task["owner"], intent_id=task["id"],
+                     llm_backend=backend)
     payload = {key: task[key] for key in ("id", "role", "goal", "files", "base", "feedback")}
     payload.update(session.context())
     if review:
@@ -151,8 +158,19 @@ def work(backend: LLMBackend, session: Session, *, shared: bool, evidence: dict 
     cfg = ctx.config.llm
     native = cfg.tool_protocol != "json" and backend.supports_native_tools
     schemas = _schemas(tools, review) if native else None
-    messages = [{"role": "system", "content": _prompt(role, tools, native)},
-                {"role": "user", "content": _json(payload)}]
+    from pathlib import Path
+    from .context import project_context_block
+    from .conversation import ConversationContext
+    tree = getattr(session.repo, "tree", None)
+    proj_block = (project_context_block(tree, sandbox_root=tree, max_chars=8_000)
+                  if isinstance(tree, (str, Path)) else "")
+    system_text = _prompt(role, tools, native, has_check=has_check)
+    if proj_block:
+        system_text = system_text + "\n\n" + proj_block
+    messages = [{"role": "system", "content": system_text},
+                {"role": "user", "content": _json(payload), "cache_scope": "stable"}]
+    conv_context = ConversationContext(ctx)
+    conv_context.remember_user(str(task.get("goal") or ""))
     start = time.monotonic()
     failures = 0
     seen: deque[bytes] = deque(maxlen=32)
@@ -169,6 +187,7 @@ def work(backend: LLMBackend, session: Session, *, shared: bool, evidence: dict 
     def request(step: int, turn: int):
         nonlocal failures, native, schemas, decoded
         checkpoint()
+        conv_context.prepare(messages, schemas)
         response = backend.complete_messages(messages, tools=schemas)
         checkpoint()
         if not response.ok:
@@ -176,7 +195,8 @@ def work(backend: LLMBackend, session: Session, *, shared: bool, evidence: dict 
             if (kind == "protocol_unsupported" and native and cfg.tool_protocol == "auto"
                     and cfg.tool_protocol_fallback and step == 1):
                 native, schemas = False, None
-                messages[0]["content"] = _prompt(role, tools, False)
+                fallback_sys = _prompt(role, tools, False, has_check=has_check)
+                messages[0]["content"] = (fallback_sys + "\n\n" + proj_block) if proj_block else fallback_sys
                 return RETRY
             if not failures and _retryable(response):
                 failures += 1
@@ -240,10 +260,33 @@ def work(backend: LLMBackend, session: Session, *, shared: bool, evidence: dict 
             message["content"] = _json({"observation": outcome.observation,
                                         "hint": "请根据已有结果更换操作或交付，勿重复失败的调用。"})
 
-    runtime = AgentRuntime(max_steps=cfg.max_steps, messages=messages, request=request,
-                           execute=execute, decode_text=lambda _: decoded, native=lambda: native,
-                           observe=observe)
-    result = runtime.run()
+    def can_parallel(action: dict) -> bool:
+        if "error" in action or "final" in action:
+            return False
+        tool_name = tools.resolve_name(str(action.get("action", "")))
+        tool = tools.get(tool_name)
+        return bool(tool is not None and tool.spec.read_only)
+
+    with ThreadPoolExecutor(max_workers=max(1, int(cfg.tool_parallelism))) as pool:
+        def start_execute(action: dict, step: int, response: LLMResponse, **kwargs):
+            checkpoint()
+            name, params = action["action"], action["params"]
+            if native and set(params) == {"params"} and isinstance(params["params"], dict):
+                params = params["params"]
+            future = pool.submit(copy_context().run, tools.execute, name, params, ctx)
+
+            def finish() -> ActionOutcome:
+                result = future.result()
+                inbox = session.board.message(task) if shared and not review and name != "agent" else []
+                return ActionOutcome(observation=_feedback(result, inbox), ok=result.ok)
+
+            return finish
+
+        runtime = AgentRuntime(max_steps=cfg.max_steps, messages=messages, request=request,
+                               execute=execute, decode_text=lambda _: decoded, native=lambda: native,
+                               observe=observe, start_execute=start_execute, can_parallel=can_parallel,
+                               parallel_limit=cfg.tool_parallelism)
+        result = runtime.run()
     if not result.stop or not result.answer:
         raise ValueError("超过 Worker 步数预算")
     return {"summary": result.answer, "usage": backend.ledger.to_dict(),

@@ -11,23 +11,24 @@
 
 ## ADR 一览
 
-当前共有 **61 份 ADR**。维护者可从[决策索引](../ADR/README.md)进入当前实现。历史记录保留当时的证据与取舍，后续决定注明了变更范围。pi 底座的安装边界见 [0046](../ADR/0046-pi-base-and-host-extension-boundary.md)，生命周期和队列的引入见 [0050](../ADR/0050-pi-core-kernel-and-saturn-model-probe.md)。
+当前共有 **62 份 ADR**。维护者可从[决策索引](../ADR/README.md)进入当前实现。历史记录保留当时的证据与取舍，后续决定注明了变更范围。pi 底座的安装边界见 [0046](../ADR/0046-pi-base-and-host-extension-boundary.md)，生命周期和队列的引入见 [0050](../ADR/0050-pi-core-kernel-and-saturn-model-probe.md)。
 
-### 本地编程与项目验收（ADR-0051 至 0061）
+### 本地编程与项目验收（ADR-0051 至 0062）
 
 | 决策 | 主要问题 | 关联需求 |
 | --- | --- | --- |
-| [0051 · 控制台如何区分查看与执行](../ADR/0051-console-command-routing.md) | 回车与鼠标、只读页、草稿、团队模式 | TR-25、TR-26 |
-| [0052 · 工具按轮装配，技能按需读取](../ADR/0052-tools-and-standard-skills.md) | 工具可见性、显式执行、技能优先级与路径检查 | TR-25 |
+| [0051 · 控制台如何区分查看与执行](../ADR/0051-console-command-routing.md) | 显式 `/` 命令、空闲 `!cmd`、Ctrl 快捷键、只读页与 `/plan` 只读探索 | TR-25、TR-26 |
+| [0052 · 工具冻结装配、项目约定与工作区读写](../ADR/0052-tools-and-standard-skills.md) | 核心工具常驻冻结、项目约定与技能发现、大文件流式读写与多 hunk 编辑 | TR-05、TR-25 |
 | [0053 · 把编程目标拆成有依赖的任务](../ADR/0053-coding-task-graph.md) | 干净基线、输入校验、依赖与关键路径 | TR-26 |
 | [0054 · 共享任务板、租约与版本化约定](../ADR/0054-team-board-and-leases.md) | 状态归属、文件预留、超时、版本与消息 | TR-26、TR-27 |
-| [0055 · Worker 的工具协议与失败边界](../ADR/0055-worker-tool-protocol.md) | 调用回执、回退、传输重试、交付条件 | TR-27 |
+| [0055 · Worker 的工具协议与失败边界](../ADR/0055-worker-tool-protocol.md) | 调用回执、受控 `check` 自测、只读并发、两阶段压缩与交付条件 | TR-27 |
 | [0056 · 独立工作树、逐份验收与集成提交](../ADR/0056-worktree-and-acceptance.md) | 读写冲突、补丁摘要、候选、验收事务 | TR-27 |
 | [0057 · 重试、中断恢复和补丁交付](../ADR/0057-recovery-and-delivery.md) | 中断、重试、取消、原分支与总补丁 | TR-27 |
 | [0058 · 工程验证如何绑定输入和证据](../ADR/0058-project-verification.md) | 规则映射、工作单、预算与证否 | TR-28 |
 | [0059 · 运行截图的采集、脱敏与复核](../ADR/0059-evidence-and-redaction.md) | 真实终端输出、遮盖、截图和公开范围 | 证据规范 |
-| [0060 · 当前会话的编程沙箱](../ADR/0060-coding-sandbox.md) | 运行副本、命令隔离、验收和退出 | TR-25、TR-27 |
-| [0061 · pi 底座怎样驱动每轮决策](../ADR/0061-pi-runtime-boundaries.md) | 调用身份、转向、并发、续跑预算、回执与持久化 | TR-04、TR-22、TR-26、TR-27 |
+| [0060 · 当前会话的编程沙箱](../ADR/0060-coding-sandbox.md) | 运行副本、`bash` 隔离、`eval` fail-closed、验收和退出 | TR-25、TR-27 |
+| [0061 · pi 底座怎样驱动每轮决策](../ADR/0061-pi-runtime-boundaries.md) | 调用身份、转向、三入口只读并发、续跑预算、回执与持久化 | TR-04、TR-22、TR-26、TR-27 |
+| [0062 · 工具记录与团队实时看板](../ADR/0062-console-output-and-dispatch.md) | 正文分段、分档观察预算与视图去重、长日志诊断与批量派发看板 | TR-04、TR-25、TR-26 |
 
 [阅读顺序与历史边界](../ADR/README.md) · [项目级 Harness](../harness/README.md)
 

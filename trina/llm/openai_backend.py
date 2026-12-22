@@ -43,12 +43,12 @@ class OpenAICompatBackend(LLMBackend):
     """支持三种常用官方方言；多轮消息始终以结构化列表传递。"""
 
     name = "openai"
-    #: chat/completions 方言支持原生 tools；anthropic / responses 走各自翻译层，暂不启用
+    #: chat / anthropic / responses 三方言均支持原生 tools 翻译与流式解析
     supports_native_tools = True
 
     def __init__(self, config: LLMConfig, *, key_override: str | None = None):
         super().__init__(config)
-        self.supports_native_tools = config.api == "chat"
+        self.supports_native_tools = config.api in {"chat", "anthropic", "responses"}
         self._key_override = key_override
         self.base_url = (config.base_url or os.environ.get("TRINA_LLM_BASE_URL") or "").rstrip("/")
         parts = urlsplit(self.base_url)
@@ -295,17 +295,13 @@ class OpenAICompatBackend(LLMBackend):
         endpoint = "chat/completions"
         payload: dict[str, Any] = {
             "model": self.config.model,
-            "messages": normalized,
+            "messages": _to_chat_messages(normalized),
             "temperature": value,
             "stream": stream,
         }
         if limit:
             payload["max_tokens"] = limit
-        if tools:
-            if self.config.api != "chat":
-                raise ValueError(
-                    f"PROTOCOL_UNSUPPORTED: 当前 api={self.config.api} 未启用原生工具调用，请使用 JSON Action 协议"
-                )
+        if tools and self.config.api == "chat":
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
         if stream:
@@ -317,23 +313,29 @@ class OpenAICompatBackend(LLMBackend):
             payload = {
                 "model": self.config.model,
                 "system": system,
-                "messages": conversation,
+                "messages": _to_anthropic_messages(conversation),
                 "temperature": value,
                 # Messages 协议要求此字段为正数；沿用输入窗口的输出预留。
                 "max_tokens": limit or self.config.output_reserve,
                 "stream": stream,
             }
+            if tools:
+                payload["tools"] = _to_anthropic_tools(tools)
+                payload["tool_choice"] = {"type": "auto"}
         elif self.config.api == "responses":
             endpoint = "responses"
             system, conversation = _split_system(normalized)
             payload = {
                 "model": self.config.model,
                 "instructions": system,
-                "input": conversation,
+                "input": _to_responses_input(conversation),
                 "stream": stream,
             }
             if limit:
                 payload["max_output_tokens"] = limit
+            if tools:
+                payload["tools"] = _to_responses_tools(tools)
+                payload["tool_choice"] = "auto"
         elif self.config.model.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4")):
             if "max_tokens" in payload:
                 payload["max_completion_tokens"] = payload.pop("max_tokens")
@@ -351,21 +353,43 @@ class OpenAICompatBackend(LLMBackend):
         duration = round(time.monotonic() - started, 2)
         usage = _parse_usage(body.get("usage"), self.config.api, str(body.get("model") or self.config.model))
         message: dict[str, Any] = {}
+        tool_calls: list[ToolCall] = []
+        reasoning = ""
         try:
             if self.config.api == "anthropic":
-                text = "\n".join(
-                    block.get("text", "") for block in body["content"] if block.get("type") == "text"
-                )
+                blocks = body["content"]
+                text = "\n".join(block.get("text", "") for block in blocks if isinstance(block, dict) and block.get("type") == "text")
+                reasoning = "\n".join(block.get("thinking", "") for block in blocks if isinstance(block, dict) and block.get("type") == "thinking")
+                for block in blocks:
+                    if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name"):
+                        tool_calls.append(ToolCall(
+                            id=str(block.get("id") or ""),
+                            name=str(block["name"]),
+                            arguments=json.dumps(block.get("input") or {}, ensure_ascii=False),
+                        ))
             elif self.config.api == "responses":
+                output_rows = body["output"]
                 text = "\n".join(
                     block.get("text", "")
-                    for row in body["output"]
+                    for row in output_rows
+                    if isinstance(row, dict)
                     for block in row.get("content", [])
-                    if block.get("type") == "output_text"
+                    if isinstance(block, dict) and block.get("type") == "output_text"
                 )
+                for row in output_rows:
+                    if isinstance(row, dict) and row.get("type") == "function_call" and row.get("name"):
+                        raw_args = row.get("arguments")
+                        args_str = raw_args if isinstance(raw_args, str) else json.dumps(raw_args or {}, ensure_ascii=False)
+                        tool_calls.append(ToolCall(
+                            id=str(row.get("call_id") or row.get("id") or ""),
+                            name=str(row["name"]),
+                            arguments=args_str or "{}",
+                        ))
             else:
                 message = body["choices"][0]["message"]
                 text = message.get("content") or ""
+                tool_calls = _parse_tool_calls(message.get("tool_calls"))
+                reasoning = str(message.get("reasoning_content") or message.get("reasoning") or "")
         except (KeyError, IndexError, TypeError, AttributeError):
             return self._tally(LLMResponse(
                 ok=False, error="响应格式异常：缺少模型输出字段", duration=duration, usage=usage,
@@ -376,8 +400,6 @@ class OpenAICompatBackend(LLMBackend):
             )
         if not isinstance(text, str):
             text = ""
-        tool_calls = _parse_tool_calls(message.get("tool_calls"))
-        reasoning = str(message.get("reasoning_content") or message.get("reasoning") or "")
         if not text.strip() and not tool_calls:
             return self._tally(LLMResponse(
                 ok=False, error="模型未返回正式输出", usage=usage, duration=duration,
@@ -581,8 +603,12 @@ def _normalize_messages(messages: list[LLMMessage]) -> list[LLMMessage]:
             raise ValueError("模型消息角色必须是 system/user/assistant/tool")
         if content is None:
             content = ""
-        if not isinstance(content, str):
-            raise ValueError("模型消息 content 必须是字符串")
+        if isinstance(content, list):
+            if not all(isinstance(block, dict) for block in content):
+                raise ValueError("模型消息多模态 content 列表元素必须是对象")
+            content = [dict(block) for block in content]
+        elif not isinstance(content, str):
+            raise ValueError("模型消息 content 必须是字符串或内容块列表")
         row: dict[str, Any] = {"role": role, "content": content}
         tool_calls = item.get("tool_calls")
         if tool_calls:
@@ -618,8 +644,173 @@ def _parse_tool_calls(raw: Any) -> list[ToolCall]:
 def _split_system(messages: list[LLMMessage]) -> tuple[str, list[LLMMessage]]:
     """官方 Messages/Responses 把首个 system 翻译到原生 instructions 字段。"""
     if messages and messages[0]["role"] == "system":
-        return messages[0]["content"], [dict(item) for item in messages[1:]]  # type: ignore[list-item]
+        raw = messages[0]["content"]
+        system = raw if isinstance(raw, str) else "\n".join(
+            str(b.get("text", "")) for b in raw if isinstance(b, dict) and b.get("type") == "text"
+        )
+        return system, [dict(item) for item in messages[1:]]  # type: ignore[list-item]
     return "", [dict(item) for item in messages]  # type: ignore[list-item]
+
+
+def _to_chat_messages(messages: list[LLMMessage]) -> list[dict[str, Any]]:
+    """将统一多模态块翻译为 OpenAI Chat Completions 格式，纯文本保持原样。"""
+    out: list[dict[str, Any]] = []
+    for item in messages:
+        row = dict(item)
+        content = row.get("content")
+        if isinstance(content, list):
+            converted: list[dict[str, Any]] = []
+            for block in content:
+                if block.get("type") == "image" and block.get("data"):
+                    media = block.get("media_type") or "image/png"
+                    converted.append({"type": "image_url", "image_url": {"url": f"data:{media};base64,{block['data']}"}})
+                else:
+                    converted.append(dict(block))
+            row["content"] = converted
+        out.append(row)
+    return out
+
+
+def _to_anthropic_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for entry in tools:
+        fn = entry.get("function") if isinstance(entry.get("function"), dict) else entry
+        name = str(fn.get("name") or "")
+        if not name:
+            continue
+        result.append({
+            "name": name,
+            "description": str(fn.get("description") or ""),
+            "input_schema": fn.get("parameters") or {"type": "object", "properties": {}},
+        })
+    return result
+
+
+def _to_anthropic_blocks(content: Any) -> list[dict[str, Any]]:
+    if isinstance(content, str):
+        return [{"type": "text", "text": content}] if content else []
+    blocks: list[dict[str, Any]] = []
+    for block in content or []:
+        if not isinstance(block, dict):
+            continue
+        kind = block.get("type")
+        if kind == "image" and block.get("data"):
+            blocks.append({
+                "type": "image",
+                "source": {"type": "base64", "media_type": block.get("media_type") or "image/png", "data": block["data"]},
+            })
+        elif kind == "text":
+            blocks.append({"type": "text", "text": str(block.get("text") or "")})
+        else:
+            blocks.append(dict(block))
+    return blocks
+
+
+def _to_anthropic_messages(conversation: list[LLMMessage]) -> list[dict[str, Any]]:
+    """将标准消息列表（含原生 tool_calls / tool 与图片块）翻译为 Anthropic Messages 格式。"""
+    out: list[dict[str, Any]] = []
+    for item in conversation:
+        role = item["role"]
+        content = item.get("content", "")
+        if role == "tool":
+            block: dict[str, Any] = {
+                "type": "tool_result",
+                "tool_use_id": str(item.get("tool_call_id") or ""),
+                "content": _to_anthropic_blocks(content) if isinstance(content, list) else str(content),
+            }
+            if (out and out[-1].get("role") == "user" and isinstance(out[-1].get("content"), list)
+                    and out[-1]["content"] and out[-1]["content"][-1].get("type") == "tool_result"):
+                out[-1]["content"].append(block)
+            else:
+                out.append({"role": "user", "content": [block]})
+            continue
+        if role == "assistant" and item.get("tool_calls"):
+            blocks = _to_anthropic_blocks(content)
+            for tc in item["tool_calls"]:
+                fn = tc.get("function") if isinstance(tc.get("function"), dict) else tc
+                raw_args = fn.get("arguments")
+                try:
+                    parsed = json.loads(raw_args) if isinstance(raw_args, str) else (raw_args or {})
+                except json.JSONDecodeError:
+                    parsed = {}
+                if not isinstance(parsed, dict):
+                    parsed = {}
+                blocks.append({
+                    "type": "tool_use",
+                    "id": str(tc.get("id") or ""),
+                    "name": str(fn.get("name") or ""),
+                    "input": parsed,
+                })
+            out.append({"role": "assistant", "content": blocks})
+            continue
+        if isinstance(content, list):
+            out.append({"role": role, "content": _to_anthropic_blocks(content)})
+        else:
+            out.append({"role": role, "content": content})
+    return out
+
+
+def _to_responses_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    result: list[dict[str, Any]] = []
+    for entry in tools:
+        fn = entry.get("function") if isinstance(entry.get("function"), dict) else entry
+        name = str(fn.get("name") or "")
+        if not name:
+            continue
+        result.append({
+            "type": "function",
+            "name": name,
+            "description": str(fn.get("description") or ""),
+            "parameters": fn.get("parameters") or {"type": "object", "properties": {}},
+        })
+    return result
+
+
+def _to_responses_input(conversation: list[LLMMessage]) -> list[dict[str, Any]]:
+    """将标准消息列表翻译为 OpenAI Responses API input 序列。"""
+    out: list[dict[str, Any]] = []
+    for item in conversation:
+        role = item["role"]
+        content = item.get("content", "")
+        if role == "tool":
+            text = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+            out.append({
+                "type": "function_call_output",
+                "call_id": str(item.get("tool_call_id") or ""),
+                "output": text,
+            })
+            continue
+        if role == "assistant" and item.get("tool_calls"):
+            if isinstance(content, str) and content:
+                out.append({"role": "assistant", "content": content})
+            elif isinstance(content, list) and content:
+                out.append({"role": "assistant", "content": content})
+            for tc in item["tool_calls"]:
+                fn = tc.get("function") if isinstance(tc.get("function"), dict) else tc
+                raw_args = fn.get("arguments")
+                args_str = raw_args if isinstance(raw_args, str) else json.dumps(raw_args or {}, ensure_ascii=False)
+                out.append({
+                    "type": "function_call",
+                    "call_id": str(tc.get("id") or ""),
+                    "name": str(fn.get("name") or ""),
+                    "arguments": args_str or "{}",
+                })
+            continue
+        if isinstance(content, list):
+            blocks: list[dict[str, Any]] = []
+            for block in content:
+                kind = block.get("type")
+                if kind == "image" and block.get("data"):
+                    media = block.get("media_type") or "image/png"
+                    blocks.append({"type": "input_image", "image_url": f"data:{media};base64,{block['data']}"})
+                elif kind == "text":
+                    blocks.append({"type": "input_text", "text": str(block.get("text") or "")})
+                else:
+                    blocks.append(dict(block))
+            out.append({"role": role, "content": blocks})
+        else:
+            out.append({"role": role, "content": content})
+    return out
 
 
 def _iter_sse(response: Any) -> Iterator[tuple[str, dict[str, Any] | str]]:
@@ -673,11 +864,29 @@ def _decode_stream_event(
     usage: dict[str, Any] = {}
     kind = str(data.get("type") or event_name)
     if api == "anthropic":
-        if kind == "content_block_delta":
+        if kind == "content_block_start":
+            block = data.get("content_block") or {}
+            if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name"):
+                initial_input = block.get("input")
+                init_args = json.dumps(initial_input, ensure_ascii=False) if isinstance(initial_input, dict) and initial_input else ""
+                tool_deltas.append({
+                    "index": int(data.get("index") or 0),
+                    "id": str(block.get("id") or ""),
+                    "function": {"name": str(block["name"]), "arguments": init_args},
+                })
+        elif kind == "content_block_delta":
             delta = data.get("delta") or {}
-            value = str(delta.get("text") or delta.get("thinking") or "")
-            if value:
-                deltas.append(("thinking_delta" if delta.get("type") == "thinking_delta" else "text_delta", value))
+            if delta.get("type") == "input_json_delta":
+                partial = str(delta.get("partial_json") or "")
+                if partial:
+                    tool_deltas.append({
+                        "index": int(data.get("index") or 0),
+                        "function": {"arguments": partial},
+                    })
+            else:
+                value = str(delta.get("text") or delta.get("thinking") or "")
+                if value:
+                    deltas.append(("thinking_delta" if delta.get("type") == "thinking_delta" else "text_delta", value))
         if kind in {"message_start", "message_delta"}:
             container = data.get("message") if kind == "message_start" else data
             if isinstance(container, dict) and isinstance(container.get("usage"), dict):
@@ -688,7 +897,22 @@ def _decode_stream_event(
             error = str(detail.get("message") if isinstance(detail, dict) else detail)
         return deltas, terminal, error, usage, tool_deltas
     if api == "responses":
-        if kind in {"response.output_text.delta", "response.refusal.delta"}:
+        if kind == "response.output_item.added":
+            item = data.get("item") or {}
+            if isinstance(item, dict) and item.get("type") == "function_call" and item.get("name"):
+                tool_deltas.append({
+                    "index": int(data.get("output_index") or 0),
+                    "id": str(item.get("call_id") or item.get("id") or ""),
+                    "function": {"name": str(item["name"]), "arguments": str(item.get("arguments") or "")},
+                })
+        elif kind == "response.function_call_arguments.delta":
+            partial = str(data.get("delta") or "")
+            if partial:
+                tool_deltas.append({
+                    "index": int(data.get("output_index") or 0),
+                    "function": {"arguments": partial},
+                })
+        elif kind in {"response.output_text.delta", "response.refusal.delta"}:
             value = str(data.get("delta") or "")
             if value:
                 deltas.append(("text_delta", value))

@@ -50,10 +50,18 @@ class KernelSession:
                 proc.kill()
             except Exception:  # noqa: BLE001
                 pass
+        for stream in (proc.stdout, proc.stderr):
+            try:
+                if stream is not None:
+                    stream.close()
+            except Exception:  # noqa: BLE001
+                pass
 
     def start(self) -> None:
         if self.alive():
             return
+        if getattr(getattr(self.ctx, "config", None), "sandbox_session", None) is not None:
+            raise RuntimeError("编程沙箱模式下禁止启动宿主机持久内核")
         if self.language == "python":
             driver = _DRIVERS / "python_driver.py"
             argv = [sys.executable, "-u", str(driver)]
@@ -66,18 +74,16 @@ class KernelSession:
         decision = self.ctx.guard.check_argv(argv, tool="eval", required_level=self.ctx.effective_level)
         if decision.denied:
             raise RuntimeError(decision.reason)
-        env = dict(os.environ)
-        env["PYTHONIOENCODING"] = "utf-8"
-        env.setdefault("PYTHONUTF8", "1")
+        from .scope import spawn_managed_process
+        from .tools.external import _mcp_environment
+
+        env = _mcp_environment({"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"})
         self._stderr = []
         self._queue = queue.Queue()
-        proc = subprocess.Popen(
-            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            cwd=str(self.ctx.workspace), env=env, text=True, encoding="utf-8",
-            errors="replace", bufsize=1,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
-        )
+        proc = spawn_managed_process(argv, cwd=str(self.ctx.workspace), env=env)
         self.proc = proc
+        self.ctx.audit.append("external.kernel.start", tool="eval", language=self.language,
+                              decision="allow", command=" ".join(argv))
         threading.Thread(target=self._pump, args=(proc,), daemon=True).start()
         threading.Thread(target=self._pump_err, args=(proc,), daemon=True).start()
 

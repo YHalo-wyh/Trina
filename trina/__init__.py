@@ -13,5 +13,5 @@
     trina.lab       本地验证环境（端到端测试用）
 """
 
-__version__ = "0.6.56"
+__version__ = "0.6.57"
 __all__ = ["__version__"]

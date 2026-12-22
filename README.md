@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.56</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
+  <a href="docs/CHANGELOG/CHANGELOG.md">v0.6.57</a> · Python 3.10+ · <a href="LICENSE">Apache-2.0</a>
 </p>
 
 <p align="center">
@@ -43,7 +43,7 @@
 | 组件 | 职责 |
 | --- | --- |
 | [pi 底座](docs/ARCHITECTURE.md#pi-底座) | 用 Python 实现每轮决策的生命周期、执行中转向和收尾前追加任务。对话、单次任务和编程 Worker 共用同一个循环实现 |
-| `ChatAgent` 与 `AgentRuntime` | 组织本轮上下文，调用工具并接收结果。编程请求默认带 9 个常用工具，涉及 Git、技能或页面预览时再加对应工具 |
+| `ChatAgent` 与 `AgentRuntime` | 组织本轮上下文，调用工具并接收结果。编程请求常驻 12 个核心工具，涉及 Git、解释器或页面预览时单调冻结工具声明，并自动加载项目约定与技能索引 |
 | `ToolRegistry` | 校验工具名和参数，统一处理执行范围检查、超时和审计 |
 | `Commander` | 读取目标和仓库文件索引，列出任务、依赖关系和可修改的文件 |
 | `CodeTeam` | 按依赖、文件范围和空闲名额安排 Worker，优先验收已提交的结果 |

@@ -1,9 +1,12 @@
 """命令行编码工具：前台执行、工作区读取、原子写入与精确编辑。"""
 from __future__ import annotations
 
+import difflib
 import hashlib
 import os
 import re
+import shutil
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
@@ -136,15 +139,65 @@ def _digest(data: str) -> str:
     return hashlib.sha256(data.encode("utf-8")).hexdigest()
 
 
-def _read_source_lines(path: Path, start_line: int, line_count: int) -> tuple[str, int, int]:
-    """读取已通过范围检查的路径，保留原有行号和 UTF-8 替换规则。"""
+_MAX_LINE_CHARS = 2_000
+_MAX_READ_CHARS = 32_000
+_MAX_STREAM_SCAN_BYTES = 16 * 1024 * 1024
+
+
+def _line_hash(line: str) -> str:
+    """2 字符内容短哈希（对标 OMP Hashline），用于锚定易漂移或重复代码行。"""
+    return hashlib.blake2b(line.encode("utf-8", errors="replace"), digest_size=2).hexdigest()[:2]
+
+
+def _read_source_lines(
+    path: Path,
+    start_line: int,
+    line_count: int,
+    *,
+    anchors: bool = False,
+) -> tuple[str, int, int]:
+    """流式读取已通过范围检查的文本行，防超长单行和大文件撑爆内存与上下文。"""
     ensure_execution_active()
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    size = path.stat().st_size
+    with path.open("rb") as raw_stream:
+        head = raw_stream.read(8192)
+    if b"\x00" in head:
+        raise ValueError("二进制文件不支持按文本读取")
+    selected: list[str] = []
+    total_lines = 0
+    chars_used = 0
+    end_line = start_line + line_count - 1
+    with path.open("r", encoding="utf-8", errors="replace") as stream:
+        for index, raw_line in enumerate(stream, 1):
+            total_lines = index
+            if index < start_line:
+                continue
+            if index <= end_line:
+                line = raw_line.rstrip("\r\n")
+                if len(line) > _MAX_LINE_CHARS:
+                    line = line[:_MAX_LINE_CHARS] + "…[行已截断]"
+                formatted = f"{index}#{_line_hash(line)}|{line}" if anchors else f"{index:>6}  {line}"
+                if selected and chars_used + len(formatted) + 1 > _MAX_READ_CHARS:
+                    end_line = index - 1
+                    continue
+                selected.append(formatted)
+                chars_used += len(formatted) + 1
+            elif size > _MAX_STREAM_SCAN_BYTES:
+                break
     ensure_execution_active()
-    start = start_line - 1
-    selected = lines[start:start + line_count]
-    numbered = "\n".join(f"{index:>6}  {line}" for index, line in enumerate(selected, start_line))
-    return numbered, len(lines), len(selected)
+    return "\n".join(selected), total_lines, len(selected)
+
+
+def _unified_diff_excerpt(before: str, after: str, label: str, max_chars: int = 4000) -> str:
+    """生成修改后的紧凑 unified diff，让模型无需额外 read 即可核对改动与行号。"""
+    diff_lines = list(difflib.unified_diff(
+        before.splitlines(), after.splitlines(),
+        fromfile=f"a/{label}", tofile=f"b/{label}", n=2, lineterm="",
+    ))
+    text = "\n".join(diff_lines)
+    if len(text) > max_chars:
+        return text[:max_chars] + "\n…[diff 已截断]"
+    return text
 
 
 def _is_wsl_windows_path(path: Path) -> bool:
@@ -162,15 +215,33 @@ def _atomic_write(path: Path, text: str) -> None:
     if path.is_dir():
         raise ValueError("写入目标必须是文件")
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".trina-tmp")
-    handle = temporary.open("x", encoding="utf-8")
+    temporary: Path | None = None
     try:
-        with handle:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="", dir=path.parent,
+            prefix=f".{path.name}.", suffix=".trina-tmp", delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
             handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
         temporary.replace(path)
     except BaseException:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
         raise
+
+
+def _read_exact_text(path: Path) -> str:
+    """按原始字节解码 UTF-8，严格保留文件的 LF / CRLF 行尾。"""
+    return path.read_bytes().decode("utf-8", errors="strict")
+
+
+def _match_line_endings(source: str, old: str, new: str) -> tuple[str, str]:
+    """当源文件使用 CRLF 而调用方传入 LF 时自动对齐行尾，避免误匹配或破坏原行尾。"""
+    if "\r\n" in source and "\r\n" not in old and "\n" in old:
+        return old.replace("\n", "\r\n"), new.replace("\r\n", "\n").replace("\n", "\r\n")
+    return old, new
 
 
 class TerminalExec(Tool):
@@ -304,7 +375,7 @@ class TerminalExec(Tool):
 class WorkspaceRead(Tool):
     spec = ToolSpec(
         name="workspace_read",
-        summary="按 UTF-8 读取项目或本次运行目录中的文本文件，可限定行号",
+        summary="流式按 UTF-8 读取项目或本次运行目录中的文本文件，支持大文件分段、行号与可选内容哈希锚点",
         category="workspace",
         action_level="detect",
         read_only=True,
@@ -313,32 +384,37 @@ class WorkspaceRead(Tool):
             "start_line": ParamSpec("int", "起始行（1-based）", required=False, default=1),
             "line_count": ParamSpec("int", "最多返回行数", required=False, default=240),
             "root": ParamSpec("str", "相对路径基准", required=False, default="project", enum=["project", "run"]),
+            "anchors": ParamSpec("bool", "是否在行号旁附加 2 字符内容哈希锚点（如 12#a3|...）", required=False, default=False),
         },
     )
 
-    def run(self, ctx, path, start_line=1, line_count=240, root="project"):
+    def run(self, ctx, path, start_line=1, line_count=240, root="project", anchors=False):
         try:
             resolved = _path(ctx, path, root)
             if not resolved.is_file():
                 return ToolResult(ok=False, error="文件不存在或不是普通文件")
-            if resolved.stat().st_size > _TEXT_LIMIT:
-                return ToolResult(ok=False, error="文件超过 1MiB，请使用命令行工具做分段检查")
-            if int(start_line) < 1 or not 1 <= int(line_count) <= 1000:
+            start = int(start_line)
+            limit = int(line_count)
+            if start < 1 or not 1 <= limit <= 1000:
                 return ToolResult(ok=False, error="start_line 必须大于 0，line_count 必须在 [1,1000]")
-            code_route = ctx.extra.get("tool_route") == "code"
-            native = None if code_route or ctx.config.sandbox_session else native_read(ctx, resolved, int(start_line), int(line_count))
-            if native is not None:
-                numbered, total_lines = native
-                end = min(total_lines, int(start_line) - 1 + int(line_count))
-                return ToolResult(
-                    summary=f"Rust 读取 {resolved.name} 第 {start_line}-{end} 行",
-                    data={"path": str(resolved), "text": numbered, "total_lines": total_lines},
-                    metadata={"engine": "rust"},
-                )
-            numbered, total_lines, count = _read_source_lines(resolved, int(start_line), int(line_count))
+            if anchors:
+                numbered, total_lines, count = _read_source_lines(resolved, start, limit, anchors=True)
+            else:
+                numbered, total_lines, count = _read_source_lines(resolved, start, limit)
+            last_line = start + count - 1 if count else start - 1
+            has_more = last_line < total_lines or (resolved.stat().st_size > _MAX_STREAM_SCAN_BYTES and count > 0)
+            data: dict[str, Any] = {
+                "path": str(resolved),
+                "text": numbered,
+                "total_lines": total_lines,
+                "returned_lines": count,
+                "truncated": has_more,
+            }
+            if has_more:
+                data["next_line"] = last_line + 1
             return ToolResult(
-                summary=f"读取 {resolved.name} 第 {start_line}-{int(start_line) + count - 1} 行",
-                data={"path": str(resolved), "text": numbered, "total_lines": total_lines},
+                summary=f"读取 {resolved.name} 第 {start}-{max(start, last_line)} 行（共 {total_lines} 行）",
+                data=data,
             )
         except (OSError, ValueError) as exc:
             return ToolResult(ok=False, error=str(exc))
@@ -389,14 +465,7 @@ class WorkspaceReadMany(Tool):
                                for _, item in readable]
                     results = [future.result() for future in pending]
             else:
-                results = []
-                for _, item in readable:
-                    native = None if code_route or ctx.config.sandbox_session else native_read(ctx, item, 1, count)
-                    if native is None:
-                        results.append(_read_source_lines(item, 1, count))
-                    else:
-                        numbered, total_lines = native
-                        results.append((numbered, total_lines, len(numbered.splitlines())))
+                results = [_read_source_lines(item, 1, count) for _, item in readable]
         except (OSError, UnicodeError, ValueError) as exc:
             return ToolResult(ok=False, error=str(exc))
         chunks = [f"## {path}\n{text}" for (path, _), (text, _, _) in zip(readable, results)]
@@ -431,15 +500,6 @@ class WorkspaceWrite(Tool):
                 return ToolResult(ok=False, error="content 超过 1MiB")
             resolved = _path(ctx, path, root, for_write=True)
             before = resolved.read_text(encoding="utf-8", errors="replace") if resolved.is_file() else ""
-            native = None if ctx.config.sandbox_session else native_write(ctx, resolved, content)
-            if native:
-                ctx.audit.append(
-                    "workspace.write", decision="allow", path=str(resolved), bytes=len(content.encode("utf-8")),
-                    before_sha256=_digest(before), after_sha256=_digest(content), engine="rust",
-                )
-                return ToolResult(summary=f"Rust 已写入 {resolved}",
-                                  data={"path": str(resolved), "bytes": len(content.encode("utf-8"))},
-                                  metadata={"engine": "rust"})
             _atomic_write(resolved, content)
             ctx.audit.append(
                 "workspace.write", decision="allow", path=str(resolved), bytes=len(content.encode("utf-8")),
@@ -453,63 +513,79 @@ class WorkspaceWrite(Tool):
 class WorkspaceEdit(Tool):
     spec = ToolSpec(
         name="workspace_edit",
-        summary="用精确文本匹配修改项目文件；默认要求旧文本只出现一次，避免误改",
+        summary="用精确文本匹配修改项目文件（支持单处 old/new 或同文件多处 edits 原子提交），返回统一 diff",
         category="workspace",
         action_level="exploit",
         params={
             "path": ParamSpec("str", "相对路径或允许范围内的绝对路径"),
-            "old": ParamSpec("str", "必须存在的原文本"),
-            "new": ParamSpec("str", "替换后的文本"),
+            "old": ParamSpec("str", "单处修改时必须存在的原文本；使用 edits 时可留空", required=False, default=""),
+            "new": ParamSpec("str", "单处修改时替换后的文本", required=False, default=""),
             "expected": ParamSpec("int", "期望匹配次数", required=False, default=1),
+            "edits": ParamSpec("list", "可选：同文件多处原子编辑数组，每项含 old、new 与可选 expected", required=False, default=[]),
             "root": ParamSpec("str", "相对路径基准", required=False, default="project", enum=["project", "run"]),
         },
         produces=["files"],
     )
 
-    def run(self, ctx, path, old, new, expected=1, root="project"):
-        try:
-            resolved = _path(ctx, path, root, for_write=True)
-            if not resolved.is_file():
-                return ToolResult(ok=False, error="文件不存在或不是普通文件")
-            if not old:
-                return ToolResult(ok=False, error="old 不能为空")
-            source = resolved.read_text(encoding="utf-8", errors="strict")
-            matches = source.count(old)
-            if matches != int(expected) or int(expected) < 1:
-                return ToolResult(ok=False, error=f"匹配次数为 {matches}，期望 {expected}；未修改")
-            native = None if ctx.config.sandbox_session else native_edit(ctx, resolved, old, new, int(expected))
-            if native:
-                updated = resolved.read_text(encoding="utf-8", errors="strict")
+    def run(self, ctx, path, old="", new="", expected=1, edits=None, root="project"):
+        with _WORKSPACE_EDIT_LOCK:
+            try:
+                resolved = _path(ctx, path, root, for_write=True)
+                if not resolved.is_file():
+                    return ToolResult(ok=False, error="文件不存在或不是普通文件")
+                if resolved.stat().st_size > _TEXT_LIMIT:
+                    return ToolResult(ok=False, error="文件超过 1MiB，不能直接编辑")
+                hunks = list(edits or [])
+                if not hunks:
+                    if not old:
+                        return ToolResult(ok=False, error="old 不能为空（或提供 edits 数组）")
+                    hunks = [{"old": old, "new": new, "expected": int(expected)}]
+                source = _read_exact_text(resolved)
+                updated = source
+                total_replacements = 0
+                for idx, hunk in enumerate(hunks, 1):
+                    if not isinstance(hunk, dict):
+                        return ToolResult(ok=False, error=f"第 {idx} 项编辑必须是对象")
+                    h_old = hunk.get("old")
+                    h_new = hunk.get("new")
+                    h_expected = int(hunk.get("expected", 1))
+                    if not isinstance(h_old, str) or not h_old or not isinstance(h_new, str) or h_expected < 1:
+                        return ToolResult(ok=False, error=f"第 {idx} 项编辑需要非空 old、字符串 new 和正整数 expected")
+                    target_old, target_new = h_old, h_new
+                    matches = updated.count(target_old)
+                    if matches == 0:
+                        target_old, target_new = _match_line_endings(updated, h_old, h_new)
+                        matches = updated.count(target_old)
+                    if matches != h_expected:
+                        return ToolResult(ok=False, error=f"匹配次数为 {matches}，期望 {h_expected}；未修改")
+                    updated = updated.replace(target_old, target_new, h_expected)
+                    total_replacements += h_expected
+                if len(updated.encode("utf-8")) > _TEXT_LIMIT:
+                    return ToolResult(ok=False, error="修改后文件超过 1MiB")
+                _atomic_write(resolved, updated)
                 ctx.audit.append(
-                    "workspace.edit", decision="allow", path=str(resolved), replacements=int(expected),
-                    before_sha256=_digest(source), after_sha256=_digest(updated), engine="rust",
+                    "workspace.edit", decision="allow", path=str(resolved), replacements=total_replacements,
+                    before_sha256=_digest(source), after_sha256=_digest(updated),
                 )
-                return ToolResult(summary=f"Rust 已修改 {resolved}（{expected} 处）",
-                                  data={"path": str(resolved), "replacements": int(expected)},
-                                  metadata={"engine": "rust"})
-            updated = source.replace(old, new, int(expected))
-            if len(updated.encode("utf-8")) > _TEXT_LIMIT:
-                return ToolResult(ok=False, error="修改后文件超过 1MiB")
-            _atomic_write(resolved, updated)
-            ctx.audit.append(
-                "workspace.edit", decision="allow", path=str(resolved), replacements=int(expected),
-                before_sha256=_digest(source), after_sha256=_digest(updated),
-            )
-            return ToolResult(summary=f"已修改 {resolved}（{expected} 处）", data={"path": str(resolved), "replacements": int(expected)})
-        except (OSError, UnicodeError, ValueError) as exc:
-            return ToolResult(ok=False, error=str(exc))
+                diff = _unified_diff_excerpt(source, updated, str(path))
+                return ToolResult(
+                    summary=f"已修改 {resolved}（{total_replacements} 处）",
+                    data={"path": str(resolved), "replacements": total_replacements, "diff": diff},
+                )
+            except (OSError, UnicodeError, ValueError) as exc:
+                return ToolResult(ok=False, error=str(exc))
 
 
 class WorkspaceEditMany(Tool):
-    """先校验一组精确替换，再一次提交多个文件修改。"""
+    """先校验一组精确替换（支持同文件多处编辑），再一次提交所有文件修改。"""
 
     spec = ToolSpec(
         name="workspace_edit_many",
-        summary="批量精确修改多个代码文件；全部匹配校验通过后提交，任一项失败则不写入",
+        summary="批量精确修改一个或多个代码文件（允许同一文件多处替换）；全部校验通过后原子提交",
         category="workspace",
         action_level="exploit",
         params={
-            "edits": ParamSpec("list", "编辑对象数组，每项含 path、old、new，可选 expected/root", required=True),
+            "edits": ParamSpec("list", "编辑对象数组（最多 24 项），每项含 path、old、new，可选 expected/root", required=True),
         },
         produces=["files"],
     )
@@ -521,10 +597,10 @@ class WorkspaceEditMany(Tool):
             return self._run_locked(ctx, edits)
 
     def _run_locked(self, ctx, edits):
-        if not isinstance(edits, list) or not 1 <= len(edits) <= 12:
-            return ToolResult(ok=False, error="edits 需要1..12个编辑对象")
+        if not isinstance(edits, list) or not 1 <= len(edits) <= 24:
+            return ToolResult(ok=False, error="edits 需要1..24个编辑对象")
         prepared: list[dict[str, Any]] = []
-        seen: set[str] = set()
+        by_key: dict[str, dict[str, Any]] = {}
         try:
             for index, item in enumerate(edits, 1):
                 if not isinstance(item, dict):
@@ -538,34 +614,40 @@ class WorkspaceEditMany(Tool):
                     return ToolResult(ok=False, error=f"第 {index} 项需要 path、非空 old/new 和正整数 expected")
                 resolved = _path(ctx, raw_path, root, for_write=True)
                 key = os.path.normcase(str(resolved))
-                if key in seen:
-                    return ToolResult(ok=False, error=f"第 {index} 项与前项修改同一文件，批量编辑要求每个文件只出现一次")
-                seen.add(key)
-                if not resolved.is_file():
-                    return ToolResult(ok=False, error=f"文件不存在或不是普通文件: {raw_path}")
-                if resolved.stat().st_size > _TEXT_LIMIT:
-                    return ToolResult(ok=False, error=f"第 {index} 项文件超过 1MiB，未修改任何文件")
-                source = resolved.read_text(encoding="utf-8", errors="strict")
-                matches = source.count(old)
+                entry = by_key.get(key)
+                if entry is None:
+                    if not resolved.is_file():
+                        return ToolResult(ok=False, error=f"文件不存在或不是普通文件: {raw_path}")
+                    if resolved.stat().st_size > _TEXT_LIMIT:
+                        return ToolResult(ok=False, error=f"第 {index} 项文件超过 1MiB，未修改任何文件")
+                    source = _read_exact_text(resolved)
+                    entry = {
+                        "path": raw_path,
+                        "resolved": resolved,
+                        "source": source,
+                        "updated": source,
+                        "expected": 0,
+                        "before_sha256": _digest(source),
+                        "after_sha256": _digest(source),
+                    }
+                    by_key[key] = entry
+                    prepared.append(entry)
+                target_old, target_new = old, new
+                matches = entry["updated"].count(target_old)
+                if matches == 0:
+                    target_old, target_new = _match_line_endings(entry["updated"], old, new)
+                    matches = entry["updated"].count(target_old)
                 if matches != expected:
                     return ToolResult(ok=False, error=f"第 {index} 项匹配次数为 {matches}，期望 {expected}；未修改任何文件")
-                updated = source.replace(old, new, expected)
+                updated = entry["updated"].replace(target_old, target_new, expected)
                 if len(updated.encode("utf-8")) > _TEXT_LIMIT:
                     return ToolResult(ok=False, error=f"第 {index} 项修改后文件超过 1MiB")
-                prepared.append({
-                    "path": raw_path,
-                    "resolved": resolved,
-                    "source": source,
-                    "updated": updated,
-                    "expected": expected,
-                    "before_sha256": _digest(source),
-                    "after_sha256": _digest(updated),
-                })
+                entry["updated"] = updated
+                entry["expected"] += expected
+                entry["after_sha256"] = _digest(updated)
             # 编辑窗口内如果有其他进程或 Worker 改写了文件，拒绝覆盖新内容。
-            # 这一步把批量编辑变成 compare-and-swap，避免后台测试与模型编辑
-            # 交错时静默丢失修改。
             for item in prepared:
-                current = item["resolved"].read_text(encoding="utf-8", errors="strict")
+                current = _read_exact_text(item["resolved"])
                 if _digest(current) != item["before_sha256"]:
                     return ToolResult(ok=False, error=f"文件在批量编辑期间发生变化：{item['path']}；未修改任何文件")
             for item in prepared:
@@ -577,16 +659,20 @@ class WorkspaceEditMany(Tool):
                 except (OSError, UnicodeError):
                     pass
             return ToolResult(ok=False, error=f"批量编辑失败，已尝试回滚：{exc}")
+        diffs: list[str] = []
         for item in prepared:
             ctx.audit.append(
                 "workspace.edit_many", decision="allow", path=str(item["resolved"]),
                 replacements=item["expected"], before_sha256=item["before_sha256"],
                 after_sha256=item["after_sha256"],
             )
+            diff_piece = _unified_diff_excerpt(item["source"], item["updated"], item["path"], max_chars=1500)
+            if diff_piece:
+                diffs.append(diff_piece)
         result_rows = [{key: item[key] for key in ("path", "expected", "before_sha256", "after_sha256")} for item in prepared]
         return ToolResult(
             summary=f"已批量修改 {len(prepared)} 个文件",
-            data={"edits": result_rows, "count": len(result_rows)},
+            data={"edits": result_rows, "count": len(result_rows), "diff": "\n".join(diffs)[:6000]},
             metadata={"atomic_batch": True},
         )
 
@@ -631,7 +717,7 @@ class WorkspaceFind(Tool):
         try:
             sandbox = getattr(ctx.config, "sandbox_session", None)
             root = (_path(ctx, path or ".") if sandbox else
-                    ctx.guard.check_workspace_path(path or ".", ctx.workspace, ctx.config.workspace_dir))
+                    ctx.guard.check_workspace_path(path or ".", ctx.workspace, ctx.config.runtime_root))
         except ScopeViolation as exc:
             return denied_result(exc.decision)
         except ValueError as exc:
@@ -647,36 +733,71 @@ class WorkspaceFind(Tool):
         matches: list[tuple[float, str, int]] = []
         truncated = False
         root_str = str(root)
+        used_rg = False
 
-        for cur_dir, dirs, files in os.walk(root_str):
-            rel_dir = os.path.relpath(cur_dir, root_str)
-            depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
-            dirs[:] = sorted(
-                d for d in dirs
-                if d not in _FIND_IGNORED_DIRS and (include_hidden or not d.startswith("."))
-                and (not sandbox or sandbox.visible(Path(cur_dir) / d))
-            )
-            if depth >= depth_limit:
-                dirs[:] = []
-            for fname in sorted(files):
-                if not include_hidden and fname.startswith("."):
-                    continue
-                rel_path = fname if rel_dir == "." else f"{rel_dir}/{fname}".replace("\\", "/")
-                if not (fnmatch.fnmatch(fname, pat) or fnmatch.fnmatch(rel_path, pat)):
-                    continue
-                full = Path(cur_dir) / fname
-                if sandbox and not sandbox.visible(full):
-                    continue
-                try:
-                    st = full.stat()
-                    matches.append((st.st_mtime, rel_path, int(st.st_size)))
-                except OSError:
-                    matches.append((0.0, rel_path, 0))
-                if len(matches) >= max_items * 3:
-                    truncated = True
+        # 优先借助 ripgrep --files 遵守 .gitignore 规则，避免将构建产物/依赖目录混入结果。
+        rg = None if sandbox or getattr(ctx, "audit", None) is None else shutil.which("rg")
+        if rg:
+            argv = [rg, "--files", "--max-depth", str(depth_limit)]
+            if include_hidden:
+                argv.append("--hidden")
+            for skipped in sorted(_FIND_IGNORED_DIRS):
+                argv.extend(["--glob", "!" + skipped + "/**"])
+            argv.append(".")
+            call = run_external(argv, ctx, tool=self.spec.name,
+                                required_level=getattr(ctx, "effective_level", "detect"),
+                                timeout=15, cwd=root_str, stream_output=False)
+            if call.code in (0, 1):
+                used_rg = True
+                for raw_rel in (call.stdout or "").splitlines():
+                    rel_path = raw_rel.strip().replace("\\", "/")
+                    if rel_path.startswith("./"):
+                        rel_path = rel_path[2:]
+                    if not rel_path:
+                        continue
+                    fname = rel_path.rsplit("/", 1)[-1]
+                    if pat != "*" and not (fnmatch.fnmatch(fname, pat) or fnmatch.fnmatch(rel_path, pat)):
+                        continue
+                    full = root / rel_path
+                    try:
+                        st = full.stat()
+                        matches.append((st.st_mtime, rel_path, int(st.st_size)))
+                    except OSError:
+                        matches.append((0.0, rel_path, 0))
+                    if len(matches) >= 20_000:
+                        truncated = True
+                        break
+
+        if not used_rg:
+            for cur_dir, dirs, files in os.walk(root_str):
+                rel_dir = os.path.relpath(cur_dir, root_str)
+                depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
+                dirs[:] = sorted(
+                    d for d in dirs
+                    if d not in _FIND_IGNORED_DIRS and (include_hidden or not d.startswith("."))
+                    and (not sandbox or sandbox.visible(Path(cur_dir) / d))
+                )
+                if depth >= depth_limit:
+                    dirs[:] = []
+                for fname in sorted(files):
+                    if not include_hidden and fname.startswith("."):
+                        continue
+                    rel_path = fname if rel_dir == "." else f"{rel_dir}/{fname}".replace("\\", "/")
+                    if not (fnmatch.fnmatch(fname, pat) or fnmatch.fnmatch(rel_path, pat)):
+                        continue
+                    full = Path(cur_dir) / fname
+                    if sandbox and not sandbox.visible(full):
+                        continue
+                    try:
+                        st = full.stat()
+                        matches.append((st.st_mtime, rel_path, int(st.st_size)))
+                    except OSError:
+                        matches.append((0.0, rel_path, 0))
+                    if len(matches) >= 20_000:
+                        truncated = True
+                        break
+                if truncated:
                     break
-            if truncated:
-                break
 
         matches.sort(key=lambda item: (-item[0], item[1]))
         if len(matches) > max_items:

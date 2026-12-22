@@ -23,7 +23,8 @@ class ToolProfileTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         registry = build_registry()
         core = visible_tool_names(registry, "code")
-        self.assertEqual(len(core), 9)
+        self.assertEqual(len(core), 12)
+        self.assertTrue({"bash", "list_skills", "read_skill"} <= core)
         self.assertFalse(core.intersection(CODE_OPTIONAL))
         for protocol in ("json", "native"):
             config = TrinaConfig().with_overrides(run__workspace=str(Path(tmp.name) / "runs"),
@@ -40,9 +41,9 @@ class ToolProfileTests(unittest.TestCase):
             chat = ChatAgent(config, registry=registry, backend=backend)
             self.addCleanup(chat.close)
             prefix = None
+            seen_wire: set[str] = set()
             for question, wanted in [
                 ("阅读代码并解释测试", set()), ("查看 git diff", {"workspace_git"}),
-                ("用 Bash 查看技能 skill", {"bash", "list_skills", "read_skill"}),
                 ("查看 Jupyter 内核", {"eval"}), ("继续解释代码", set()),
             ]:
                 chat.ask(question)
@@ -51,7 +52,10 @@ class ToolProfileTests(unittest.TestCase):
                     payload = chat.ctx.extra["_chat_tool_payload"]
                     prefix = prefix or payload[:len(core)]
                     self.assertEqual(payload[:len(core)], prefix)
-                    self.assertEqual({s["function"]["name"] for s in payload[len(core):-1]}, wanted)
+                    # 已挂载过的扩展工具由 FrozenToolSchemas 单调冻结保留在 wire 层，不回退破坏 KV 缓存；
+                    # 权限撤回由 tool_allowlist 在执行层拦截。
+                    seen_wire.update(wanted)
+                    self.assertEqual({s["function"]["name"] for s in payload[len(core):-1]}, seen_wire)
                     self.assertEqual(payload[-1]["function"]["name"], "finish")
                 else:
                     for name in CODE_OPTIONAL:

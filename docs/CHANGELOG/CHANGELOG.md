@@ -1,5 +1,14 @@
 # Trina 更新日志
 
+## 0.6.57 · 2026-12-22 · 编码运行时优化、三方言原生工具与规约对齐
+
+- **工具观察与前缀缓存稳定**：`ToolResultView` 新增视图级字段去重（`matches`/`text`、`output`/`stdout`）并解除大列表 12 项硬截断；按工具类别分档分配观察预算（批量读 24K、读写/检索/命令/Git/技能 16K、其余 6K，运行时硬上限 64K）。编程路由扩展为 12 个常驻核心工具并统一经 `FrozenToolSchemas` 单调冻结扩展工具声明；编程路由无新增事实时静默推进基线不再追加空渗透状态增量；Anthropic 缓存策略新增多轮尾部滑动 `ephemeral` 断点。
+- **执行边界与沙箱收口**：POSIX PTY 与受控内核进程启动收口至 `trina/scope.py`；`bash` 统一经 `run_external` 执行并在沙箱开启时转交隔离后端；`eval` 持久解释器在沙箱下 fail-closed 拒绝宿主机内核并对环境变量脱敏。
+- **读写、编辑与检索升级**：`read` / `write` / `edit` / `edit_many` 改为进程内实现并加固为随机临时文件 + `fsync` 原子替换与 LF/CRLF 行尾保留；`read` 支持大文件流式分页读、单行截断与可选 `blake2b` 内容哈希锚点；`edit` 支持单文件多 hunk 原子修改与 diff 输出；`workspace_edit_many` 支持同文件多处原子替换；`workspace_search` 新增 `context_lines` 与 `files_only`；`workspace_find` 优先经 `rg --files` 遵守 `.gitignore`。
+- **三方言原生工具、多模态与两阶段压缩**：`OpenAICompatBackend` 在 Chat Completions、Anthropic Messages、Responses 三方言全面支持原生 `tools` / `tool_calls`、SSE 增量解析与统一 `image_content_block` 多模态图片块；`ChatStore` 启用 SQLite WAL 并兼容多模态历史；`ConversationContext.prepare()` 升级为两阶段维护（先剪枝旧大体积工具输出并保留证据引用，再建检查点并支持在线编程可选语义摘要、失败安全降级）。
+- **项目约定、控制台、团队自测与只读规划**：自动发现至 Git 根或沙箱根的 `AGENTS.override.md` / `AGENTS.md` / `CLAUDE.md` 并同技能索引注入稳定合同；控制台除退出与运行中控制词外强制 `/` 命令前缀防止自然语言误劫持，空闲 `!<cmd>` 经 `run_external` 执行本地命令；`/team` 为配备 `--check` 的写 Worker 暴露受控 `check` 自测工具并接入线程池只读并发与两阶段压缩；`/plan` 在线模式支持最多 6 轮只读工作区探索。
+- **ADR、项目级 Harness 与规约同步**：对齐 [ADR](../../ADR/README.md)（补全 `design/README.md` 与机器规约中的 `ADR-0062` 并统一最新决策表述）、[项目级 Harness](../../harness/README.md)、[编程运行时规约](../../规约/编程运行时.md) 与 [机器规约](../../规约/规约.json)（新增 `TR-04-R12`、`TR-25-R09`、`TR-27-R09`），补齐 13 项 P0/P1 专项回归单测。
+
 ## 0.6.56 · 2026-12-21 · 终端快捷键改用 Ctrl 组合键
 
 - 主界面按 `Ctrl+O` 展开或收起全部工具，`Ctrl+X` 切换简洁、详细和隐藏模式，`Ctrl+L` 查看记录，`Ctrl+Y` 复制输出，`Ctrl+T` 切换终端原生选取。详见[工具窗口](../CLI_UI.md#流式输出与工具窗口)。

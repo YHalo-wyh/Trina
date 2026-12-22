@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import threading
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -21,12 +22,15 @@ class Session:
     digests: dict[str, str] = field(default_factory=dict)
     versions: dict[str, int] = field(default_factory=dict)
     proposals: dict[str, str] = field(default_factory=dict)
+    check: tuple[str, ...] = ()
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def fact(self, key: str) -> dict:
         if not key.strip() or len(key) > 120:
             raise ValueError("约定名长度需要 1–120")
         fact = self.board.fact(self.claim, key)
-        self.versions.setdefault(key, fact["rev"])
+        with self.lock:
+            self.versions.setdefault(key, fact["rev"])
         return fact
 
     def context(self) -> dict:
@@ -60,7 +64,8 @@ class Session:
                 at = line.find(query)
                 if at >= 0:
                     matches.append({"path": name, "line": number, "text": line[max(0, at - 80):at + 180]})
-                    self.reads.add(name)
+                    with self.lock:
+                        self.reads.add(name)
                     break
         return {"matches": matches, "next_offset": offset if offset < len(names) else None,
                 "scanned": scanned, "skipped": skipped}
@@ -120,14 +125,19 @@ class TeamFile(Tool):
                     lines = selected
                 end = kwargs.get("start_line", 1) + len(lines) - 1
                 result.data["next_line"] = end + 1 if end < result.data["total_lines"] else None
-                session.reads.add(path)
-            session.digests[path] = digest
+                with session.lock:
+                    session.reads.add(path)
+                    session.digests[path] = digest
+            else:
+                with session.lock:
+                    session.digests[path] = digest
         return result
 
 
 class TeamTask(Tool):
     spec = ToolSpec(
-        name="task", category="workspace", action_level="detect", summary="查看依赖摘要、筛选文件名或定位源码",
+        name="task", category="workspace", action_level="detect", read_only=True,
+        summary="查看依赖摘要、筛选文件名或定位源码",
         params={"action": ParamSpec("str", "context 依赖，files 文件名，search 每个文件首条匹配", enum=["context", "files", "search"]),
                 "query": ParamSpec("str", "文件名子串或源码原文", required=False, default=""),
                 "offset": ParamSpec("int", "续查用上页 next_offset", required=False, default=0)})
@@ -180,17 +190,53 @@ class TeamMemory(Tool):
         return ToolResult(data={**fact, "proposal": session.proposals.get(key)})
 
 
+class TeamCheck(Tool):
+    """允许写 Worker 在隔离工作树内运行用户预设的 --check 验收命令自测，禁止注入任意命令。"""
+
+    spec = ToolSpec(
+        name="check", category="workspace", action_level="exploit",
+        summary="在当前隔离工作树运行任务预设的验收检查命令，确认测试通过后再交付",
+        params={
+            "timeout": ParamSpec("float", "最长秒数（默认 120）", required=False, default=120),
+        },
+    )
+
+    def run(self, ctx, timeout=120):
+        session: Session = ctx.extra["team_session"]
+        if session.claim["role"] != "write" or not session.check:
+            raise ValueError("当前任务未开启工作树自测")
+        if not 0 < float(timeout) <= 300:
+            raise ValueError("timeout 必须在 (0,300] 内")
+        from ..command_output import command_excerpt
+        from .external import run_external
+
+        res = run_external(
+            list(session.check), ctx, tool="team.check", required_level="exploit",
+            timeout=float(timeout), cwd=str(session.repo.tree), stream_output=False,
+        )
+        combined = "\n".join(part for part in (res.error, res.stdout, res.stderr) if part).strip()
+        excerpt = command_excerpt(combined, 12_000)
+        return ToolResult(
+            ok=res.ok,
+            summary=f"自测通过（exit={res.code}）" if res.ok else f"自测失败（exit={res.code}）",
+            error="" if res.ok else (res.error or f"退出码 {res.code}"),
+            data={"exit_code": res.code, "output": excerpt, "seconds": round(res.duration, 3)},
+        )
+
+
 TOOLS: list[Tool] = [TeamFile(WorkspaceRead()), TeamFile(WorkspaceEdit()), TeamFile(WorkspaceWrite()),
-                     TeamTask(), TeamAgent(), TeamMemory()]
+                     TeamTask(), TeamAgent(), TeamMemory(), TeamCheck()]
 
 
-def registry(role: str, shared: bool) -> ToolRegistry:
+def registry(role: str, shared: bool, *, allow_check: bool = False) -> ToolRegistry:
     from . import build_registry
 
     source = build_registry(["team"])
     allowed = {"workspace_read", "task"}
     if role == "write":
         allowed.update({"workspace_write", "workspace_edit"})
+        if allow_check:
+            allowed.add("check")
     if shared and role != "review":
         allowed.update({"agent", "memory"})
     return ToolRegistry(source.get(name) for name in sorted(allowed))

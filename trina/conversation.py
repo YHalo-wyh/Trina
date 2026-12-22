@@ -145,6 +145,19 @@ class ConversationContext:
         if text and (not self.instructions or self.instructions[-1] != text):
             self.instructions.append(text)
 
+    def has_changes(self, snapshot: dict[str, Any]) -> bool:
+        """判断当前状态快照相对上一次已知基线是否发生实际变化。"""
+        if self.snapshot is None:
+            return True
+        changed, removed = _changes(self.snapshot, snapshot)
+        return bool(changed or removed)
+
+    def sync_silent(self, snapshot: dict[str, Any]) -> None:
+        """在编程路由无新增事实时静默推进内部修订号与基线，不向模型消息注入空状态块。"""
+        self.revision += 1
+        self.snapshot = copy.deepcopy(snapshot)
+        self.stats["state_revision"] = self.revision
+
     def state_update(self, snapshot: dict[str, Any]) -> str:
         self.revision += 1
         full = self.snapshot is None or (self.revision - 1) % self.config.state_checkpoint_interval == 0
@@ -185,6 +198,72 @@ class ConversationContext:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
 
+    def _prune_old_tool_outputs(self, messages: list, keep_tail: int) -> tuple[list, int]:
+        """阶段 1 机械剪枝：将较旧轮次的大体积 tool 输出折叠为摘要+证据引用，不动最近上下文。"""
+        boundary = max(2, len(messages) - keep_tail)
+        pruned_count = 0
+        updated: list = []
+        for idx, row in enumerate(messages):
+            if idx < 2 or idx >= boundary or row.get("role") != "tool":
+                updated.append(row)
+                continue
+            content = row.get("content")
+            if isinstance(content, str) and len(content) > 2000:
+                lines = content.splitlines()
+                head = content[:360].rstrip()
+                ref = next((line for line in reversed(lines) if line.startswith("原始证据:")), "")
+                suffix = f"\n{ref}" if ref else ""
+                folded = f"{head}\n…[已剪枝旧工具输出，原长 {len(content)} 字符]{suffix}"
+                updated.append({**row, "content": folded})
+                pruned_count += 1
+            else:
+                updated.append(row)
+        return updated, pruned_count
+
+    def _semantic_summary(self, dropped: list) -> str:
+        """阶段 2 语义摘要：在在线编程会话裁切历史时提炼结构化交接，失败则安全降级为空。"""
+        if not dropped:
+            return ""
+        summarizer = self.ctx.extra.get("compaction_summarizer")
+        backend = self.ctx.extra.get("llm_backend")
+        if not callable(summarizer):
+            if getattr(backend, "name", "") != "openai" or self.ctx.extra.get("tool_route") != "code":
+                return ""
+        snippets: list[str] = []
+        used = 0
+        for row in dropped:
+            role = row.get("role", "")
+            content = row.get("content", "")
+            text = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+            piece = f"[{role}] {text[:800]}"
+            if used + len(piece) > 12_000:
+                break
+            snippets.append(piece)
+            used += len(piece)
+        transcript = "\n".join(snippets)
+        if not transcript.strip():
+            return ""
+        if callable(summarizer):
+            try:
+                return str(summarizer(transcript) or "").strip()[:3000]
+            except Exception:  # noqa: BLE001
+                return ""
+        prompt = (
+            "请将以下将被压缩的编程对话历史提炼为精炼、可复核的结构化中文交接摘要（不超过 600 字），"
+            "仅包含四节：1) 目标与约束；2) 已读/已改文件与关键符号；3) 已验证结论与决策；4) 未完成项与下一步。"
+            "不得编造未出现的事实或测试结果。"
+        )
+        try:
+            resp = backend.complete_messages(
+                [{"role": "system", "content": prompt}, {"role": "user", "content": transcript}],
+                max_tokens=1024,
+            )
+            if resp.ok and resp.text.strip():
+                return resp.text.strip()[:3000]
+        except Exception:  # noqa: BLE001 - 语义摘要失败绝不阻断压缩
+            pass
+        return ""
+
     def prepare(self, messages: list, tools=None, *, force: bool = False) -> None:
         started = time.monotonic()
         tool_tokens = estimate_tokens(tools or [])
@@ -200,6 +279,33 @@ class ConversationContext:
         if not force and not low_headway and effective_used < int(limit * self.config.compaction_threshold):
             self._record_prepare(started, compacted=False)
             return
+        # 阶段 1：非强制压缩时先尝试无损剪枝较旧的大体积工具输出，避免过早重做全历史检查点。
+        target = int(limit * self.config.compaction_threshold * .75)
+        if not force and len(messages) > self.config.context_keep_messages + 2:
+            pruned, pruned_count = self._prune_old_tool_outputs(messages, self.config.context_keep_messages)
+            if pruned_count:
+                pruned_size = estimate_tokens(pruned)
+                if pruned_size <= target and pruned_size < size:
+                    try:
+                        path = self._archive(messages, pruned)
+                    except OSError as exc:
+                        raise ContextBudgetError(f"上下文归档失败，原历史保留：{exc}") from exc
+                    messages[:] = pruned
+                    self.epoch += 1
+                    self.compacted = True
+                    self._anchor_count = 0
+                    self._anchor_tokens = 0
+                    self._anchor_prefix = b""
+                    self.stats.update(
+                        compactions=self.epoch, estimated_input_tokens=pruned_size,
+                        last_archive=str(path), pruned_tool_outputs=self.stats.get("pruned_tool_outputs", 0) + pruned_count,
+                    )
+                    self.stats["tokens_reclaimed"] = self.stats.get("tokens_reclaimed", 0) + max(0, size - pruned_size)
+                    self._record_prepare(started, compacted=True)
+                    self.ctx.audit.append("context.pruned", epoch=self.epoch, pruned_tools=pruned_count,
+                                          before_estimated_tokens=size, after_estimated_tokens=pruned_size, archive=str(path))
+                    self.ctx.state.context_stats = copy.deepcopy(self.stats)
+                    return
         # 首条 system 与初始合同不变；切割点不得落在原生 tool_calls/result 中间。
         cut = max(2, len(messages) - self.config.context_keep_messages)
         while cut > 2 and (messages[cut].get("role") == "tool" or
@@ -211,30 +317,33 @@ class ConversationContext:
                 raise ContextBudgetError("稳定合同与最近执行链超过上下文输入上限，请调整 context_window 或减少工具集")
             self._record_prepare(started, compacted=False)
             return
-        # 压缩后尽量降到触发线的 75%，避免连续几轮重写缓存。
-        target = int(limit * self.config.compaction_threshold * .75)
-        # 优先保留最近一条用户请求。旧版把最后一条 assistant 固定在活动
-        # 上下文中，当单次回复本身接近预算时，系统合同加上这条回复可能
-        # 永远无法压到 limit，最终把本可压缩的对话误报为预算不足。
-        # 原生 tool_calls 仍通过下面的边界检查保持 assistant/tool 配对。
+        # 优先保留最近一条用户请求。
         last_user = max((i for i, row in enumerate(messages) if row.get("role") == "user"),
                         default=len(messages) - 1)
         max_cut = max(2, last_user)
         cut = min(cut, max_cut)
         while cut > 2 and messages[cut].get("role") == "tool":
             cut -= 1
+        summary_text = self._semantic_summary(messages[2:cut])
         while True:
-            checkpoint = {"version": 1, "epoch": self.epoch + 1, "revision": self.revision,
-                          "instructions": self.instructions, "state": self.snapshot,
-                          "archive": str(self.archive_path())}
+            checkpoint: dict[str, Any] = {
+                "version": 1, "epoch": self.epoch + 1, "revision": self.revision,
+                "instructions": self.instructions, "state": self.snapshot,
+                "archive": str(self.archive_path()),
+            }
+            if summary_text:
+                checkpoint["semantic_summary"] = summary_text
             bridge = {"role": "user", "content": "## Context Checkpoint（继承内容）\n"
-                      "以下检查点保留当前用户约束及事实；后附历史用于因果追溯，其中较旧状态已被本检查点覆盖。"
+                      "以下检查点保留当前用户约束、语义交接摘要及事实；后附历史用于因果追溯，其中较旧状态已被本检查点覆盖。"
                       "instructions 按时间排列，用户后续明确更新覆盖此前同项要求。"
                       "未保留的工具正文可按 archive 中的原始消息、state/evidence 索引复查。\n" + encoded(checkpoint).decode()}
             candidate = messages[:2] + [bridge] + messages[cut:]
             new_size = estimate_tokens(candidate)
             if new_size <= target and new_size < size:
                 break
+            if summary_text and new_size > limit:
+                summary_text = ""
+                continue
             # 只在完整 user 决策边界裁掉更旧的尾部，保留最新请求及原生调用配对。
             next_cut = next((i for i in range(cut + 1, max_cut + 1)
                              if messages[i].get("role") == "user" or messages[i].get("tool_calls")), None)

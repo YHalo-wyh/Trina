@@ -93,17 +93,36 @@ class CachePolicy:
             if self.mode == "auto":
                 result["cache_control"] = dict(control)
             has_system = bool(messages and messages[0].get("role") == "system")
+            marked_msg_indices: set[int] = set()
             for index in stable:
                 if has_system and index == 0:
-                    result["system"] = [{"type": "text", "text": result["system"], "cache_control": dict(control)}]
+                    if isinstance(result.get("system"), str) and result["system"]:
+                        result["system"] = [{"type": "text", "text": result["system"], "cache_control": dict(control)}]
                 else:
-                    row = result["messages"][index - int(has_system)]
-                    row["content"] = [{"type": "text", "text": row["content"], "cache_control": dict(control)}]
+                    msg_idx = index - int(has_system)
+                    if 0 <= msg_idx < len(result.get("messages", [])):
+                        marked_msg_indices.add(msg_idx)
+                        _mark_anthropic_message(result["messages"][msg_idx], control)
+            # 为多轮对话尾部增加滑动缓存断点（总断点 <= 3，低于 Anthropic 4 断点上限），
+            # 使递增的对话历史与工具结果同样命中前缀缓存。
+            conv = result.get("messages") or []
+            if conv:
+                tail_idx = len(conv) - 1
+                if tail_idx not in marked_msg_indices:
+                    _mark_anthropic_message(conv[tail_idx], control)
         return result
 
     def diagnostic(self) -> dict:
         return {"mode": self.mode, "source": self.source, "stable_prefix_id": self.stable_prefix_id,
                 "features": sorted(self.provider_features), "ttl": self.retention or None}
+
+
+def _mark_anthropic_message(row: dict[str, Any], control: dict[str, Any]) -> None:
+    content = row.get("content")
+    if isinstance(content, str) and content:
+        row["content"] = [{"type": "text", "text": content, "cache_control": dict(control)}]
+    elif isinstance(content, list) and content and isinstance(content[-1], dict):
+        content[-1] = {**content[-1], "cache_control": dict(control)}
 
 
 def cache_parameter_rejected(error: str) -> bool:

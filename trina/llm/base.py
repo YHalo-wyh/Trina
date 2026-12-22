@@ -193,7 +193,28 @@ class LLMResponse:
 
 class _RequiredMessage(TypedDict):
     role: Literal["system", "user", "assistant", "tool"]
-    content: str
+    content: str | list[dict[str, Any]]
+
+
+def image_content_block(path: str | Any, *, max_bytes: int = 5 * 1024 * 1024) -> dict[str, Any]:
+    """将本地图片编码为跨方言统一的多模态图片内容块（chat/anthropic/responses 自动翻译）。"""
+    import base64
+    from pathlib import Path
+
+    file_path = Path(path)
+    if not file_path.is_file():
+        raise ValueError(f"图片文件不存在：{path}")
+    raw = file_path.read_bytes()
+    if len(raw) > max_bytes:
+        raise ValueError(f"图片超过 {max_bytes // (1024 * 1024)} MiB 上限")
+    ext = file_path.suffix.lower()
+    media = {
+        ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+        ".webp": "image/webp", ".gif": "image/gif",
+    }.get(ext)
+    if media is None:
+        raise ValueError(f"不支持的图片格式：{ext or '(无扩展名)'}")
+    return {"type": "image", "media_type": media, "data": base64.b64encode(raw).decode("ascii")}
 
 
 class LLMMessage(_RequiredMessage, total=False):
@@ -320,5 +341,5 @@ def make_backend(config: LLMConfig) -> LLMBackend:
 
 __all__ = [
     "LLMBackend", "LLMMessage", "LLMResponse", "LLMStreamEvent", "LLMUsage",
-    "StreamCallback", "ToolCall", "make_backend",
+    "StreamCallback", "ToolCall", "image_content_block", "make_backend",
 ]

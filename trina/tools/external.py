@@ -388,12 +388,13 @@ def run_external(
     background_follow_up: bool = True,
     stream_output: bool = True,
     allow_detached_children: bool = False,
+    use_pty: bool = False,
 ) -> ExternalRun:
     """执行外部二进制。护栏拒绝时抛 `ScopeViolation`（由注册表统一转为拒绝结果）。"""
     argv = [str(a) for a in argv]
     sandbox = getattr(getattr(ctx, "config", None), "sandbox_session", None)
     if sandbox is not None and tool not in {"sandbox.launch", "team.git"}:
-        if (tool not in {"terminal_exec", "team.check"} or background or allow_detached_children
+        if (tool not in {"terminal_exec", "bash", "team.check"} or background or allow_detached_children
                 or target or not cwd or env is not None):
             return ExternalRun(ok=False, error="沙箱只允许在项目副本中运行同步编程命令")
         return sandbox.execute(ctx, argv, directory=Path(cwd).resolve(), tool=tool,
@@ -507,11 +508,19 @@ def run_external(
                 fg_env.pop("no_proxy", None)
     started = time.monotonic()
     try:
-        if getattr(ctx, "emit", None) is not None and ctx.extra.get("_tool_call_id"):
+        emit_output = (
+            (lambda stream, delta: ctx.emit("tool.output", tool=tool or binary, stream=stream, delta=delta))
+            if (stream_output and getattr(ctx, "emit", None) is not None and ctx.extra.get("_tool_call_id"))
+            else (lambda *_: None)
+        )
+        if use_pty and os.name == "posix":
+            from ..scope import execute_posix_pty
+            proc = execute_posix_pty(argv, timeout=budget, cwd=cwd, env=fg_env,
+                                     on_output=emit_output, stop_event=ctx.extra.get("stop_event"))
+        elif getattr(ctx, "emit", None) is not None and ctx.extra.get("_tool_call_id"):
             from ..scope import execute_streamed
             proc = execute_streamed(argv, timeout=budget, cwd=cwd, env=fg_env, input_data=input_data,
-                                    on_output=(lambda stream, delta: ctx.emit("tool.output", tool=tool or binary,
-                                                                            stream=stream, delta=delta)) if stream_output else (lambda *_: None),
+                                    on_output=emit_output,
                                     stop_event=ctx.extra.get("stop_event"),
                                     allow_detached_children=allow_detached_children)
         else:

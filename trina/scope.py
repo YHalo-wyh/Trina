@@ -409,6 +409,116 @@ def execute_streamed(argv: list[str], *, timeout: float, cwd: str | None, env: d
     return subprocess.CompletedProcess(argv, proc.returncode, "".join(buffers["stdout"]), "".join(buffers["stderr"]))
 
 
+def execute_posix_pty(argv: list[str], *, timeout: float, cwd: str | None, env: dict[str, str] | None,
+                      on_output: Callable[[str, str], None], stop_event: Any = None) -> Any:
+    """POSIX 下的受控 PTY 执行出口，保持租约、取消信号、实时输出与进程组回收。"""
+    import os
+    import pty
+    import select
+    import signal
+    import subprocess
+    from .process_output import ProcessOutputDecoder
+
+    ensure_execution_active()
+    master, slave = pty.openpty()
+    proc = subprocess.Popen(
+        argv, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=slave,
+        close_fds=True, start_new_session=True,
+    )
+    os.close(slave)
+    decoder = ProcessOutputDecoder()
+    chunks: list[str] = []
+    timed_out = False
+    deadline = time.monotonic() + timeout
+    try:
+        while True:
+            ensure_execution_active()
+            if stop_event is not None and stop_event.is_set():
+                raise RuntimeError("操作者取消了工具执行")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                timed_out = True
+                break
+            ready, _, _ = select.select([master], [], [], min(0.1, remaining))
+            if ready:
+                try:
+                    data = os.read(master, 65536)
+                except OSError:
+                    break
+                if not data:
+                    break
+                text = decoder.decode(data)
+                if text:
+                    chunks.append(text)
+                    on_output("stdout", text)
+            elif proc.poll() is not None:
+                while True:
+                    ready2, _, _ = select.select([master], [], [], 0)
+                    if not ready2:
+                        break
+                    try:
+                        data = os.read(master, 65536)
+                    except OSError:
+                        break
+                    if not data:
+                        break
+                    text = decoder.decode(data)
+                    if text:
+                        chunks.append(text)
+                        on_output("stdout", text)
+                break
+        tail = decoder.decode(b"", final=True)
+        if tail:
+            chunks.append(tail)
+            on_output("stdout", tail)
+        if timed_out or proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except Exception:  # noqa: BLE001
+                try:
+                    proc.kill()
+                except Exception:  # noqa: BLE001
+                    pass
+        try:
+            code = proc.wait(timeout=3)
+        except Exception:  # noqa: BLE001
+            code = -1
+    except BaseException:
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except Exception:  # noqa: BLE001
+                proc.kill()
+            try:
+                proc.wait(timeout=2)
+            except Exception:  # noqa: BLE001
+                pass
+        raise
+    finally:
+        try:
+            os.close(master)
+        except OSError:
+            pass
+    output = "".join(chunks)
+    if timed_out:
+        raise subprocess.TimeoutExpired(argv, timeout, output=output, stderr="")
+    return subprocess.CompletedProcess(argv, code, output, "")
+
+
+def spawn_managed_process(argv: list[str], *, cwd: str | None, env: dict[str, str] | None) -> Any:
+    """受控启动长期托管子进程（如持久化代码内核），集中收口至 scope.py。"""
+    import os
+    import subprocess
+
+    ensure_execution_active()
+    return subprocess.Popen(
+        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd=cwd, env=env, text=True, encoding="utf-8", errors="replace", bufsize=1,
+        start_new_session=os.name != "nt",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
+    )
+
+
 def reinstall_after_launcher_exit(argv: list[str]) -> None:
     """Windows 控制台启动器退出后再替换其 exe，避免 pip 遇到文件占用。"""
     import ctypes

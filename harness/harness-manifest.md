@@ -9,14 +9,14 @@ Trina 的 Runtime Harness 负责把一轮轮模型响应接到工具、权限、
 | 控制面 | Runtime Harness：产品实际执行 | Project Harness：仓库工程活动 |
 |---|---|---|
 | pi 底座 | `AgentRuntime` 对每次请求计轮，按位置提交和归并动作，在调度和收尾时分别读队列 | 用[固定模型响应](pi-runtime.md)分别记录请求次数、执行位置、跳过回执和停止条件 |
-| 任务与上下文 | ChatAgent 处理普通对话，CodeTeam 按任务图分配工作，TeamBoard 保存共享状态 | 需求、规约、ADR、输入基线、失败反例和验收条件 |
-| 模型路由 | 标准 API 流式端点、ReplayBackend；按配置构造后端 | 教师验证采用固定后端，不要求商业模型账号 |
-| 工具与权限 | ToolRegistry、AuthorizationController、ScopeGuard、可选审批 | AGENTS、允许目录、差异审查、文档追踪检查 |
-| 反馈 | 文件读集、补丁、验收回执、失败原因、审计和状态快照 | unittest、离线实验、工作单检查、文档复核和敏感信息检查 |
+| 任务与上下文 | ChatAgent 处理普通对话（含项目约定发现、单调冻结工具表、两阶段上下文压缩），CodeTeam 按任务图分配工作，TeamBoard 保存共享状态 | 需求、规约、ADR、输入基线、失败反例和验收条件 |
+| 模型路由 | Chat Completions / Anthropic Messages / Responses 三方言原生工具与多模态流式端点、ReplayBackend；按配置构造后端 | 教师验证采用固定后端，不要求商业模型账号 |
+| 工具与权限 | ToolRegistry、AuthorizationController、ScopeGuard（含统一子进程与 POSIX PTY 入口）、可选审批、可选编程沙箱 | AGENTS、允许目录、差异审查、文档追踪检查 |
+| 反馈 | 分档观察视图、文件读集、diff/补丁、验收回执、失败原因、审计和状态快照 | unittest、离线实验、工作单检查、文档复核和敏感信息检查 |
 | 预算与重试 | 每个 Worker 的请求重试和步骤预算，首次过期冲突的有限重做，按名返工 | 预检核算预计秒数，每条检查只得使用剩余时间，已登记轮次保留证据 |
-| 连续性 | state.json、engagement.sqlite3（SQLite WAL 双图）、events.sqlite3、录制、审计与工作台读取 | Git 版本、任务状态、交接字段、回滚点和人工问题 |
+| 连续性 | state.json、chats.sqlite3（SQLite WAL）、engagement.sqlite3（SQLite WAL 双图）、events.sqlite3、录制、审计与工作台读取 | Git 版本、任务状态、交接字段、回滚点和人工问题 |
 
-产品不提供操作系统级沙箱。Python 进程、外部工具和测试使用宿主当前权限；ScopeGuard 是产品执行路径的应用级约束。部署者需要独立决定容器、网络和文件系统隔离，文档不能宣称现有代码已经强制实现这些宿主能力。
+默认本机模式不启用操作系统级隔离：Python 进程、外部工具和测试使用宿主当前权限，`ScopeGuard` 是产品执行路径的应用级约束。编程控制台通过 `/sandbox` 提供显式开启的可选 Bubblewrap / Docker 编程沙箱（见 [ADR-0060](../ADR/0060-coding-sandbox.md)），对副本、同步命令（含 `bash`）和团队验收执行断网临时隔离，并在沙箱下拒绝启动宿主机持久 `eval` 内核；宿主机模型通信、Git 管理与审计仍运行在宿主进程，完整进程级隔离由部署者独立决定。
 
 ## 2. Guide：规则与资料的发现
 
@@ -42,7 +42,8 @@ Host 在此指维护者控制的 Python 程序、配置、工具装配和运行�
 | V-CONTRACT | `python -m scripts.verify_contract` | 退出 0：六类交付物、当前需求、规则 ID、实现路径和测试声明一致 | 只读静态解析 JSON、Markdown、路径和测试 AST |
 | V-COURSE | `python -m scripts.verify_course_pack` | 文档、编号、测试引用和检查范围内的链接有效。旧资料称 V-DOC | 静态发现测试，不运行用例 |
 | 工作单回归 | `python -m unittest tests.test_project_verification tests.test_contract` | 输入绑定、受限命令、超时、锁、证据和结构反例通过 | 临时工作单及测试数据 |
-| 编程控制台 | `python -m unittest tests.test_console_panels tests.test_skills tests.test_tool_profile` | 查看页、草稿、技能和本轮工具范围符合规约 | 终端回放和临时文件 |
+| 编程控制台 | `python -m unittest tests.test_console_panels tests.test_skills tests.test_tool_profile` | 查看页、草稿、技能和工具冻结范围符合规约 | 终端回放和临时文件 |
+| 编码体验与边界 | `python -m unittest -v tests.test_omp_optimizations` | 观察去重、KV 前缀稳定、`bash`/`eval` 沙箱边界、大文件流式读写、多 hunk 编辑、三方言原生工具与多模态、项目约定、两阶段压缩、团队 `check` 与 `/plan` 只读探索通过 | 临时文件、SQLite 与回放后端，不请求在线模型 |
 | 编程团队 | `python -m unittest tests.test_team tests.test_team_protocol` | 认领互斥、独立验收、补丁、冲突与恢复符合规约 | 临时 Git 仓库和 SQLite 数据库，实际调用 Git 与检查命令 |
 | 补丁交付 | [四任务实验](coding-verification.md) | 首轮通过 1/4，重试 core 后通过 4/4。原分支保持不变 | 新建独立示例目录并保留日志、工作树记录和总补丁 |
 | V-WORKER-UI | `python -m unittest discover -s tests -p test_worker_dashboard.py -k grid` | 四格与窄屏布局、滚动定位及对话缓存测试通过 | 使用合成会话和终端回放 |

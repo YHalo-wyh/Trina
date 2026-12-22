@@ -23,6 +23,11 @@ class ChatStore:
         db = sqlite3.connect(self.path, timeout=5)
         try:
             os.chmod(self.path, 0o600)
+            db.execute("PRAGMA busy_timeout=5000")
+            try:
+                db.execute("PRAGMA journal_mode=WAL")
+            except sqlite3.OperationalError:
+                pass
             db.execute("CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, project TEXT NOT NULL, title TEXT NOT NULL, updated REAL NOT NULL, turns INTEGER NOT NULL, payload TEXT NOT NULL)")
             with db:
                 yield db
@@ -82,7 +87,7 @@ class ChatStore:
             messages = data.get(field)
             if not isinstance(messages, list) or any(
                 not isinstance(item, dict) or item.get("role") not in {"system", "user", "assistant", "tool"}
-                or not isinstance(item.get("content"), str) for item in messages
+                or not isinstance(item.get("content"), (str, list)) for item in messages
             ):
                 raise ValueError("历史消息格式无效")
         messages = data["messages"]

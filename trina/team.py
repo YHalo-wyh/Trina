@@ -198,7 +198,10 @@ class CodeTeam:
                     if self._paused.is_set():
                         self.board.release(task)
                         return
-                    session = Session(self.board, task, repo, repo.files(base))
+                    session = Session(
+                        self.board, task, repo, repo.files(base),
+                        check=tuple(check) if not is_review and task["kind"] == "write" else (),
+                    )
                     if not is_review:
                         backend = make_backend(self.config.llm)
                         result = work(backend, session, shared=shared)

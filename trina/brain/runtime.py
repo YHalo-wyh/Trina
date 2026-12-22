@@ -183,7 +183,7 @@ class AgentRuntime:
                     if item.call_id:
                         tool_message = {
                             "role": "tool", "tool_call_id": item.call_id,
-                            "content": outcome.observation[:4000],
+                            "content": outcome.observation[:64_000],
                         }
                         self.messages.append(tool_message)
                     else:

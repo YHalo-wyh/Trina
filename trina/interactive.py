@@ -797,23 +797,6 @@ class Console:
                 return [ChoiceSpec(s.name, s.description) for s in self._skill_choices]
             return [ChoiceSpec(doc, "参考文档") for s in self._skill_choices
                     if s.name == completed_args[0] for doc in s.docs]
-        range_names = []
-        try:
-            from .adapters import available_range_names
-            range_names = available_range_names(self.config)
-        except OSError:
-            pass
-        if command == "ranges" and completed_args == ["status"]:
-            return [ChoiceSpec(name, "已登记环境") for name in range_names]
-
-        state_flags = {"--state"}
-        if command in ("report", "review") and completed_args[-1:] and completed_args[-1] in state_flags:
-            paths = sorted(self.config.workspace_dir.glob("*/state.json"), key=lambda item: item.stat().st_mtime, reverse=True)
-            return [ChoiceSpec(str(path), "运行状态") for path in paths[:12]]
-        if command == "audit" and completed_args and completed_args[0] in ("verify", "show", "tail"):
-            if len(completed_args) == 1:
-                paths = sorted(self.config.audit_dir.glob("*.jsonl"), key=lambda item: item.stat().st_mtime, reverse=True)
-                return [ChoiceSpec(str(path), "审计日志") for path in paths[:12]]
         return []
 
     # ------------------------------------------------------------------ 命令
@@ -841,14 +824,14 @@ class Console:
             return False
         self._quit_warned = False
 
-        # 以 / 开头的一律当命令；否则先按命令名匹配，匹配不到就交给对话
+        # 仅以 / 开头解析为斜杠命令；避免 "clear the cache" / "help me" 等自然语言被误劫持。
         forced = line.startswith("/")
         if forced:
             line = line[1:].strip()
         if not line:
             self._show_help()
             return True
-        if self._sandbox_blocked and line.split()[0] not in {"sandbox", "help", "status"}:
+        if self._sandbox_blocked and (not forced or line.split()[0] not in {"sandbox", "help", "status"}):
             self._emit("沙箱启动失败，执行已暂停。用 /sandbox on 重试，或 /sandbox off 恢复本机执行")
             return True
         if not forced and self.team.enabled and not self.session.running and not self._sandbox_blocked:
@@ -857,12 +840,25 @@ class Console:
             except Exception as exc:
                 self._emit(str(exc), prefix="团队")
             return True
+        if line.startswith("!"):
+            body = line[1:].strip()
+            if self.session.running:
+                self._send_live_note(body)
+            else:
+                self._run_local_shell(body)
+            return True
+        if not forced:
+            if self.session.running:
+                lowered = line.lower()
+                if lowered in {"y", "yes", "n", "no", "pause", "unpause", "stop"}:
+                    return self._handle_running(lowered, [], line, forced=False)
+                self._enqueue_draft(line, on_enter=True)
+                return True
+            self._handle_chat_input(line)
+            return True
         raw_parts = line.split(maxsplit=2)
         if raw_parts[:2] == ["queue", "add"] and len(raw_parts) == 3:
             self._enqueue_draft(raw_parts[2])
-            return True
-        if self.session.running and line.startswith("!"):
-            self._send_live_note(line[1:].strip())
             return True
         try:
             if raw_parts[0] == "btw":
@@ -875,14 +871,7 @@ class Console:
             else:
                 argv = shlex.split(line)
         except ValueError:
-            if not forced and self.session.running:
-                self._enqueue_draft(line, on_enter=True)
-                return True
-            if forced:
-                self._emit("命令中的引号未闭合；补齐引号后重试，或输入 /help 查看示例。", prefix="错误")
-                return True
-            self._emit(f"命令解析失败，按对话处理: {line[:60]}")
-            self._handle_chat_input(line)
+            self._emit("命令中的引号未闭合；补齐引号后重试，或输入 /help 查看示例。", prefix="错误")
             return True
         spec = find_command(argv[0])
         command, args = (spec.name if spec is not None else argv[0]), argv[1:]
@@ -1038,9 +1027,6 @@ class Console:
         if command == "status":
             self._show_status()
             return True
-        if command == "board":
-            self._cmd_board()
-            return True
         if command == "usage":
             self._cmd_usage()
             return True
@@ -1061,6 +1047,39 @@ class Console:
             return True
         self._emit("任务运行中 · /queue 查看草稿 · /hint 立即补充 · /status 查看 · /stop 停止")
         return True
+
+    def _run_local_shell(self, command: str) -> None:
+        """空闲时以 !cmd 快捷执行本地命令，统一经 run_external 受护栏与沙箱约束。"""
+        if not command:
+            self._emit("用法：!<命令>，例如 !git status", prefix="Shell")
+            return
+        from .tools.external import run_external, which
+        chat = self._ensure_chat()
+        sandbox = self.config.sandbox_session
+        cwd = str(sandbox.project if sandbox else Path.cwd())
+        if sandbox is not None:
+            argv = ["/bin/sh", "-c", command]
+            tool_name = "bash"
+        else:
+            bash = which("bash")
+            if bash:
+                argv = [bash, "-lc", command]
+                tool_name = "bash"
+            elif os.name == "nt":
+                argv = [os.environ.get("COMSPEC", "cmd.exe"), "/c", command]
+                tool_name = "terminal_exec"
+            else:
+                argv = ["/bin/sh", "-c", command]
+                tool_name = "bash"
+        try:
+            result = run_external(argv, chat.ctx, tool=tool_name, required_level="exploit",
+                                  timeout=60.0, cwd=cwd, stream_output=False)
+        except Exception as exc:  # noqa: BLE001
+            self._emit(f"命令被拒绝或失败：{exc}", prefix="Shell")
+            return
+        body = "\n".join(part for part in ((result.stdout or "").rstrip(), (result.stderr or "").rstrip()) if part)
+        header = f"$ {command}  (exit={result.code})"
+        self._emit(f"{header}\n{body}" if body else header, prefix="Shell")
 
     def _handle_chat_input(self, text: str) -> None:
         if self._plan_review and self._plan_review.question:
@@ -1286,7 +1305,11 @@ class Console:
 
             def review_task() -> None:
                 try:
-                    result = draft.request(backend)
+                    explore_ctx = explore_reg = None
+                    if getattr(backend, "name", "") == "openai" and getattr(backend, "supports_native_tools", False):
+                        chat = self._ensure_chat()
+                        explore_ctx, explore_reg = chat.ctx, chat.registry
+                    result = draft.request(backend, ctx=explore_ctx, registry=explore_reg)
                     if not self.session.stop_event.is_set():
                         self._plan_review = result
                 except Exception as exc:

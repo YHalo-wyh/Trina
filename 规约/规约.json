@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.56",
-  "updated_at": "2026-12-21",
+  "product_version": "0.6.57",
+  "updated_at": "2026-12-22",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
   "verification_commands": {
@@ -55,6 +55,7 @@
         "ADR/0059-evidence-and-redaction.md",
         "ADR/0060-coding-sandbox.md",
         "ADR/0061-pi-runtime-boundaries.md",
+        "ADR/0062-console-output-and-dispatch.md",
         "design/README.md",
         "ADR/0001-brain-own-react-loop.md",
         "ADR/0002-text-json-action-protocol.md",
@@ -252,7 +253,7 @@
       "title": "单 Agent 逐步研究",
       "priority": "P0",
       "status": "implemented",
-      "implementation": ["trina/pi_core.py", "trina/brain/runtime.py", "trina/brain/agent.py", "trina/brain/chat.py", "trina/team_agent.py", "trina/brain/prompts.py", "trina/runtime_status.py", "trina/conversation.py", "trina/llm/openai_backend.py"],
+      "implementation": ["trina/pi_core.py", "trina/brain/runtime.py", "trina/brain/agent.py", "trina/brain/chat.py", "trina/team_agent.py", "trina/brain/prompts.py", "trina/runtime_status.py", "trina/conversation.py", "trina/llm/openai_backend.py", "trina/llm/cache.py", "trina/chat_store.py", "trina/tools/registry.py"],
       "verification": ["V-CONTRACT", "V-TESTS"],
       "rules": [
         {
@@ -270,8 +271,8 @@
         {
           "id": "TR-04-R03",
           "level": "MUST",
-          "statement": "多轮请求必须使用标准结构化消息，system 与初始合同保持稳定，同一 epoch 内动态状态只追加；继承检查点先归档再替换动态历史。Chat、Messages 与 Responses 使用各自原生字段。正常 HTTP EOF 可以结束已完整解析的响应；显式 incomplete、传输截断、非法 SSE 和未闭合工具参数不得判为成功。",
-          "tests": ["tests.test_llm_streaming.StreamingTests.test_chat_preserves_roles_streams_before_terminal_and_tallies_once", "tests.test_llm_streaming.StreamingTests.test_native_api_dialects_keep_conversation_structured", "tests.test_llm_streaming.StreamingTests.test_clean_eof_keeps_complete_chat_output_without_done_event", "tests.test_llm_streaming.StreamingTests.test_clean_eof_rejects_incomplete_tool_arguments", "tests.test_llm_streaming.StreamingTests.test_explicit_responses_incomplete_never_succeeds"]
+          "statement": "多轮请求必须使用标准结构化消息，system 与初始合同保持稳定，同一 epoch 内动态状态只追加；继承检查点先归档再替换动态历史。Chat、Messages 与 Responses 均须支持原生工具调用、多模态图片块与各自原生字段；正常 HTTP EOF 可以结束已完整解析的响应，显式 incomplete、传输截断、非法 SSE 和未闭合工具参数不得判为成功。",
+          "tests": ["tests.test_llm_streaming.StreamingTests.test_chat_preserves_roles_streams_before_terminal_and_tallies_once", "tests.test_llm_streaming.StreamingTests.test_native_api_dialects_keep_conversation_structured", "tests.test_llm_streaming.StreamingTests.test_clean_eof_keeps_complete_chat_output_without_done_event", "tests.test_llm_streaming.StreamingTests.test_clean_eof_rejects_incomplete_tool_arguments", "tests.test_llm_streaming.StreamingTests.test_explicit_responses_incomplete_never_succeeds", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_anthropic_and_responses_native_tools_multimodal_and_store"]
         },
         {
           "id": "TR-04-R04",
@@ -282,8 +283,8 @@
         {
           "id": "TR-04-R05",
           "level": "MUST",
-          "statement": "事实和台账必须按差量与周期检查点提供；自动压缩须保留用户约束、事实和最近完整工具链，原历史原子归档后才能替换，失败保持原件，Worker 的差量和压缩状态隔离。",
-          "tests": ["tests.test_cache_runtime.CacheRuntimeTests.test_state_delta_contains_only_changed_values_and_periodic_full_checkpoint", "tests.test_cache_runtime.CacheRuntimeTests.test_compaction_archives_original_and_preserves_constraints_facts_and_tool_pairs", "tests.test_cache_runtime.CacheRuntimeTests.test_archive_failure_keeps_original_messages_and_epoch", "tests.test_cache_runtime.CacheRuntimeTests.test_impossible_budget_keeps_latest_request_and_does_not_silently_drop_instructions", "tests.test_cache_runtime.CacheRuntimeTests.test_chat_automatically_compacts_and_keeps_worker_contexts_isolated", "tests.test_cache_runtime.CacheRuntimeTests.test_task_agent_uses_same_compaction_and_persists_diagnostics"]
+          "statement": "事实和台账必须按差量与周期检查点提供（编程路由无新增事实时静默推进）；自动压缩采用两阶段策略（先剪枝旧大体积工具输出，再原子归档建立继承检查点并支持在线编程可选语义摘要、异常安全降级），保留用户约束、事实和最近完整工具链，失败保持原件，Worker 的差量和压缩状态隔离。",
+          "tests": ["tests.test_cache_runtime.CacheRuntimeTests.test_state_delta_contains_only_changed_values_and_periodic_full_checkpoint", "tests.test_cache_runtime.CacheRuntimeTests.test_compaction_archives_original_and_preserves_constraints_facts_and_tool_pairs", "tests.test_cache_runtime.CacheRuntimeTests.test_archive_failure_keeps_original_messages_and_epoch", "tests.test_cache_runtime.CacheRuntimeTests.test_impossible_budget_keeps_latest_request_and_does_not_silently_drop_instructions", "tests.test_cache_runtime.CacheRuntimeTests.test_chat_automatically_compacts_and_keeps_worker_contexts_isolated", "tests.test_cache_runtime.CacheRuntimeTests.test_task_agent_uses_same_compaction_and_persists_diagnostics", "tests.test_omp_optimizations.P0OptimizationTests.test_code_route_omits_empty_pentest_state_delta_on_pure_reads", "tests.test_omp_optimizations.P0OptimizationTests.test_anthropic_cache_adds_sliding_tail_breakpoint", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_two_stage_compaction_prune_and_semantic_summary"]
         },
         {
           "id": "TR-04-R06",
@@ -320,6 +321,12 @@
           "level": "MUST",
           "statement": "运行时在可收尾分支接收 follow_up 后沿用当前生命周期和预算。RETRY 消耗决策轮数，注入追加消息不得绕过轮数上限。",
           "tests": ["tests.test_pi_core.TestPiCore.test_followup_queue_continues_without_restarting_agent", "tests.test_pi_core.TestPiCore.test_retry_and_followup_share_round_budget"]
+        },
+        {
+          "id": "TR-04-R12",
+          "level": "MUST",
+          "statement": "工具结果视图须按工具类别分档分配观察预算并去除重复字段，列表按预算动态展开且不修改原始 ToolResult.data。",
+          "tests": ["tests.test_omp_optimizations.P0OptimizationTests.test_observation_budget_dedupes_fields_and_keeps_large_lists"]
         }
       ]
     },
@@ -328,7 +335,7 @@
       "title": "统一工具契约",
       "priority": "P0",
       "status": "implemented",
-      "implementation": ["trina/tools/registry.py", "trina/tools/__init__.py", "trina/tools/terminal.py", "trina/tools/workspace.py", "trina/tools/search.py", "trina/tools/git.py", "trina/tools/external.py", "trina/repo_ui.py", "trina/tools/profile.py", "trina/tools/browser.py", "trina/browser/preview.cjs"],
+      "implementation": ["trina/tools/registry.py", "trina/tools/__init__.py", "trina/tools/terminal.py", "trina/tools/workspace.py", "trina/tools/search.py", "trina/tools/git.py", "trina/tools/external.py", "trina/tools/bash.py", "trina/kernels.py", "trina/scope.py", "trina/repo_ui.py", "trina/tools/profile.py", "trina/tools/browser.py", "trina/browser/preview.cjs"],
       "verification": ["V-CONTRACT", "V-TESTS"],
       "rules": [
         {
@@ -352,8 +359,8 @@
         {
           "id": "TR-05-R04",
           "level": "MUST",
-          "statement": "通用 Agent 必须有真实前台 argv 命令和项目文件读写编辑能力；命令经 run_external，路径经工作区护栏，写入原子替换，编辑匹配失败时不破坏原文件。",
-          "tests": ["tests.test_workspace_tools.WorkspaceToolTests.test_registered_coding_toolchain_writes_edits_reads_and_executes", "tests.test_workspace_tools.WorkspaceToolTests.test_edit_mismatch_is_non_destructive"]
+          "statement": "通用 Agent 必须有真实前台 argv 命令和进程内项目文件读写编辑能力；命令经 run_external，路径经工作区护栏，支持大文件流式读与哈希锚点、随机临时文件原子写入并保留 LF/CRLF 行尾、单文件多 hunk 与跨文件同路径原子替换，匹配失败时不破坏原文件。",
+          "tests": ["tests.test_workspace_tools.WorkspaceToolTests.test_registered_coding_toolchain_writes_edits_reads_and_executes", "tests.test_workspace_tools.WorkspaceToolTests.test_edit_mismatch_is_non_destructive", "tests.test_omp_optimizations.P0OptimizationTests.test_atomic_write_and_edit_preserve_lf_and_crlf", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_large_file_streaming_read_anchors_and_long_line_clip", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_edit_multi_hunk_diff_and_edit_many_same_file_atomic"]
         },
         {
           "id": "TR-05-R05",
@@ -364,8 +371,8 @@
         {
           "id": "TR-05-R06",
           "level": "MUST",
-          "statement": "workspace_search 必须返回有界结构化位置并优先使用 ripgrep，缺失时在相同工作区边界内降级；Bash 必须通过 terminal_exec argv 执行并保留真实退出状态。",
-          "tests": ["tests.test_workspace_search.WorkspaceSearchTests.test_search_is_registered_and_returns_structured_locations", "tests.test_workspace_search.WorkspaceSearchTests.test_search_rejects_escape_and_bounds_results", "tests.test_workspace_search.WorkspaceSearchTests.test_terminal_exec_runs_basic_bash"]
+          "statement": "workspace_search 与 workspace_find 必须返回有界结构化位置并优先使用 ripgrep（支持上下文行、files_only 与 .gitignore），缺失时在相同工作区边界内降级；bash/PTY 与 eval 必须收口至 scope.py 与 run_external，沙箱下隔离 bash 并 fail-closed 拒绝宿主机持久内核且脱敏密钥。",
+          "tests": ["tests.test_workspace_search.WorkspaceSearchTests.test_search_is_registered_and_returns_structured_locations", "tests.test_workspace_search.WorkspaceSearchTests.test_search_rejects_escape_and_bounds_results", "tests.test_workspace_search.WorkspaceSearchTests.test_terminal_exec_runs_basic_bash", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_search_context_lines_files_only_and_find_gitignore", "tests.test_omp_optimizations.P0OptimizationTests.test_bash_and_eval_respect_sandbox_and_scrub_env"]
         }
       ]
     },
@@ -828,7 +835,7 @@
       "title": "编程控制台与标准技能",
       "priority": "P1",
       "status": "implemented",
-      "implementation": ["trina/interactive.py", "trina/console_panels.py", "trina/console_ui.py", "trina/model_ui.py", "trina/ui_preferences.py", "trina/skills.py", "trina/tools/profile.py", "trina/sandbox.py", "trina/tools/external.py", "trina/tools/workspace.py", "trina/tools/search.py"],
+      "implementation": ["trina/interactive.py", "trina/console_panels.py", "trina/console_ui.py", "trina/model_ui.py", "trina/ui_preferences.py", "trina/skills.py", "trina/context.py", "trina/plan_review.py", "trina/tools/profile.py", "trina/sandbox.py", "trina/tools/external.py", "trina/tools/bash.py", "trina/kernels.py", "trina/tools/workspace.py", "trina/tools/search.py"],
       "verification": ["V-CONTRACT", "V-TESTS"],
       "rules": [
         {
@@ -852,8 +859,8 @@
         {
           "id": "TR-25-R04",
           "level": "MUST",
-          "statement": "常用编程工具按本轮输入扩展，网页预览按需装配，导出声明遵守可见名单。",
-          "tests": ["tests.test_tool_profile.ToolProfileTests.test_code_extensions_follow_current_turn_without_changing_prefix", "tests.test_tool_profile.ToolProfileTests.test_browser_only_binds_for_web_or_preview", "tests.test_tool_profile.ToolProfileTests.test_schema_export_uses_same_allowlist"]
+          "statement": "编程路由常驻 12 个核心工具，动态扩展工具经单调冻结保护前缀缓存，网页预览按需装配，项目约定（AGENTS.md/CLAUDE.md）与技能索引自动注入稳定合同且不越沙箱边界，导出声明遵守可见名单。",
+          "tests": ["tests.test_tool_profile.ToolProfileTests.test_code_extensions_follow_current_turn_without_changing_prefix", "tests.test_tool_profile.ToolProfileTests.test_browser_only_binds_for_web_or_preview", "tests.test_tool_profile.ToolProfileTests.test_schema_export_uses_same_allowlist", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_project_instructions_discovery_and_contract_injection"]
         },
         {
           "id": "TR-25-R05",
@@ -876,8 +883,14 @@
         {
           "id": "TR-25-R08",
           "level": "MUST",
-          "statement": "编程沙箱须由用户开启，启动失败和运行失败不得改用宿主执行。文件只改副本，同步命令与团队验收断网执行，关闭后保留副本。",
-          "tests": ["tests.test_sandbox.SandboxTests.test_switch_and_catalog", "tests.test_sandbox.SandboxTests.test_failure_is_blocking_and_busy_switch_refused", "tests.test_sandbox.SandboxTests.test_file_tools_and_manual_entry", "tests.test_sandbox.SandboxTests.test_links_and_exclusions", "tests.test_sandbox.SandboxTests.test_launcher_and_no_host_fallback", "tests.test_sandbox.SandboxTests.test_live_console_and_team"]
+          "statement": "编程沙箱须由用户开启，启动失败和运行失败不得改用宿主执行。文件只改副本，同步命令（含 bash）与团队验收断网执行，eval 持久内核 fail-closed 拒绝，关闭后保留副本。",
+          "tests": ["tests.test_sandbox.SandboxTests.test_switch_and_catalog", "tests.test_sandbox.SandboxTests.test_failure_is_blocking_and_busy_switch_refused", "tests.test_sandbox.SandboxTests.test_file_tools_and_manual_entry", "tests.test_sandbox.SandboxTests.test_links_and_exclusions", "tests.test_sandbox.SandboxTests.test_launcher_and_no_host_fallback", "tests.test_sandbox.SandboxTests.test_live_console_and_team", "tests.test_omp_optimizations.P0OptimizationTests.test_bash_and_eval_respect_sandbox_and_scrub_env"]
+        },
+        {
+          "id": "TR-25-R09",
+          "level": "MUST",
+          "statement": "除退出词与运行中审批/控制词外，控制台命令须以 / 开头以防自然语言误劫持；空闲 !cmd 经 run_external 执行，/plan 在线只读探索严禁挂载写入或命令执行工具。",
+          "tests": ["tests.test_omp_optimizations.P0OptimizationTests.test_bare_natural_language_is_not_hijacked_and_bang_runs_shell", "tests.test_omp_optimizations.P1OptimizationTests.test_p1_team_check_tool_and_plan_readonly_explore"]
         }
       ]
     },
@@ -976,6 +989,12 @@
           "level": "MUST",
           "statement": "全部通过的写计划须能导出总补丁，原分支和项目文件保持原样，验收可追溯。",
           "tests": ["tests.test_team.TeamIntegrationTests.test_parallel_git_and_independent_review", "tests.test_team.TeamIntegrationTests.test_failed_check_blocks_downstream_resume_from_same_base"]
+        },
+        {
+          "id": "TR-27-R09",
+          "level": "MUST",
+          "statement": "仅配置 --check 的写 Worker 可通过受控 check 工具自测预设命令，非写角色禁止调用；Worker 批内只读调用经统一执行器并发并按原序归并。",
+          "tests": ["tests.test_omp_optimizations.P1OptimizationTests.test_p1_team_check_tool_and_plan_readonly_explore", "tests.test_team_protocol.TeamProtocolTests.test_native_ids_arguments_and_long_results"]
         }
       ]
     },

@@ -110,7 +110,7 @@ description: 检查代码改动有没有覆盖边界情况
 
 要改上下文预算，可直接选择自动、500K、1M，或点「自定义 Token 数」输入整数或带 K、M 的值。自定义输入框内按 Esc、Ctrl+C 或 Ctrl+D 只取消本次输入。返回后仍可继续选择，原窗口值保持不变。
 
-例如 `/setup theme contrast` 切换高对比配色，`/setup footer compact` 精简底栏，`/setup icons off` 关闭命令图标。界面偏好立即生效，默认保存在 `~/.trina/ui-preferences.sqlite3`。可用 `TRINA_HOME` 切换保存目录，显式 `--config` 和 `--set` 仍可定义启动时使用的界面设置。`/theme saturn` 切换到 Saturn 皮肤，见 [Saturn 皮肤](#saturn-皮肤2026-12-09)。
+例如 `/setup theme contrast` 切换高对比配色，`/setup footer compact` 精简底栏，`/setup icons off` 关闭命令图标。界面偏好立即生效，默认保存在 `~/.trina/ui-preferences.sqlite3`。可用 `TRINA_HOME` 切换保存目录，显式 `--config` 和 `--set` 仍可定义启动时使用的界面设置。`/setup theme saturn` 切换到 Saturn 皮肤，见 [Saturn 皮肤](#saturn-皮肤2026-12-09)。
 
 Ctrl+C 进入退出清理时，先停止任务、调度器和 Subworker，并唤醒暂停/待审批任务，再在共用的 5 秒期限内等待线程。清理期间再次 Ctrl+C 跳过剩余线程等待，继续回收会话、后台进程和环境，不从 `thread.join()` 抛出中断堆栈。资源回收自身仍受各工具的关闭超时约束，不能保证任意同步调用立即结束。
 

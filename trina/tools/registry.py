@@ -177,7 +177,8 @@ class ToolResultView:
         if not findings:
             findings = _derive_findings(result.data)
         artifact_ref = result.artifact_ref or _derive_artifact_ref(result)
-        compact, truncated = _compact_value(result.data or {}, max_chars=max(400, max_chars - 600))
+        view_data = _dedupe_view_data(result.data or {})
+        compact, truncated = _compact_value(view_data, max_chars=max(400, max_chars - 600))
         return cls(status=status, summary=result.summary or result.error or "(无摘要)",
                    key_findings=tuple(findings[:8]), errors=tuple(errors[:6]), data=compact,
                    artifact_ref=artifact_ref, truncated=bool(result.truncated or truncated),
@@ -240,8 +241,21 @@ def _derive_findings(data: Any) -> list[str]:
     return findings
 
 
+def _dedupe_view_data(data: Any) -> Any:
+    """在生成模型视图前移除同一结果的双份重复字段，保留原始 result.data 不变。"""
+    if not isinstance(data, dict):
+        return data
+    cleaned = dict(data)
+    if isinstance(cleaned.get("text"), str) and cleaned.get("text") and isinstance(cleaned.get("matches"), list):
+        cleaned.pop("matches", None)
+    if (isinstance(cleaned.get("stdout"), str) and isinstance(cleaned.get("output"), str)
+            and cleaned["stdout"] == cleaned["output"]):
+        cleaned.pop("output", None)
+    return cleaned
+
+
 def _compact_value(value: Any, *, max_chars: int, depth: int = 0) -> tuple[Any, bool]:
-    """递归压缩 JSON 数据，保留计数和稳定的前几个条目。"""
+    """递归压缩 JSON 数据，按剩余字符预算保留列表与主要正文。"""
     if depth > 4:
         return "…", True
     if isinstance(value, str):
@@ -251,15 +265,25 @@ def _compact_value(value: Any, *, max_chars: int, depth: int = 0) -> tuple[Any, 
     if isinstance(value, (int, float, bool)) or value is None:
         return value, False
     if isinstance(value, list):
-        limit = 12
+        max_items = 200 if max_chars >= 2400 else 12
         items = []
-        truncated = len(value) > limit
-        for item in value[:limit]:
-            compact, cut = _compact_value(item, max_chars=max(120, max_chars // max(1, limit)), depth=depth + 1)
+        used = 0
+        truncated = False
+        per_item = max(120, min(600, max_chars // 4))
+        for index, item in enumerate(value):
+            if index >= max_items:
+                truncated = True
+                break
+            compact, cut = _compact_value(item, max_chars=per_item, depth=depth + 1)
+            cost = len(str(compact)) + 4
+            if items and used + cost > max_chars:
+                truncated = True
+                break
             items.append(compact)
+            used += cost
             truncated = truncated or cut
-        if truncated:
-            return {"items": items, "total": len(value), "omitted": max(0, len(value) - limit)}, True
+        if truncated or len(items) < len(value):
+            return {"items": items, "total": len(value), "omitted": max(0, len(value) - len(items))}, True
         return items, False
     if isinstance(value, dict):
         output: dict[str, Any] = {}
@@ -269,16 +293,17 @@ def _compact_value(value: Any, *, max_chars: int, depth: int = 0) -> tuple[Any, 
                 truncated = True
                 break
             child_limit = max(120, max_chars // 8)
-            # 文件读取和终端工具把主要证据放在单个文本字段中。平均分配
-            # 预算会把短源码截成约 250 字符，迫使模型用 sed/cat 重复读取。
-            # 给稳定的正文键保留更大的连续窗口，其他字段继续按原策略收缩。
+            # 文件读取、技能文档、检索与终端工具把主要证据放在单个正文或列表字段中，
+            # 为这些稳定键保留连续预算，避免被迫反复重读或丢失报错堆栈。
             field_name = str(key).lower()
-            if depth == 0 and field_name == "text":
+            if depth == 0 and field_name in {"text", "content", "source"}:
                 child_limit = max(child_limit, max_chars - 160)
+            elif depth == 0 and field_name in {"stdout", "stderr", "files", "matches", "diff"}:
+                child_limit = max(child_limit, max_chars - 240)
             elif field_name in {"text", "stdout", "stderr", "content", "source"}:
-                child_limit = max(child_limit, min(1800, max_chars - 160))
+                child_limit = max(child_limit, min(4000, max_chars - 160))
             if (depth == 0 and field_name in {"stdout", "stderr"} and isinstance(item, str)
-                    and str(value.get("evidence_id", "")).startswith("cmd-")):
+                    and (str(value.get("evidence_id", "")).startswith("cmd-") or "exit_code" in value)):
                 from ..command_output import command_excerpt
                 other = value.get("stderr" if field_name == "stdout" else "stdout")
                 if isinstance(other, str) and other:

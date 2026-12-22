@@ -49,15 +49,62 @@ class PlanReview:
     layers: tuple[tuple[PlanBranch, ...], ...] = ()
     notes: tuple[str, ...] = ()
 
-    def request(self, backend) -> PlanReview:
-        response = backend.complete_messages([
-            {"role": "system", "content": _SPLIT if self.split_preview else _CLARIFY},
+    def request(self, backend, *, ctx=None, registry=None, max_explore_rounds: int = 6) -> PlanReview:
+        readonly_tools = None
+        schemas = None
+        if ctx is not None and registry is not None and getattr(backend, "supports_native_tools", False):
+            from .tools.registry import ToolRegistry
+            from .tools.schema import tool_schemas
+            allowed_names = ("workspace_read", "workspace_find", "workspace_search")
+            selected = [registry.get(name) for name in allowed_names if registry.get(name) is not None]
+            if selected:
+                readonly_tools = ToolRegistry(selected)
+                schemas = tool_schemas(readonly_tools, include_finish=False)
+
+        system = _SPLIT if self.split_preview else _CLARIFY
+        if readonly_tools is not None:
+            system += (
+                "\n你可以先调用提供的只读工作区工具（read / workspace_find / workspace_search）查阅真实源码与结构，"
+                "最多 6 轮探索，严禁编造文件名或行号；信息足够后直接输出最终 JSON 对象，不要调用写入工具。"
+            )
+        messages: list[dict] = [
+            {"role": "system", "content": system},
             {"role": "user", "content": json.dumps({"task": self.task, "answers": self.answers}, ensure_ascii=False)},
-        ])
-        if not response.ok:
-            raise ValueError(response.error or "模型未完成澄清")
-        if response.tool_calls:
-            raise ValueError("计划澄清仅接收文本")
+        ]
+        response = None
+        for _ in range(max_explore_rounds + 1):
+            kwargs = {"tools": schemas} if schemas else {}
+            response = backend.complete_messages(messages, **kwargs)
+            if not response.ok:
+                raise ValueError(response.error or "模型未完成澄清")
+            if not response.tool_calls:
+                break
+            if readonly_tools is None:
+                raise ValueError("计划澄清仅接收文本")
+            messages.append({
+                "role": "assistant",
+                "content": response.text or "",
+                "tool_calls": [call.to_dict() for call in response.tool_calls],
+            })
+            from .tools.schema import parse_arguments
+            for call in response.tool_calls:
+                params, err = parse_arguments(call.arguments)
+                if err:
+                    obs = f"[参数错误] {err}"
+                else:
+                    params.pop("_depends_on", None)
+                    res = readonly_tools.execute(call.name, params, ctx, call_id=call.id)
+                    obs = res.to_observation(max_chars=12_000)
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": obs})
+        else:
+            # 探索轮次耗尽后做一次无工具收尾请求输出最终 JSON
+            messages.append({"role": "user", "content": "请基于已查阅的真实代码，立即输出最终 JSON 对象。"})
+            response = backend.complete_messages(messages)
+            if not response.ok:
+                raise ValueError(response.error or "模型未完成澄清")
+            if response.tool_calls:
+                raise ValueError("计划澄清仅接收文本")
+        assert response is not None
         text = response.text.strip()
         if text.startswith("```") and text.endswith("```") and "\n" in text:
             text = text.split("\n", 1)[1][:-3].strip()
