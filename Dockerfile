@@ -5,6 +5,7 @@ WORKDIR /opt/trina
 COPY pyproject.toml README.md ./
 COPY trina ./trina
 COPY configs/trina.yaml ./configs/trina.yaml
+COPY skills ./skills
 RUN python -m pip install --no-cache-dir .
 ENV TRINA_LLM_BACKEND=openai \
     TRINA_SCOPE_EXPLOIT_LEVEL=exploit \
@@ -13,7 +14,7 @@ ENV TRINA_LLM_BACKEND=openai \
     TRINA_BENCH_COMMANDER_EXTENSION_SECONDS=60 \
     TRINA_BENCH_COMMANDER_MAX_EXTENSIONS=1 \
     TRINA_BENCH_COMMANDER_CHECKPOINT_STEPS=8 \
-    TRINA_BENCH_PER_TASK_SECONDS=420 \
+    TRINA_BENCH_PER_TASK_SECONDS=0 \
     TRINA_BENCH_TOTAL_SECONDS=21600 \
     TRINA_BENCH_ATTEMPTS=2 \
     TRINA_BENCH_WORKERS=2 \

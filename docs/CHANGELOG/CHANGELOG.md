@@ -1,5 +1,9 @@
 # Trina 更新日志
 
+## 0.6.59 · 2026-12-22 · 托管评测取消默认单题时限
+
+- **取消镜像默认单题预算**：托管镜像将 `TRINA_BENCH_PER_TASK_SECONDS` 默认设为 `0`，不再由 Trina 为每道题设置 420 秒墙钟预算；整场总时限仍由 `TRINA_BENCH_TOTAL_SECONDS` 与平台任务窗口共同约束。
+
 ## 0.6.58 · 2026-12-22 · 多任务团队四路并发、原始目标透传与单命令收敛
 
 - **原始总目标零失真透传**：`TeamBoard.create()` 持久化保存 `--goal` 原始总目标并通过 `context()` 以 `project_goal` 原样透传给每个 Worker；`Commander.decompose()` 只需输出 1–2 句分工边界并在接口契约已明确时将 `watch` 留空，消除规划转述丢失类型或边界条件的问题。

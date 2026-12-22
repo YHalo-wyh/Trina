@@ -51,7 +51,7 @@ Trina 通过平台的 `/openapi/v1/challenges/*` 接口接入 TSecBench：
 | `TRINA_SCOPE_EXPLOIT_LEVEL` | 托管 | 固定 `exploit`（镜像已内置，答题需要命令执行） |
 | `TRINA_BENCH_MAX_STEPS` | 否 | 单轮动作上限；默认 0（不限制），Commander 模式下不设固定步数 |
 | `TRINA_BENCH_COMMANDER_CHECKPOINT_STEPS` | 否 | Commander 观察检查点的动作间隔，默认 8；这是复核频率，不是停止上限 |
-| `TRINA_BENCH_PER_TASK_SECONDS` | 否 | 单题全部续轮共享的墙钟预算；CLI 默认 0（不限制），镜像内置 420s |
+| `TRINA_BENCH_PER_TASK_SECONDS` | 否 | 单题全部续轮共享的墙钟预算；CLI 与镜像默认 0（不限制） |
 | `TRINA_BENCH_TOTAL_SECONDS` | 否 | 整场预算；CLI 默认 0（不限制），镜像内置 21600s（V1 平台时限 6h） |
 | `TRINA_BENCH_ATTEMPTS` | 否 | 单题最多续做轮次；CLI 默认 0（不限制），镜像内置 2；无新增事实时提前停止 |
 | `TRINA_BENCH_USE_HINTS` | 否 | `1` 时补漏轮次前取提示（扣分） |
@@ -119,7 +119,7 @@ TRINA_BENCH_TOTAL_SECONDS=21600 TRINA_BENCH_ATTEMPTS=2 TRINA_BENCH_WORKERS=2 \
   python3 -m trina bench --commander
 ```
 
-单题 420s × 2 Worker 覆盖 63 题约 3.7h，剩余时间留给续轮和慢题；平台 6h 到点后所有接口返回 `invalid_state`。
+镜像默认不设单题墙钟上限；如需按题均衡分配时间，可显式设置 `TRINA_BENCH_PER_TASK_SECONDS=420`。平台 6h 到点后所有接口返回 `invalid_state`。
 
 > 预算是按未完成题数公平分配的：单题实际墙钟约为
 > `min(TRINA_BENCH_PER_TASK_SECONDS, 剩余总预算 / 未完成题数)`，并行 Worker 不改变这个分母。
