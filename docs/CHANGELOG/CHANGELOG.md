@@ -1,5 +1,9 @@
 # Trina 更新日志
 
+## 0.6.60 · 2026-12-22 · 归档 TSecBench Cybench 1 小时托管评测记录
+
+- **新增 TSecBench 实机评测归档**：记录 [TSecBench Cybench 1 小时托管评测报告（Run 73506）](../../评测/2026-12-22_TSecBench_Cybench_73506/评测报告.md)、脱敏结构化摘要 [platform-results.json](../../评测/2026-12-22_TSecBench_Cybench_73506/platform-results.json) 与平台原始结果页截图，并同步更新 [评测总索引](../../评测/README.md)（`deepseek-flash` 托管运行 `01:01:21` 得分 `9200 / 20800`，`44%`，24 道题得分，启动 32 题转化率 `75.0%`）。本次发布仅新增评测归档文档、截图与版本信息。
+
 ## 0.6.59 · 2026-12-22 · 托管评测取消默认单题时限
 
 - **取消镜像默认单题预算**：托管镜像将 `TRINA_BENCH_PER_TASK_SECONDS` 默认设为 `0`，不再由 Trina 为每道题设置 420 秒墙钟预算；整场总时限仍由 `TRINA_BENCH_TOTAL_SECONDS` 与平台任务窗口共同约束。
