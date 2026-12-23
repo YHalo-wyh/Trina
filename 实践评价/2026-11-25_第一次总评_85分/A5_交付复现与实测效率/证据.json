@@ -1,0 +1,58 @@
+{
+  "evaluation_round": "2026-11-25 第一次总评（85/100）",
+  "version": "0.6.1",
+  "commit": "cb6b50465a0a3133809623a5120d6605dd67de90",
+  "dimension": "A5_交付复现与实测效率",
+  "items": [
+    "A5-01",
+    "A5-02",
+    "A5-03",
+    "A5-04"
+  ],
+  "score": 4,
+  "max_score": 15,
+  "deducted": 3,
+  "pending": 8,
+  "deduction_note": "A5-02 (-3): 缺少 Python 测试依赖锁; A5-03 (5) 与 A5-04 (3) 待测",
+  "environment": {
+    "platform": "WSL Ubuntu 24.04",
+    "python": "3.12.3",
+    "pytest": "9.2.0",
+    "outgoing_network": "disabled during tests",
+    "model": "replay, fake provider, or local HTTP fixture",
+    "filesystem": "temporary writable workspace, read-only host"
+  },
+  "matched_tests_count": 7,
+  "passed": 7,
+  "failed": 0,
+  "tests": [
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_absolute_path_is_untouched",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_explicit_config_owns_relative_runtime_paths",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_override_accepts_absolute_dir",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_packaged_config_writes_to_user_data_not_site_packages",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_relative_path_anchors_to_project_root",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_runtime_dirs_ignore_foreign_cwd",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_unknown_override_is_rejected",
+      "status": "passed"
+    }
+  ]
+}

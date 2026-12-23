@@ -1,0 +1,209 @@
+{
+  "evaluation_round": "2026-12-23 第二次总评（89/100，较上次 +4）",
+  "version": "0.6.60",
+  "commit": "db4098d85350273185eb9298a66eae60220a097e",
+  "dimension": "A2_任务编排与并发",
+  "items": [
+    "A2-01",
+    "A2-02",
+    "A2-03",
+    "A2-04"
+  ],
+  "score": 20,
+  "max_score": 20,
+  "delta_vs_r1": 4,
+  "deducted": 0,
+  "pending": 0,
+  "gain_note": "A2-04 (+4): 默认 llm.tool_parallelism=4 落地，同轮无依赖只读工具真实并发重叠并保序按 ID 归并，依赖失败跳过且写工具自动串行保护",
+  "independent_audit": {
+    "default_tool_parallelism": 4,
+    "parallel_reply": "parallel-ok",
+    "parallel_max_concurrency": 2,
+    "overlap_seconds": 0.125,
+    "intervals_overlapped": true,
+    "call_ids_preserved_in_order": true,
+    "parallel_elapsed_seconds": 0.375,
+    "serial_elapsed_seconds": 0.562,
+    "serial_max_concurrency": 1,
+    "dependency_failure_skipped": true,
+    "non_readonly_write_max_concurrency": 1,
+    "non_readonly_write_ids_preserved": true,
+    "a2_04_passed": true
+  },
+  "environment": {
+    "platform": "Windows 10 (AMD64)",
+    "python": "3.10.11",
+    "outgoing_network": "disabled (offline replay / local fixtures only)",
+    "pytest": "9.1.1"
+  },
+  "matched_tests_count": 33,
+  "passed": 33,
+  "failed": 0,
+  "tests": [
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_batch_executes_all_calls_in_one_decision_and_pairs_every_id",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_default_path_is_goal_driven_layered_and_periodic",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_failed_dependency_is_skipped_without_consuming_action_budget",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_finish_mixed_with_tool_rejects_entire_batch",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_stop_cancels_remaining_calls_but_keeps_protocol_complete",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_failed_timeout_and_cancelled_jobs_cannot_confirm_findings",
+      "status": "passed",
+      "time_seconds": 0.72
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_model_advances_independent_tool_before_background_result",
+      "status": "passed",
+      "time_seconds": 0.991
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_only_finished_job_has_stable_evidence_and_tampering_is_rejected",
+      "status": "passed",
+      "time_seconds": 0.6
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_project_cwd_and_complete_multi_job_recovery",
+      "status": "passed",
+      "time_seconds": 1.639
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_status_waits_for_all_jobs_and_archives_each_evidence",
+      "status": "passed",
+      "time_seconds": 1.106
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_actual_api_requests_use_separate_models_effort_and_usage",
+      "status": "passed",
+      "time_seconds": 0.913
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_console_defaults_do_not_mutate_parent_and_configuration_validates",
+      "status": "passed",
+      "time_seconds": 0.005
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_cross_thread_submission_configure_dedup_and_cancellation",
+      "status": "passed",
+      "time_seconds": 0.188
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_footer_metrics_share_one_row_and_survive_resize",
+      "status": "passed",
+      "time_seconds": 0.023
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_parallel_models_and_reasoning_are_bound_to_each_task_and_restored",
+      "status": "passed",
+      "time_seconds": 0.293
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_real_replay_workers_execute_in_independent_directories",
+      "status": "passed",
+      "time_seconds": 0.945
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_subworker_panel_keyboard_targets_selected_worker",
+      "status": "passed",
+      "time_seconds": 0.051
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_tactical_worker_injects_fgs_seed_caps_steps_and_absorbs_verified_facts",
+      "status": "passed",
+      "time_seconds": 0.348
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_task_provider_overrides_defaults_without_writing_profile_store",
+      "status": "passed",
+      "time_seconds": 0.003
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_timeout_and_backend_error_do_not_complete_or_deadlock_dependents",
+      "status": "passed",
+      "time_seconds": 0.153
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_declared_dependency_does_not_start_early",
+      "status": "passed",
+      "time_seconds": 0.56
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_eight_reads_respect_configured_limit",
+      "status": "passed",
+      "time_seconds": 1.278
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_failure_isolated_and_call_ids_stay_in_model_order",
+      "status": "passed",
+      "time_seconds": 0.491
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_four_independent_reads_overlap",
+      "status": "passed",
+      "time_seconds": 0.546
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_measured_parallel_speedup_against_serial",
+      "status": "passed",
+      "time_seconds": 2.357
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_non_code_route_readonly_queries_overlap_in_parallel",
+      "status": "passed",
+      "time_seconds": 0.648
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_overlapping_writes_remain_serial_and_keep_order",
+      "status": "passed",
+      "time_seconds": 0.615
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_parallel_state_merge_keeps_all_receipts",
+      "status": "passed",
+      "time_seconds": 0.562
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_single_read_keeps_original_path_and_receipt_pair",
+      "status": "passed",
+      "time_seconds": 0.435
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_speculative_prefetch_discards_cleanly_on_steer_without_state_pollution",
+      "status": "passed",
+      "time_seconds": 0.265
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_speculative_prefetch_starts_first_read_before_llm_stream_finishes",
+      "status": "passed",
+      "time_seconds": 0.438
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_task_agent_real_path_uses_the_same_parallel_executor",
+      "status": "passed",
+      "time_seconds": 4.524
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_two_independent_reads_overlap",
+      "status": "passed",
+      "time_seconds": 0.611
+    }
+  ]
+}

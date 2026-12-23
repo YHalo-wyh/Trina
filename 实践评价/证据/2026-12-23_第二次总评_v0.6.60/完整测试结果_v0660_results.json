@@ -1,0 +1,1251 @@
+{
+  "date": "2026-12-23",
+  "version": "0.6.60",
+  "commit": "db4098d85350273185eb9298a66eae60220a097e",
+  "environment": {
+    "platform": "Windows 10 (AMD64)",
+    "python": "3.10.11",
+    "outgoing_network": "disabled (offline replay / local fixtures only)",
+    "pytest": "9.1.1"
+  },
+  "summary": {
+    "passed": 246,
+    "failed": 0,
+    "skipped": 0,
+    "subtests_passed": 43,
+    "elapsed_seconds": 77.93,
+    "original_36_scoring_nodes_missing": 0
+  },
+  "tests": [
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_action_level_gate",
+      "status": "passed",
+      "time_seconds": 0.135
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_denials_are_audited",
+      "status": "passed",
+      "time_seconds": 0.107
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_destructive_switch_off",
+      "status": "passed",
+      "time_seconds": 0.114
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_exception_isolated",
+      "status": "passed",
+      "time_seconds": 0.136
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_full_trust_executes_without_scope_or_risk_denial",
+      "status": "passed",
+      "time_seconds": 0.125
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_long_raw_output_is_archived_and_observation_only_has_reference",
+      "status": "passed",
+      "time_seconds": 0.139
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_missing_required_rejected",
+      "status": "passed",
+      "time_seconds": 0.088
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_module_subset_is_not_polluted_by_previous_full_build",
+      "status": "passed",
+      "time_seconds": 0.122
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_out_of_scope_target_denied",
+      "status": "passed",
+      "time_seconds": 0.106
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_prompt_block_and_describe",
+      "status": "passed",
+      "time_seconds": 0.053
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_runtime_tool_definitions_keep_parameters_without_tutorial_examples",
+      "status": "passed",
+      "time_seconds": 0.054
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_success_path_absorbs_facts",
+      "status": "passed",
+      "time_seconds": 0.146
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_timeout",
+      "status": "passed",
+      "time_seconds": 0.43
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_timeout_cannot_commit_late_state_or_log",
+      "status": "passed",
+      "time_seconds": 0.482
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_type_coercion_and_enum",
+      "status": "passed",
+      "time_seconds": 0.159
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_unknown_param_rejected",
+      "status": "passed",
+      "time_seconds": 0.085
+    },
+    {
+      "id": "tests/test_registry.py::TestRegistry::test_unknown_tool",
+      "status": "passed",
+      "time_seconds": 0.081
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_batch_executes_all_calls_in_one_decision_and_pairs_every_id",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_default_path_is_goal_driven_layered_and_periodic",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_failed_dependency_is_skipped_without_consuming_action_budget",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_finish_mixed_with_tool_rejects_entire_batch",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_stop_cancels_remaining_calls_but_keeps_protocol_complete",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_chain_valid_after_writes",
+      "status": "passed",
+      "time_seconds": 0.027
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_cli_show_verifies_and_summarizes_in_one_pass",
+      "status": "passed",
+      "time_seconds": 0.13
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_cli_tail_retains_order_and_limit_semantics",
+      "status": "passed",
+      "time_seconds": 0.105
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_corrupt_record_fails_verify_and_is_visible_in_show_and_tail",
+      "status": "passed",
+      "time_seconds": 0.121
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_deleted_record_detected",
+      "status": "passed",
+      "time_seconds": 0.027
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_prev_hash_links",
+      "status": "passed",
+      "time_seconds": 0.011
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_redact_helper",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_resume_continues_chain",
+      "status": "passed",
+      "time_seconds": 0.025
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_secrets_redacted",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_sha256_text_stable",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_summary_counts",
+      "status": "passed",
+      "time_seconds": 0.016
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_tamper_detected",
+      "status": "passed",
+      "time_seconds": 0.027
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_failed_timeout_and_cancelled_jobs_cannot_confirm_findings",
+      "status": "passed",
+      "time_seconds": 0.72
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_model_advances_independent_tool_before_background_result",
+      "status": "passed",
+      "time_seconds": 0.991
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_only_finished_job_has_stable_evidence_and_tampering_is_rejected",
+      "status": "passed",
+      "time_seconds": 0.6
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_project_cwd_and_complete_multi_job_recovery",
+      "status": "passed",
+      "time_seconds": 1.639
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_status_waits_for_all_jobs_and_archives_each_evidence",
+      "status": "passed",
+      "time_seconds": 1.106
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_background_child_processes_are_cancelled_with_parent",
+      "status": "passed",
+      "time_seconds": 0.593
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_background_completion_preserves_dispatch_owner",
+      "status": "passed",
+      "time_seconds": 0.389
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_background_environment_does_not_inherit_model_keys",
+      "status": "passed",
+      "time_seconds": 0.268
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_background_progress_completion_and_nonzero_exit_are_real",
+      "status": "passed",
+      "time_seconds": 0.857
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_chat_reads_running_job_at_request_tail_then_observes_completion",
+      "status": "passed",
+      "time_seconds": 0.883
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_compact_status_includes_real_host_and_available_empty_worker_pool",
+      "status": "passed",
+      "time_seconds": 0.055
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_failed_start_result_does_not_leave_unreported_process",
+      "status": "passed",
+      "time_seconds": 0.287
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_idle_status_can_be_omitted_without_hiding_worker_transitions",
+      "status": "passed",
+      "time_seconds": 0.051
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_restricted_mode_rejects_start_before_any_process_launch",
+      "status": "passed",
+      "time_seconds": 0.096
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_snapshot_is_bounded_redacted_and_round_trips",
+      "status": "passed",
+      "time_seconds": 0.051
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_statebar_is_tail_message_data_and_does_not_rewrite_prefix",
+      "status": "passed",
+      "time_seconds": 0.368
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_timed_out_start_call_cancels_only_its_own_background_job",
+      "status": "passed",
+      "time_seconds": 0.451
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_timeout_cancel_and_session_isolation",
+      "status": "passed",
+      "time_seconds": 0.397
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_active_chat_cannot_be_opened_twice_and_lock_releases_on_close",
+      "status": "passed",
+      "time_seconds": 0.341
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_background_completion_snapshot_resumes_without_replaying_work",
+      "status": "passed",
+      "time_seconds": 0.508
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_batch_read_delivers_all_short_files_in_one_model_reply",
+      "status": "passed",
+      "time_seconds": 0.326
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_chat_shows_public_progress_before_read_and_recovers_it_once",
+      "status": "passed",
+      "time_seconds": 0.711
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_code_chat_restores_the_same_tools_in_native_and_legacy_records",
+      "status": "passed",
+      "time_seconds": 1.744
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_code_chat_sends_only_new_evidence_while_retaining_raw_command_results",
+      "status": "passed",
+      "time_seconds": 0.751
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_commander_resume_keeps_an_advertised_worker_tool_optional",
+      "status": "passed",
+      "time_seconds": 0.732
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_compacted_chat_resumes_revision_and_preserves_original_instructions",
+      "status": "passed",
+      "time_seconds": 1.141
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_consecutive_tool_rounds_do_not_prompt_or_print_progress",
+      "status": "passed",
+      "time_seconds": 0.848
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_console_switches_by_number_and_restores_usage_without_model_call",
+      "status": "passed",
+      "time_seconds": 0.596
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_corrupt_audit_refuses_resume_without_overwriting_history",
+      "status": "passed",
+      "time_seconds": 0.247
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_corrupt_target_keeps_current_chat_and_running_resume_does_not_unpause",
+      "status": "passed",
+      "time_seconds": 0.435
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_failed_sqlite_transaction_keeps_previous_snapshot",
+      "status": "passed",
+      "time_seconds": 0.277
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_internal_failure_classification_and_old_pause_command_are_not_displayed",
+      "status": "passed",
+      "time_seconds": 0.005
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_late_title_does_not_write_to_closed_chat",
+      "status": "passed",
+      "time_seconds": 0.236
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_legacy_text_only_session_resumes_as_normal_chat",
+      "status": "passed",
+      "time_seconds": 0.41
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_list_last_and_prefix_switch_without_rendering_tool_json_as_answer",
+      "status": "passed",
+      "time_seconds": 0.769
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_model_can_use_read_name_in_native_and_json_protocols",
+      "status": "passed",
+      "time_seconds": 0.579
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_online_title_runs_after_first_reply_and_preserves_newer_turns",
+      "status": "passed",
+      "time_seconds": 0.457
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_online_title_waits_until_all_model_rounds_in_the_turn_finish",
+      "status": "passed",
+      "time_seconds": 0.329
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_recent_list_is_project_scoped_and_does_not_store_provider_configuration",
+      "status": "passed",
+      "time_seconds": 0.251
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_restore_does_not_replay_executed_tool_or_revive_background_job",
+      "status": "passed",
+      "time_seconds": 0.553
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_resume_reads_latest_snapshot_after_exclusive_lock",
+      "status": "passed",
+      "time_seconds": 0.391
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_same_second_new_chats_get_distinct_ids_and_restore_uses_current_guard",
+      "status": "passed",
+      "time_seconds": 0.456
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_saved_chat_restores_messages_facts_ledger_usage_and_delta_baseline",
+      "status": "passed",
+      "time_seconds": 0.449
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_selector_is_searchable_and_cancel_keeps_current_chat",
+      "status": "passed",
+      "time_seconds": 0.506
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_streamed_notes_follow_their_native_call_boundaries_once",
+      "status": "passed",
+      "time_seconds": 0.839
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_vt_resume_previews_while_busy_and_switches_without_exiting",
+      "status": "passed",
+      "time_seconds": 0.892
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_absolute_path_is_untouched",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_explicit_config_owns_relative_runtime_paths",
+      "status": "passed",
+      "time_seconds": 0.005
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_override_accepts_absolute_dir",
+      "status": "passed",
+      "time_seconds": 0.013
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_packaged_config_writes_to_user_data_not_site_packages",
+      "status": "passed",
+      "time_seconds": 0.007
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_relative_path_anchors_to_project_root",
+      "status": "passed",
+      "time_seconds": 0.003
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_runtime_dirs_ignore_foreign_cwd",
+      "status": "passed",
+      "time_seconds": 0.015
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_unknown_override_is_rejected",
+      "status": "passed",
+      "time_seconds": 0.011
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_chat_history_is_append_only_and_protocol_is_not_streamed",
+      "status": "passed",
+      "time_seconds": 0.525
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_chat_preserves_roles_streams_before_terminal_and_tallies_once",
+      "status": "passed",
+      "time_seconds": 0.017
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_clean_eof_keeps_complete_chat_output_without_done_event",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_clean_eof_rejects_incomplete_tool_arguments",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_disconnect_after_response_headers_does_not_resend_request",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_disconnect_before_response_retries_then_returns_success_or_final_error",
+      "status": "passed",
+      "time_seconds": 3.281
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_explicit_responses_incomplete_never_succeeds",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_http_account_errors_return_without_waiting_for_eof_and_redact_keys",
+      "status": "passed",
+      "time_seconds": 2.322
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_http_error_with_stalled_body_still_reports_received_status",
+      "status": "passed",
+      "time_seconds": 1.601
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_interactive_reconnect_uses_configured_count_and_capped_backoff",
+      "status": "passed",
+      "time_seconds": 0.005
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_malformed_sse_and_length_finish_are_errors",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_native_api_dialects_keep_conversation_structured",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_protocol_after_prose_is_held_before_it_can_reach_the_ui",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_real_http_delivers_delta_before_server_completes_response",
+      "status": "passed",
+      "time_seconds": 0.596
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_sse_tracks_only_completed_calls_before_each_text_block",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_stream_errors_keep_error_code_and_arrive_before_eof",
+      "status": "passed",
+      "time_seconds": 1.777
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_stream_terminal_events_finish_without_waiting_for_eof",
+      "status": "passed",
+      "time_seconds": 1.746
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_terminal_replaces_one_stream_card_and_keeps_draft",
+      "status": "passed",
+      "time_seconds": 0.005
+    },
+    {
+      "id": "tests/test_interactive.py::TestApprovalModes::test_answer_releases_waiter",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_interactive.py::TestApprovalModes::test_level_thresholds",
+      "status": "passed",
+      "time_seconds": 0.0
+    },
+    {
+      "id": "tests/test_interactive.py::TestApprovalModes::test_off_mode_never_waits",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_interactive.py::TestApprovalModes::test_timeout_is_fail_closed",
+      "status": "passed",
+      "time_seconds": 0.205
+    },
+    {
+      "id": "tests/test_interactive.py::TestAgentHumanHooks::test_approval_allows_action",
+      "status": "passed",
+      "time_seconds": 0.502
+    },
+    {
+      "id": "tests/test_interactive.py::TestAgentHumanHooks::test_human_rejection_skips_action",
+      "status": "passed",
+      "time_seconds": 0.445
+    },
+    {
+      "id": "tests/test_interactive.py::TestAgentHumanHooks::test_steering_queue_reaches_agent",
+      "status": "passed",
+      "time_seconds": 0.524
+    },
+    {
+      "id": "tests/test_interactive.py::TestAgentHumanHooks::test_stop_event_halts_loop",
+      "status": "passed",
+      "time_seconds": 0.194
+    },
+    {
+      "id": "tests/test_interactive.py::TestPlayPlan::test_plan_autostarts_lab_and_reuses_existing",
+      "status": "passed",
+      "time_seconds": 2.354
+    },
+    {
+      "id": "tests/test_interactive.py::TestPlayPlan::test_plan_requires_something_to_attack",
+      "status": "passed",
+      "time_seconds": 0.009
+    },
+    {
+      "id": "tests/test_interactive.py::TestPlayPlan::test_plan_with_explicit_target",
+      "status": "passed",
+      "time_seconds": 0.01
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_chat_sends_general_system_and_contract_as_user_data",
+      "status": "passed",
+      "time_seconds": 0.216
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_controller_denial_is_surfaced_to_model_and_user",
+      "status": "passed",
+      "time_seconds": 0.298
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_dsml_tool_action_is_executed_instead_of_rendered",
+      "status": "passed",
+      "time_seconds": 0.338
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_external_harness_can_preserve_a_hard_model_call_budget_without_platform_code",
+      "status": "passed",
+      "time_seconds": 0.346
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_finish_summary_replaces_provisional_text_and_reports_model_source",
+      "status": "passed",
+      "time_seconds": 0.307
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_human_rejection_blocks_tool",
+      "status": "passed",
+      "time_seconds": 0.301
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_native_batch_executes_all_tools_before_next_model_call",
+      "status": "passed",
+      "time_seconds": 0.425
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_native_tool_calls_use_standard_api_and_keep_tool_pairs",
+      "status": "passed",
+      "time_seconds": 0.335
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_plain_reply_does_not_call_tools",
+      "status": "passed",
+      "time_seconds": 0.222
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_prose_plus_action_is_executed",
+      "status": "passed",
+      "time_seconds": 0.311
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_tool_action_then_reply",
+      "status": "passed",
+      "time_seconds": 0.322
+    },
+    {
+      "id": "tests/test_interactive.py::TestChatAgent::test_tool_budget_reserves_a_tool_free_summary_call",
+      "status": "passed",
+      "time_seconds": 0.327
+    },
+    {
+      "id": "tests/test_interactive.py::TestLauncherArgCompatibility::test_commands_without_config_args",
+      "status": "passed",
+      "time_seconds": 0.051
+    },
+    {
+      "id": "tests/test_interactive.py::TestLauncherArgCompatibility::test_injected_overrides_parse_for_launcher_subcommands",
+      "status": "passed",
+      "time_seconds": 0.066
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_background_notice_is_visible_without_enqueuing_model_input",
+      "status": "passed",
+      "time_seconds": 0.013
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_cancel_console_wait_stops_model_backoff_without_another_request",
+      "status": "passed",
+      "time_seconds": 0.271
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_context_budget_failure_is_visible_before_any_backend_request",
+      "status": "passed",
+      "time_seconds": 0.272
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_default_console_trusts_run_without_persistent_approval_badge",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_finding_rows_show_distinct_titles_and_hide_exact_duplicates",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_free_text_goes_to_chat",
+      "status": "passed",
+      "time_seconds": 0.251
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_goal_persists_and_running_update_uses_typed_steer",
+      "status": "passed",
+      "time_seconds": 0.036
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_manual_binary_tool_reuses_chat_context_without_model_call",
+      "status": "passed",
+      "time_seconds": 0.331
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_model_failure_is_visible_once_and_console_returns_to_idle",
+      "status": "passed",
+      "time_seconds": 0.781
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_model_list_and_history_and_new",
+      "status": "passed",
+      "time_seconds": 0.04
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_model_switch_and_removed_backend_command",
+      "status": "passed",
+      "time_seconds": 0.017
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_plain_console_interrupt_stops_task_before_exiting",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_plan_reasks_until_review_and_stages_without_running_tools",
+      "status": "passed",
+      "time_seconds": 0.017
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_plan_split_displays_dependencies_and_never_dispatches",
+      "status": "passed",
+      "time_seconds": 0.016
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_revoke_and_grant",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_run_without_target_explains_usage",
+      "status": "passed",
+      "time_seconds": 0.015
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_running_state_rejects_unrelated_commands",
+      "status": "passed",
+      "time_seconds": 0.526
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_running_supplement_waits_in_queue_until_explicitly_sent",
+      "status": "passed",
+      "time_seconds": 0.012
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_save_persists_backend_and_model",
+      "status": "passed",
+      "time_seconds": 0.027
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_scheduled_config_rebuilds_policy_controller",
+      "status": "passed",
+      "time_seconds": 0.012
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_second_enter_does_not_send_a_draft_to_a_different_task",
+      "status": "passed",
+      "time_seconds": 0.011
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_second_enter_sends_the_latest_running_input_once",
+      "status": "passed",
+      "time_seconds": 0.012
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_setup_persists_ui_preferences_and_config_overrides_still_win",
+      "status": "passed",
+      "time_seconds": 0.109
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_status_and_help_and_quit",
+      "status": "passed",
+      "time_seconds": 0.019
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_unknown_slash_command_is_reported",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_interactive.py::TestConsole::test_usage_without_chat_still_reports_ledger",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_code_reads_on_wsl_mount_overlap_and_keep_request_order",
+      "status": "passed",
+      "time_seconds": 0.126
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_code_source_reads_preserve_lines_without_starting_native_processes",
+      "status": "passed",
+      "time_seconds": 0.178
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_edit_many_commits_independent_files_and_reports_hashes",
+      "status": "passed",
+      "time_seconds": 0.156
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_edit_many_serializes_conflicting_worker_commits",
+      "status": "passed",
+      "time_seconds": 0.187
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_edit_many_validates_all_items_before_writing",
+      "status": "passed",
+      "time_seconds": 0.113
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_edit_mismatch_is_non_destructive",
+      "status": "passed",
+      "time_seconds": 0.118
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_exploit_script_flag_output_becomes_task_fact",
+      "status": "passed",
+      "time_seconds": 0.243
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_plain_echo_flag_is_not_promoted_to_task_fact",
+      "status": "passed",
+      "time_seconds": 0.249
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_public_names_share_the_legacy_allowlist_and_audit_identity",
+      "status": "passed",
+      "time_seconds": 0.21
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_read_many_keeps_short_ctf_sources_in_one_observation",
+      "status": "passed",
+      "time_seconds": 0.134
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_read_many_reports_missing_without_discarding_other_files",
+      "status": "passed",
+      "time_seconds": 0.118
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_registered_coding_toolchain_writes_edits_reads_and_executes",
+      "status": "passed",
+      "time_seconds": 0.447
+    },
+    {
+      "id": "tests/test_workspace_tools.py::WorkspaceToolTests::test_unbounded_find_is_rejected_before_process_start",
+      "status": "passed",
+      "time_seconds": 0.11
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_actual_api_requests_use_separate_models_effort_and_usage",
+      "status": "passed",
+      "time_seconds": 0.913
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_console_defaults_do_not_mutate_parent_and_configuration_validates",
+      "status": "passed",
+      "time_seconds": 0.005
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_cross_thread_submission_configure_dedup_and_cancellation",
+      "status": "passed",
+      "time_seconds": 0.188
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_footer_metrics_share_one_row_and_survive_resize",
+      "status": "passed",
+      "time_seconds": 0.023
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_parallel_models_and_reasoning_are_bound_to_each_task_and_restored",
+      "status": "passed",
+      "time_seconds": 0.293
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_real_replay_workers_execute_in_independent_directories",
+      "status": "passed",
+      "time_seconds": 0.945
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_subworker_panel_keyboard_targets_selected_worker",
+      "status": "passed",
+      "time_seconds": 0.051
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_tactical_worker_injects_fgs_seed_caps_steps_and_absorbs_verified_facts",
+      "status": "passed",
+      "time_seconds": 0.348
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_task_provider_overrides_defaults_without_writing_profile_store",
+      "status": "passed",
+      "time_seconds": 0.003
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_timeout_and_backend_error_do_not_complete_or_deadlock_dependents",
+      "status": "passed",
+      "time_seconds": 0.153
+    },
+    {
+      "id": "tests/test_todo.py::TodoListTests::test_duplicate_text_in_same_phase_is_rejected",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_todo.py::TodoListTests::test_replace_update_and_restore_preserve_stable_ids",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_todo.py::TodoToolTests::test_registered_tool_emits_complete_snapshot",
+      "status": "passed",
+      "time_seconds": 0.215
+    },
+    {
+      "id": "tests/test_todo.py::TodoChatAndUiTests::test_chat_resume_restores_todo_without_model_request",
+      "status": "passed",
+      "time_seconds": 0.369
+    },
+    {
+      "id": "tests/test_todo.py::TodoChatAndUiTests::test_fixed_task_card_prioritizes_active_and_collapses_overflow",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_todo.py::TodoChatAndUiTests::test_tasks_command_is_local_and_new_chat_clears_projection",
+      "status": "passed",
+      "time_seconds": 0.162
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_command_menu_and_normal_weight_role_keep_grid_keyboard",
+      "status": "passed",
+      "time_seconds": 0.044
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_grid_drag_scrollbar_to_worker_beyond_128",
+      "status": "passed",
+      "time_seconds": 0.045
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_grid_layout_pages_resize_zoom_and_reuses_unchanged_dialog",
+      "status": "passed",
+      "time_seconds": 0.025
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_live_projection_ignores_raw_model_protocol_and_tracks_final_output",
+      "status": "passed",
+      "time_seconds": 0.301
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_live_thinking_and_text_are_separate_and_final_reply_is_not_duplicated",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_registered_delegation_executes_real_child_terminal_and_reads_result",
+      "status": "passed",
+      "time_seconds": 1.47
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_targeted_cancel_and_message_do_not_stop_sibling",
+      "status": "passed",
+      "time_seconds": 0.183
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_worker_tool_without_host_refuses_recursion_and_old_results_survive_new_run",
+      "status": "passed",
+      "time_seconds": 0.561
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_burst_is_coalesced_without_losing_bytes_or_phase_order",
+      "status": "passed",
+      "time_seconds": 0.112
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_code_fences_and_braces_stream_before_final",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_exception_flushes_pending_tail_and_closes_stream",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_idle_tail_and_first_chunk_arrive_before_request_finishes",
+      "status": "passed",
+      "time_seconds": 0.04
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_real_sse_thinking_and_reply_are_visible_before_done",
+      "status": "passed",
+      "time_seconds": 0.661
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_thinking_text_and_tool_output_update_independent_blocks",
+      "status": "passed",
+      "time_seconds": 0.788
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_tls_disconnect_keeps_visible_partial_reply_and_reports_once",
+      "status": "passed",
+      "time_seconds": 0.105
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_visible_answer_deltas_replay_and_keep_replacement_frames",
+      "status": "passed",
+      "time_seconds": 0.088
+    },
+    {
+      "id": "tests/test_plan_review.py::PlanReviewTests::test_followup_keeps_read_only_mode",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_plan_review.py::PlanReviewTests::test_groups_branches_with_shared_prerequisites_and_preserves_actual_edges",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_plan_review.py::PlanReviewTests::test_rejects_cycle_unknown_duplicate_and_unexpected_fields",
+      "status": "passed",
+      "time_seconds": 0.003
+    },
+    {
+      "id": "tests/test_plan_review.py::PlanReviewTests::test_unsupported_preview_returns_a_clear_error",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_declared_dependency_does_not_start_early",
+      "status": "passed",
+      "time_seconds": 0.56
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_eight_reads_respect_configured_limit",
+      "status": "passed",
+      "time_seconds": 1.278
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_failure_isolated_and_call_ids_stay_in_model_order",
+      "status": "passed",
+      "time_seconds": 0.491
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_four_independent_reads_overlap",
+      "status": "passed",
+      "time_seconds": 0.546
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_measured_parallel_speedup_against_serial",
+      "status": "passed",
+      "time_seconds": 2.357
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_non_code_route_readonly_queries_overlap_in_parallel",
+      "status": "passed",
+      "time_seconds": 0.648
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_overlapping_writes_remain_serial_and_keep_order",
+      "status": "passed",
+      "time_seconds": 0.615
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_parallel_state_merge_keeps_all_receipts",
+      "status": "passed",
+      "time_seconds": 0.562
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_single_read_keeps_original_path_and_receipt_pair",
+      "status": "passed",
+      "time_seconds": 0.435
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_speculative_prefetch_discards_cleanly_on_steer_without_state_pollution",
+      "status": "passed",
+      "time_seconds": 0.265
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_speculative_prefetch_starts_first_read_before_llm_stream_finishes",
+      "status": "passed",
+      "time_seconds": 0.438
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_task_agent_real_path_uses_the_same_parallel_executor",
+      "status": "passed",
+      "time_seconds": 4.524
+    },
+    {
+      "id": "tests/test_parallel_tool_calls.py::ParallelToolCallTests::test_two_independent_reads_overlap",
+      "status": "passed",
+      "time_seconds": 0.611
+    },
+    {
+      "id": "tests/test_scope.py::TestTargetParsing::test_forms",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestTargetParsing::test_invalid",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestFullTrust::test_default_scope_is_full_trust",
+      "status": "passed",
+      "time_seconds": 0.013
+    },
+    {
+      "id": "tests/test_scope.py::TestFullTrust::test_full_trust_allows_paths_outside_project_and_challenge_dirs",
+      "status": "passed",
+      "time_seconds": 0.007
+    },
+    {
+      "id": "tests/test_scope.py::TestFullTrust::test_full_trust_bypasses_authorization_gates",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_allow_paths_grants_recursive_ctf_reads_without_widening_project_paths",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_authorized_hosts_whitelist",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_cidr_target_must_be_subset",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_deny_cidr_overrides_allow",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_loopback_policy",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_private_allowed_public_denied",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_public_requires_switch_and_explicit_cidr",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_require_target_raises",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_special_addresses_rejected",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestScopeDecisions::test_unresolvable_host_denied",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestActionLevels::test_destructive_requires_host_allowlist",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestActionLevels::test_level_gate",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestActionLevels::test_unknown_level",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestForbiddenPatterns::test_argv_hard_denies",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestForbiddenPatterns::test_argv_target_check",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestForbiddenPatterns::test_benign_argv_allowed",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestForbiddenPatterns::test_brute_scale_cap",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestForbiddenPatterns::test_http_method_policy",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestForbiddenPatterns::test_lfi_passwd_allowed_shadow_denied",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestForbiddenPatterns::test_payload_denies",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestForbiddenPatterns::test_payload_in_query_string_is_scanned",
+      "status": "passed",
+      "time_seconds": 0.001
+    },
+    {
+      "id": "tests/test_scope.py::TestRateLimiter::test_bucket_refills",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_scope.py::TestRateLimiter::test_waits_are_positive_when_exhausted",
+      "status": "passed",
+      "time_seconds": 0.001
+    }
+  ]
+}

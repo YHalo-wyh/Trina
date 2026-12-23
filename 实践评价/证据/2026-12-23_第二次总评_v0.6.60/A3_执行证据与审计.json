@@ -1,0 +1,191 @@
+{
+  "evaluation_round": "2026-12-23 第二次总评（89/100，较上次 +4）",
+  "version": "0.6.60",
+  "commit": "db4098d85350273185eb9298a66eae60220a097e",
+  "dimension": "A3_执行证据与审计",
+  "items": [
+    "A3-01",
+    "A3-02",
+    "A3-03"
+  ],
+  "score": 20,
+  "max_score": 20,
+  "delta_vs_r1": 0,
+  "deducted": 0,
+  "pending": 0,
+  "independent_audit": {
+    "clean_ok": true,
+    "clean_msg": "哈希链完整：3 条记录，末端 a5573c0f5409…",
+    "tamper_field_detected": true,
+    "tamper_field_msg": "第 2 条内容被篡改（hash 不匹配）",
+    "resume_corrupt_log_refused": true,
+    "delete_row_detected": true,
+    "delete_row_msg": "seq 断裂：期望 2，实际 3",
+    "strip_hash_detected": true,
+    "strip_hash_msg": "第 2 条内容被篡改（hash 不匹配）",
+    "corrupt_json_detected": true,
+    "corrupt_json_msg": "第 4 行不是合法 JSON 对象",
+    "all_tamper_vectors_detected": true
+  },
+  "environment": {
+    "platform": "Windows 10 (AMD64)",
+    "python": "3.10.11",
+    "outgoing_network": "disabled (offline replay / local fixtures only)",
+    "pytest": "9.1.1"
+  },
+  "matched_tests_count": 30,
+  "passed": 30,
+  "failed": 0,
+  "tests": [
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_chain_valid_after_writes",
+      "status": "passed",
+      "time_seconds": 0.027
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_cli_show_verifies_and_summarizes_in_one_pass",
+      "status": "passed",
+      "time_seconds": 0.13
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_cli_tail_retains_order_and_limit_semantics",
+      "status": "passed",
+      "time_seconds": 0.105
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_corrupt_record_fails_verify_and_is_visible_in_show_and_tail",
+      "status": "passed",
+      "time_seconds": 0.121
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_deleted_record_detected",
+      "status": "passed",
+      "time_seconds": 0.027
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_prev_hash_links",
+      "status": "passed",
+      "time_seconds": 0.011
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_redact_helper",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_resume_continues_chain",
+      "status": "passed",
+      "time_seconds": 0.025
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_secrets_redacted",
+      "status": "passed",
+      "time_seconds": 0.014
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_sha256_text_stable",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_summary_counts",
+      "status": "passed",
+      "time_seconds": 0.016
+    },
+    {
+      "id": "tests/test_audit.py::TestAuditChain::test_tamper_detected",
+      "status": "passed",
+      "time_seconds": 0.027
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_failed_timeout_and_cancelled_jobs_cannot_confirm_findings",
+      "status": "passed",
+      "time_seconds": 0.72
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_model_advances_independent_tool_before_background_result",
+      "status": "passed",
+      "time_seconds": 0.991
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_only_finished_job_has_stable_evidence_and_tampering_is_rejected",
+      "status": "passed",
+      "time_seconds": 0.6
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_project_cwd_and_complete_multi_job_recovery",
+      "status": "passed",
+      "time_seconds": 1.639
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_status_waits_for_all_jobs_and_archives_each_evidence",
+      "status": "passed",
+      "time_seconds": 1.106
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_background_child_processes_are_cancelled_with_parent",
+      "status": "passed",
+      "time_seconds": 0.593
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_background_completion_preserves_dispatch_owner",
+      "status": "passed",
+      "time_seconds": 0.389
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_background_environment_does_not_inherit_model_keys",
+      "status": "passed",
+      "time_seconds": 0.268
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_background_progress_completion_and_nonzero_exit_are_real",
+      "status": "passed",
+      "time_seconds": 0.857
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_chat_reads_running_job_at_request_tail_then_observes_completion",
+      "status": "passed",
+      "time_seconds": 0.883
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_compact_status_includes_real_host_and_available_empty_worker_pool",
+      "status": "passed",
+      "time_seconds": 0.055
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_failed_start_result_does_not_leave_unreported_process",
+      "status": "passed",
+      "time_seconds": 0.287
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_idle_status_can_be_omitted_without_hiding_worker_transitions",
+      "status": "passed",
+      "time_seconds": 0.051
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_restricted_mode_rejects_start_before_any_process_launch",
+      "status": "passed",
+      "time_seconds": 0.096
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_snapshot_is_bounded_redacted_and_round_trips",
+      "status": "passed",
+      "time_seconds": 0.051
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_statebar_is_tail_message_data_and_does_not_rewrite_prefix",
+      "status": "passed",
+      "time_seconds": 0.368
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_timed_out_start_call_cancels_only_its_own_background_job",
+      "status": "passed",
+      "time_seconds": 0.451
+    },
+    {
+      "id": "tests/test_runtime_status.py::RuntimeStatusTests::test_timeout_cancel_and_session_isolation",
+      "status": "passed",
+      "time_seconds": 0.397
+    }
+  ]
+}

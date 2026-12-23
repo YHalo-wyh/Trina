@@ -1,0 +1,14 @@
+{
+  "list_projection": {
+    "requests": 25,
+    "verified_outputs": 24,
+    "state_delta_bytes": 31604,
+    "cumulative_message_bytes": 811482
+  },
+  "digest_projection": {
+    "requests": 25,
+    "verified_outputs": 24,
+    "state_delta_bytes": 3801,
+    "cumulative_message_bytes": 555416
+  }
+}

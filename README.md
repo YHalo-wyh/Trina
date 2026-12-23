@@ -201,4 +201,5 @@ OMP 首次只读运行耗时 23.39 秒，第二次为 5.65 秒。表中保留了
 | 工具与执行 | [运行时工具](docs/RUNTIME_TOOLS.md) · [本地页面预览](docs/BROWSER_TOOLS.md) · [执行权限](docs/GUARDRAILS.md) |
 | 架构与规约 | [编程运行时规约](规约/编程运行时.md) · [架构决策 ADR](ADR/README.md) · [行为规约总览](规约/README.md) |
 | pi 底座 | [调用链与职责](docs/ARCHITECTURE.md#pi-底座) · [为什么这样设计](ADR/0061-pi-runtime-boundaries.md) · [离线验证](harness/pi-runtime.md) |
+| 评价与评测 | [Trina 自身工程实践评价（A1–A5）](实践评价/README.md) · [外部平台与 OMP 横向评测](评测/README.md) · [安全靶场评测方法](docs/EVAL.md) · [实验卡与审查](review/README.md) |
 | 开发与验证 | [项目级 Harness](harness/README.md) · [四任务离线复现](harness/coding-verification.md) · [本机终端截图](harness/evidence.md) · [事件与重放](docs/EVENTS.md) · [更新日志](docs/CHANGELOG/CHANGELOG.md) |

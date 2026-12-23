@@ -1,0 +1,289 @@
+{
+  "evaluation_round": "2026-11-25 第一次总评（85/100）",
+  "version": "0.6.1",
+  "commit": "cb6b50465a0a3133809623a5120d6605dd67de90",
+  "dimension": "A4_终端工作流与续接",
+  "items": [
+    "A4-01",
+    "A4-02",
+    "A4-03",
+    "A4-04"
+  ],
+  "score": 20,
+  "max_score": 20,
+  "deducted": 0,
+  "pending": 0,
+  "environment": {
+    "platform": "WSL Ubuntu 24.04",
+    "python": "3.12.3",
+    "pytest": "9.2.0",
+    "outgoing_network": "disabled during tests",
+    "model": "replay, fake provider, or local HTTP fixture",
+    "filesystem": "temporary writable workspace, read-only host"
+  },
+  "matched_tests_count": 65,
+  "passed": 65,
+  "failed": 0,
+  "tests": [
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_active_chat_cannot_be_opened_twice_and_lock_releases_on_close",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_code_chat_restores_the_same_tools_in_native_and_legacy_records",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_commander_resume_keeps_an_advertised_worker_tool_optional",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_compacted_chat_resumes_revision_and_preserves_original_instructions",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_console_switches_by_number_and_restores_usage_without_model_call",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_corrupt_audit_refuses_resume_without_overwriting_history",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_corrupt_target_keeps_current_chat_and_running_resume_does_not_unpause",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_failed_sqlite_transaction_keeps_previous_snapshot",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_internal_failure_classification_and_old_pause_command_are_not_displayed",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_late_title_does_not_write_to_closed_chat",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_legacy_text_only_session_resumes_as_normal_chat",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_list_last_and_prefix_switch_without_rendering_tool_json_as_answer",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_model_can_use_read_name_in_native_and_json_protocols",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_online_title_runs_after_first_reply_and_preserves_newer_turns",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_online_title_waits_until_all_model_rounds_in_the_turn_finish",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_recent_list_is_project_scoped_and_does_not_store_provider_configuration",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_restore_does_not_replay_executed_tool_or_revive_background_job",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_resume_reads_latest_snapshot_after_exclusive_lock",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_same_second_new_chats_get_distinct_ids_and_restore_uses_current_guard",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_saved_chat_restores_messages_facts_ledger_usage_and_delta_baseline",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_selector_is_searchable_and_cancel_keeps_current_chat",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_chat_resume.py::ChatResumeTests::test_vt_resume_previews_while_busy_and_switches_without_exiting",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_chat_history_is_append_only_and_protocol_is_not_streamed",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_chat_preserves_roles_streams_before_terminal_and_tallies_once",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_clean_eof_keeps_complete_chat_output_without_done_event",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_clean_eof_rejects_incomplete_tool_arguments",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_disconnect_after_response_headers_does_not_resend_request",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_disconnect_before_response_retries_then_returns_success_or_final_error",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_explicit_responses_incomplete_never_succeeds",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_http_account_errors_return_without_waiting_for_eof_and_redact_keys",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_http_error_with_stalled_body_still_reports_received_status",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_interactive_reconnect_uses_configured_count_and_capped_backoff",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_malformed_sse_and_length_finish_are_errors",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_native_api_dialects_keep_conversation_structured",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_protocol_after_prose_is_held_before_it_can_reach_the_ui",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_real_http_delivers_delta_before_server_completes_response",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_stream_errors_keep_error_code_and_arrive_before_eof",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_stream_terminal_events_finish_without_waiting_for_eof",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_llm_streaming.py::StreamingTests::test_terminal_replaces_one_stream_card_and_keeps_draft",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_todo.py::TodoListTests::test_duplicate_text_in_same_phase_is_rejected",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_todo.py::TodoListTests::test_replace_update_and_restore_preserve_stable_ids",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_todo.py::TodoToolTests::test_registered_tool_emits_complete_snapshot",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_todo.py::TodoChatAndUiTests::test_chat_resume_restores_todo_without_model_request",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_todo.py::TodoChatAndUiTests::test_fixed_task_card_prioritizes_active_and_collapses_overflow",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_todo.py::TodoChatAndUiTests::test_tasks_command_is_local_and_new_chat_clears_projection",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_command_menu_and_normal_weight_role_keep_grid_keyboard",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_grid_drag_scrollbar_to_worker_beyond_128",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_grid_layout_pages_resize_zoom_and_reuses_unchanged_dialog",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_live_projection_ignores_raw_model_protocol_and_tracks_final_output",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_live_thinking_and_text_are_separate_and_final_reply_is_not_duplicated",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_registered_delegation_executes_real_child_terminal_and_reads_result",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_targeted_cancel_and_message_do_not_stop_sibling",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_worker_dashboard.py::WorkerDashboardTests::test_worker_tool_without_host_refuses_recursion_and_old_results_survive_new_run",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_burst_is_coalesced_without_losing_bytes_or_phase_order",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_code_fences_and_braces_stream_before_final",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_exception_flushes_pending_tail_and_closes_stream",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_idle_tail_and_first_chunk_arrive_before_request_finishes",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_real_sse_thinking_and_reply_are_visible_before_done",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_thinking_text_and_tool_output_update_independent_blocks",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_tls_disconnect_keeps_visible_partial_reply_and_reports_once",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_stream_latency.py::StreamLatencyTests::test_visible_answer_deltas_replay_and_keep_replacement_frames",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_plan_review.py::PlanReviewTests::test_followup_keeps_read_only_mode",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_plan_review.py::PlanReviewTests::test_groups_branches_with_shared_prerequisites_and_preserves_actual_edges",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_plan_review.py::PlanReviewTests::test_rejects_cycle_unknown_duplicate_and_unexpected_fields",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_plan_review.py::PlanReviewTests::test_unsupported_preview_returns_a_clear_error",
+      "status": "passed"
+    }
+  ]
+}

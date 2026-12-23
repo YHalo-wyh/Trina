@@ -1,0 +1,106 @@
+{
+  "evaluation_round": "2026-11-25 第一次总评（85/100）",
+  "version": "0.6.1",
+  "commit": "cb6b50465a0a3133809623a5120d6605dd67de90",
+  "dimension": "A2_任务编排与并发",
+  "items": [
+    "A2-01",
+    "A2-02",
+    "A2-03",
+    "A2-04"
+  ],
+  "score": 16,
+  "max_score": 20,
+  "deducted": 4,
+  "pending": 0,
+  "deduction_note": "A2-04 (-4): AgentRuntime.run 同批工具逐条串行执行，无时间重叠",
+  "environment": {
+    "platform": "WSL Ubuntu 24.04",
+    "python": "3.12.3",
+    "pytest": "9.2.0",
+    "outgoing_network": "disabled during tests",
+    "model": "replay, fake provider, or local HTTP fixture",
+    "filesystem": "temporary writable workspace, read-only host"
+  },
+  "matched_tests_count": 19,
+  "passed": 19,
+  "failed": 0,
+  "tests": [
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_batch_executes_all_calls_in_one_decision_and_pairs_every_id",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_default_path_is_goal_driven_layered_and_periodic",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_failed_dependency_is_skipped_without_consuming_action_budget",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_finish_mixed_with_tool_rejects_entire_batch",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_agent_runtime.py::AgentRuntimeTests::test_stop_cancels_remaining_calls_but_keeps_protocol_complete",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_failed_timeout_and_cancelled_jobs_cannot_confirm_findings",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_model_advances_independent_tool_before_background_result",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_only_finished_job_has_stable_evidence_and_tampering_is_rejected",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_project_cwd_and_complete_multi_job_recovery",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_background_workflow.py::BackgroundWorkflowTests::test_status_waits_for_all_jobs_and_archives_each_evidence",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_actual_api_requests_use_separate_models_effort_and_usage",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_console_defaults_do_not_mutate_parent_and_configuration_validates",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_cross_thread_submission_configure_dedup_and_cancellation",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_footer_metrics_share_one_row_and_survive_resize",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_parallel_models_and_reasoning_are_bound_to_each_task_and_restored",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_real_replay_workers_execute_in_independent_directories",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_subworker_panel_keyboard_targets_selected_worker",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_task_provider_overrides_defaults_without_writing_profile_store",
+      "status": "passed"
+    },
+    {
+      "id": "tests/test_subworkers.py::SubworkerTests::test_timeout_and_backend_error_do_not_complete_or_deadlock_dependents",
+      "status": "passed"
+    }
+  ]
+}

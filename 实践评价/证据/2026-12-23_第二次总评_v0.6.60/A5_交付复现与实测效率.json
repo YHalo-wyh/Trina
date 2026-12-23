@@ -1,0 +1,117 @@
+{
+  "evaluation_round": "2026-12-23 第二次总评（89/100，较上次 +4）",
+  "version": "0.6.60",
+  "commit": "db4098d85350273185eb9298a66eae60220a097e",
+  "dimension": "A5_交付复现与实测效率",
+  "items": [
+    "A5-01",
+    "A5-02",
+    "A5-03",
+    "A5-04"
+  ],
+  "score": 4,
+  "max_score": 15,
+  "delta_vs_r1": 0,
+  "deducted": 3,
+  "pending": 8,
+  "deduction_note": "A5-02 (-3): pyproject.toml 仍为 10 个版本区间依赖，仓库缺 Python 测试依赖锁; A5-03 (5) 与 A5-04 (3) 仍待测",
+  "independent_audit": {
+    "a5_02_python_lockfile_check": {
+      "pyproject_range_dependencies_count": 10,
+      "pyproject_exact_dependencies_count": 0,
+      "pyproject_range_dependencies": [
+        "pyyaml>=6.0",
+        "requests>=2.31",
+        "urllib3>=2.3,<3",
+        "paramiko>=3.4",
+        "rich>=13.0",
+        "prompt-toolkit>=3.0.45",
+        "beautifulsoup4>=4.12",
+        "aiohttp>=3.9",
+        "pymysql>=1.1",
+        "pytest>=8.0"
+      ],
+      "found_python_test_lockfiles": [],
+      "rust_cargo_lock_exists": true,
+      "a5_02_satisfied": false
+    },
+    "context_projection_replay_v0660": {
+      "list_projection": {
+        "requests": 25,
+        "verified_outputs": 24,
+        "state_delta_bytes": 31604,
+        "cumulative_message_bytes": 811482
+      },
+      "digest_projection": {
+        "requests": 25,
+        "verified_outputs": 24,
+        "state_delta_bytes": 3801,
+        "cumulative_message_bytes": 555416
+      }
+    },
+    "repo_governance_checks": {
+      "verify_contract": {
+        "ok": true,
+        "deliverables": 6,
+        "requirements": 27,
+        "rules": 100,
+        "tests_referenced": 265,
+        "errors": []
+      },
+      "verify_course_pack": {
+        "ok": true,
+        "documents": 32,
+        "requirements": 20,
+        "tasks": 8,
+        "local_links": 540,
+        "errors": []
+      }
+    }
+  },
+  "environment": {
+    "platform": "Windows 10 (AMD64)",
+    "python": "3.10.11",
+    "outgoing_network": "disabled (offline replay / local fixtures only)",
+    "pytest": "9.1.1"
+  },
+  "matched_tests_count": 7,
+  "passed": 7,
+  "failed": 0,
+  "tests": [
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_absolute_path_is_untouched",
+      "status": "passed",
+      "time_seconds": 0.002
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_explicit_config_owns_relative_runtime_paths",
+      "status": "passed",
+      "time_seconds": 0.005
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_override_accepts_absolute_dir",
+      "status": "passed",
+      "time_seconds": 0.013
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_packaged_config_writes_to_user_data_not_site_packages",
+      "status": "passed",
+      "time_seconds": 0.007
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_relative_path_anchors_to_project_root",
+      "status": "passed",
+      "time_seconds": 0.003
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_runtime_dirs_ignore_foreign_cwd",
+      "status": "passed",
+      "time_seconds": 0.015
+    },
+    {
+      "id": "tests/test_config_paths.py::ConfigPathTest::test_unknown_override_is_rejected",
+      "status": "passed",
+      "time_seconds": 0.011
+    }
+  ]
+}

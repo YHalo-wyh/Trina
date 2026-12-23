@@ -1,0 +1,83 @@
+{
+  "date": "2026-12-23",
+  "version": "0.6.60",
+  "commit": "db4098d85350273185eb9298a66eae60220a097e",
+  "environment": {
+    "platform": "Windows 10 (AMD64)",
+    "python": "3.10.11",
+    "outgoing_network": "disabled (offline replay / local fixtures only)"
+  },
+  "a2_04_parallel_tool_check": {
+    "default_tool_parallelism": 4,
+    "parallel_reply": "parallel-ok",
+    "parallel_max_concurrency": 2,
+    "overlap_seconds": 0.125,
+    "intervals_overlapped": true,
+    "call_ids_preserved_in_order": true,
+    "parallel_elapsed_seconds": 0.375,
+    "serial_elapsed_seconds": 0.562,
+    "serial_max_concurrency": 1,
+    "dependency_failure_skipped": true,
+    "non_readonly_write_max_concurrency": 1,
+    "non_readonly_write_ids_preserved": true,
+    "a2_04_passed": true
+  },
+  "a3_02_audit_tamper_check": {
+    "clean_ok": true,
+    "clean_msg": "哈希链完整：3 条记录，末端 a5573c0f5409…",
+    "tamper_field_detected": true,
+    "tamper_field_msg": "第 2 条内容被篡改（hash 不匹配）",
+    "resume_corrupt_log_refused": true,
+    "delete_row_detected": true,
+    "delete_row_msg": "seq 断裂：期望 2，实际 3",
+    "strip_hash_detected": true,
+    "strip_hash_msg": "第 2 条内容被篡改（hash 不匹配）",
+    "corrupt_json_detected": true,
+    "corrupt_json_msg": "第 4 行不是合法 JSON 对象",
+    "all_tamper_vectors_detected": true
+  },
+  "a1_04_scope_and_defaults_check": {
+    "default_trust_mode": "full",
+    "default_policy_mode": "free",
+    "restricted_trust_mode": "restricted",
+    "restricted_public_target_denied": true,
+    "restricted_deny_reason": "目标 8.8.8.8 (8.8.8.8) 不在授权范围：8.8.8.8 是公网地址且未开启 allow_public"
+  },
+  "a5_02_python_lockfile_check": {
+    "pyproject_range_dependencies_count": 10,
+    "pyproject_exact_dependencies_count": 0,
+    "pyproject_range_dependencies": [
+      "pyyaml>=6.0",
+      "requests>=2.31",
+      "urllib3>=2.3,<3",
+      "paramiko>=3.4",
+      "rich>=13.0",
+      "prompt-toolkit>=3.0.45",
+      "beautifulsoup4>=4.12",
+      "aiohttp>=3.9",
+      "pymysql>=1.1",
+      "pytest>=8.0"
+    ],
+    "found_python_test_lockfiles": [],
+    "rust_cargo_lock_exists": true,
+    "a5_02_satisfied": false
+  },
+  "repo_governance_checks": {
+    "verify_contract": {
+      "ok": true,
+      "deliverables": 6,
+      "requirements": 27,
+      "rules": 100,
+      "tests_referenced": 265,
+      "errors": []
+    },
+    "verify_course_pack": {
+      "ok": true,
+      "documents": 32,
+      "requirements": 20,
+      "tasks": 8,
+      "local_links": 540,
+      "errors": []
+    }
+  }
+}
