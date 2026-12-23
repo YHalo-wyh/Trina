@@ -38,7 +38,7 @@ from typing import Any, Callable, Generator, Iterable
 
 from ..audit import AuditLog, sha256_text
 from ..config import ACTION_LEVELS, TrinaConfig
-from ..scope import Decision, ScopeGuard, ScopeViolation
+from ..scope import Decision, ExecutionCancelled, ExecutionLeaseExpired, ScopeGuard, ScopeViolation
 from ..tool_names import internal_tool_name, public_tool_name
 from ..state import RunState
 
@@ -141,6 +141,7 @@ class ToolResult:
             "summary": self.summary,
             "error": self.error,
             "denied": self.denied,
+            "category": self.category,
             "command": self.command,
             "duration": round(self.duration, 3),
             "data": self.data,
@@ -891,7 +892,13 @@ class ToolRegistry:
             kwargs = {k: v for k, v in params.items() if k in signature.parameters}
         from ..scope import ExecutionLease, execution_window
         prefetcher = ctx.extra.get("_speculative_prefetcher")
-        prefetched = prefetcher.take(tool.spec.name, params) if isinstance(prefetcher, SpeculativePrefetcher) else None
+        prefetched = None
+        if isinstance(prefetcher, SpeculativePrefetcher):
+            if tool.spec.read_only:
+                prefetched = prefetcher.take(tool.spec.name, params)
+            else:
+                # 最终调用列表可能与流中提前收到的片段不同，写入后不能复用旧快照。
+                prefetcher.discard()
         if prefetched is not None:
             future, lease, working, baseline = prefetched
         else:
@@ -915,10 +922,17 @@ class ToolRegistry:
         try:
             remaining = max(.001, lease.deadline - time.monotonic())
             result = future.result(timeout=remaining)
-        except FutureTimeout:
+        except (FutureTimeout, ExecutionLeaseExpired, ExecutionCancelled) as exc:
+            # 等待方和工作线程都可能先发现同一租约到期，共用清理和终态。
             lease.cancelled.set()
             future.cancel()
             ctx.extra["background_jobs"].stop_owner(lease)
+            stop = ctx.extra.get("stop_event")
+            if isinstance(exc, ExecutionCancelled) or (stop is not None and stop.is_set()):
+                return ToolResult(
+                    ok=False, category="cancelled", summary=f"{tool.spec.name} 已取消",
+                    error="本次工具调用已取消", duration=time.monotonic() - started,
+                )
             ctx.state.counters["errors"] = ctx.state.counters.get("errors", 0) + 1
             return ToolResult(
                 ok=False,
@@ -1019,6 +1033,7 @@ class SpeculativePrefetcher:
         self._json = json
         self._entries: dict[str, list[tuple[Any, Any, ToolContext, RunState]]] = {}
         self._in_flight = 0
+        self._prefix_open = True
 
     def _fingerprint(self, tool_name: str, validated: dict[str, Any]) -> str:
         canonical = self._json.dumps(validated, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
@@ -1028,15 +1043,16 @@ class SpeculativePrefetcher:
         kind = getattr(event, "type", "")
         if kind in {"retry", "error"}:
             self.discard()
+            self._prefix_open = True
             return
-        if kind != "tool_call_ready" or getattr(event, "tool_call", None) is None:
+        if not self._prefix_open or kind != "tool_call_ready" or getattr(event, "tool_call", None) is None:
             return
         call = event.tool_call
         from .schema import parse_arguments
         params, err = parse_arguments(call.arguments)
-        if err or "_depends_on" in params:
-            return
-        self.submit(call.name, params, call_id=call.id)
+        # 仅预读最前面连续、独立的只读调用，其余交给正式执行循环。
+        if err or "_depends_on" in params or not self.submit(call.name, params, call_id=call.id):
+            self._prefix_open = False
 
     def submit(self, raw_name: str, raw_params: dict[str, Any], *, call_id: str = "") -> bool:
         name = self.registry.resolve_name(raw_name)

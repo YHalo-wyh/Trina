@@ -193,6 +193,7 @@ class TestRegistry(unittest.TestCase):
     def test_timeout(self):
         result = self.registry.execute("slow_tool", {"target": "127.0.0.1"}, self.ctx, timeout=0.3)
         self.assertFalse(result.ok)
+        self.assertEqual(result.category, "timed_out")
         self.assertIn("超时", result.error)
         self.assertIn("工作目录", result.to_observation())
 

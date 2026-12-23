@@ -60,6 +60,8 @@ coordination.* → runtime.checkpoint / runtime.finished
 
 参数错误、未知工具、不可用、控制器拒绝、人工拒绝和护栏拒绝均产生终态；未获执行许可的调用没有 `tool.started`。终态包含 `completed/failed/denied/invalid/unavailable/timed_out/cancelled/interrupted`。原生模型调用 ID 另存于 `model.tool_call.native_call_id`，工具执行使用本地 `call_id`。
 
+从 v0.6.61 起，注册表发布的 `tool.finished` 随工具结果保留 `category`。等待线程超时或工作线程先检测到 `run.tool_timeout` 到期时，`category` 和 `status` 均为 `timed_out`。主动停止记为 `cancelled`，普通执行异常记为 `failed`。读取旧事件或没有工具结果的事件时，以 `status` 判断终态。
+
 终端重放时按 `message_id` 累积 `assistant.delta`。带 `final=false` 的 `assistant.message` 可替换尚未确认的正文，并兼容旧版累计快照。带 `final=true` 的事件保留完整终稿，空终稿清除临时正文。
 
 一条用户消息可能对应多段正文。`final=true` 表示这段正文已经结束，后面仍可能出现工具调用和新的模型回复。对话把随工具返回的公开说明写入历史，终端依次显示说明、工具卡和后续答复。模型没有返回公开正文时，终端不会用 `model.thinking_delta` 填补空白。

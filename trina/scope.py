@@ -303,6 +303,14 @@ class ModelStreamTransport:
             raw.release_conn()
 
 
+class ExecutionLeaseExpired(RuntimeError):
+    """工作线程在受控操作前发现本次调用的执行期限已到。"""
+
+
+class ExecutionCancelled(RuntimeError):
+    """执行租约被撤销，或操作者主动停止了调用。"""
+
+
 @dataclass
 class ExecutionLease:
     """单次工具调用的可撤销执行租约，不是目标授权来源。"""
@@ -310,8 +318,10 @@ class ExecutionLease:
     cancelled: threading.Event = field(default_factory=threading.Event)
 
     def check(self) -> None:
-        if self.cancelled.is_set() or time.monotonic() >= self.deadline:
-            raise RuntimeError("本次工具调用已超时或取消")
+        if self.cancelled.is_set():
+            raise ExecutionCancelled("本次工具调用已取消")
+        if time.monotonic() >= self.deadline:
+            raise ExecutionLeaseExpired("本次工具调用已超时")
 
 
 _EXECUTION: ContextVar[ExecutionLease | None] = ContextVar("trina_execution", default=None)
@@ -387,7 +397,7 @@ def execute_streamed(argv: list[str], *, timeout: float, cwd: str | None, env: d
         while proc.poll() is None:
             ensure_execution_active()
             if stop_event is not None and stop_event.is_set():
-                raise RuntimeError("操作者取消了工具执行")
+                raise ExecutionCancelled("操作者取消了工具执行")
             if errors:
                 raise errors[0]
             if time.monotonic() >= deadline:
@@ -434,7 +444,7 @@ def execute_posix_pty(argv: list[str], *, timeout: float, cwd: str | None, env: 
         while True:
             ensure_execution_active()
             if stop_event is not None and stop_event.is_set():
-                raise RuntimeError("操作者取消了工具执行")
+                raise ExecutionCancelled("操作者取消了工具执行")
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 timed_out = True

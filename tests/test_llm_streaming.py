@@ -328,6 +328,22 @@ class StreamingTests(unittest.TestCase):
         self.assertEqual(result.text, "先看文件再看测试")
         self.assertEqual([e.after_tools for e in events if e.type == "text_delta"], [0, 1])
 
+    def test_ready_calls_wait_for_missing_or_incomplete_predecessors(self):
+        backend = OpenAICompatBackend(LLMConfig(base_url="https://service.example/v1"), key_override="test")
+        events = []
+        chunks = [
+            [{"index": index, "id": f"read-{index}", "function": {"name": "read", "arguments": "{}"}}
+             for index in (1, 2)],
+            [{"index": 0, "id": "write", "function": {"name": "write", "arguments": '{"path":'}}],
+            [{"index": 0, "function": {"arguments": '"a.py"}'}}],
+        ]
+        body = sse(*({"choices": [{"delta": {"tool_calls": chunk}}]} for chunk in chunks), "[DONE]")
+        with patch.object(backend._stream_transport, "open",
+                          return_value=nullcontext(_ModelStreamResponse(body, pooled=False))):
+            result = backend.complete_messages([{"role": "user", "content": "test"}], on_event=events.append)
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual([e.tool_call.id for e in events if e.type == "tool_call_ready"], ["write", "read-1"])
+
     def test_clean_eof_rejects_incomplete_tool_arguments(self):
         backend = OpenAICompatBackend(LLMConfig(base_url="https://service.example/v1"), key_override="test")
         body = sse({"choices": [{"delta": {"tool_calls": [{

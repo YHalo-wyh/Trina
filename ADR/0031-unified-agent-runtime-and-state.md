@@ -3,6 +3,7 @@
 - 日期：2026-11-15
 - 状态：已实施
 - 关联：TR-04、TR-10、TR-12、TR-23
+- 2026-12-23 修订（v0.6.61）　明确同批只读并发条件和串行兼容配置。
 
 ## 问题
 
@@ -11,7 +12,7 @@
 ## 决策
 
 1. 新增唯一的 `AgentRuntime`。任务、对话和 Worker 只提供请求、动作执行、状态观察与收尾适配。原生响应中的调用按返回顺序全部处理；`_depends_on` 只能引用本批次更早的 1 基编号，依赖失败则跳过后继。每个 API `call_id` 都生成对应工具回执。`finish` 不能与工具动作同批混用。JSON 兼容协议继续保持单动作。
-2. 批内顺序执行。多个调用仍逐项经过 AuthorizationController、ToolRegistry、ScopeGuard、审计和超时。不同 Worker 由 Worker Pool 并发；不在共享 `RunState` 上并发写入。
+2. 各调用逐项经过 AuthorizationController、ToolRegistry、ScopeGuard、审计和超时。连续、依赖已满足的只读调用可以并发，运行时按原序归并，避免并发写入共享 `RunState`。写操作等待前组结束并串行执行。不同 Worker 由 Worker Pool 并发调度。
 3. 默认 CTF 路径改为目标驱动：`run.phases=[]`、`run.hypothesis_scheduler=false`、`policy.stop_on_no_new_evidence=0`。Planner 与 HypothesisScheduler 保留为显式兼容配置。提示词分层默认开启。新增事实立即保存，其他状态默认每 5 个动作检查点一次。
 4. `CoordinationRuntime.intents` 成为任务状态唯一来源。`TaskRecord` 绑定同一字典，仅保留旧属性 API；Todo、探索图和报告证据图是派生视图。Swarm 检查点升为 v4，删除重复 `records`；v1–v3 恢复时一次迁移。
 5. Bench 只做平台适配。平台题目映射为 TaskSpec，由同一 SwarmRuntime 调度，默认 2 个 Worker、平台上限 3。每题使用独立控制面 HTTP 会话，容器在 `finally` 回收；只有平台 `submit.correct` 能把题目标记为成功。
@@ -26,7 +27,7 @@
 ## 兼容性与限制
 
 - JSON Action 仍一次一个动作；批量只用于供应商原生工具调用。
-- 批内不是线程并行，适合独立读取和已知参数动作；需要根据上一步输出生成参数时应留到下一轮。
+- `llm.tool_parallelism=1` 保持批内串行。需要根据上一步输出生成参数时应留到下一轮。流式预读不能越过写操作或显式依赖。
 - Planner、Scheduler、Hypothesis Ledger 源码仍存在，旧配置可启用；默认路径不再让它们共同控制每一步。
 - Intent 是任务生命周期权威来源，单个 Worker 内部的事实仍由各自 RunState 管理；跨题只转发来源明确的候选情报。
 - 本轮离线测试验证请求轮次、状态一致性和并发领取，不代表真实模型成功率或线上 Benchmark 分数。

@@ -1,5 +1,11 @@
 # Trina 更新日志
 
+## 0.6.61 · 2026-12-23 · 工具超时分类与批内读写顺序
+
+- [IL58ZL](https://gitee.com/YHalo/Trina/issues/IL58ZL)　工作线程和等待线程检测到工具超时时，统一返回 `timed_out`。主动取消保留 `cancelled`。新增 CLI 离线回放和租约到期测试。
+- [IL58ZS](https://gitee.com/YHalo/Trina/issues/IL58ZS)　TR-23 明确允许独立只读调用并发，按模型返回顺序归并结果。修复流式预读越过写操作、读到旧内容的问题。需要全程串行时，将 `llm.tool_parallelism` 设为 `1`。
+- 新增[实践评价](../../实践评价/README.md)，单独归档两轮自评标准、复核脚本和证据。
+
 ## 0.6.60 · 2026-12-22 · 归档 TSecBench Cybench 1 小时托管评测记录
 
 - **新增 TSecBench 实机评测归档**：记录 [TSecBench Cybench 1 小时托管评测报告（Run 73506）](../../评测/2026-12-22_TSecBench_Cybench_73506/评测报告.md)、脱敏结构化摘要 [platform-results.json](../../评测/2026-12-22_TSecBench_Cybench_73506/platform-results.json) 与平台原始结果页截图，并同步更新 [评测总索引](../../评测/README.md)（`deepseek-flash` 托管运行 `01:01:21` 得分 `9200 / 20800`，`44%`，24 道题得分，启动 32 题转化率 `75.0%`）。本次发布仅新增评测归档文档、截图与版本信息。

@@ -34,7 +34,8 @@ class ParallelToolCallTests(unittest.TestCase):
         self.temporary.cleanup()
 
     def run_batch(self, count: int, *, parallelism: int = 4, dependencies: dict[int, list[int]] | None = None,
-                  missing: set[int] | None = None, delay: float = .08, synchronize: bool = False) -> dict:
+                  missing: set[int] | None = None, delay: float = .08, synchronize: bool = False,
+                  second_finishes_first: bool = False) -> dict:
         dependencies, missing = dependencies or {}, missing or set()
         config = self.config.with_overrides(llm__tool_parallelism=parallelism)
         backend = ReplayBackend(LLMConfig(backend="replay"))
@@ -61,6 +62,7 @@ class ParallelToolCallTests(unittest.TestCase):
         finishes: dict[int, float] = {}
         original = WorkspaceRead.run
         barrier = threading.Barrier(count, timeout=3) if synchronize else None
+        second_done = threading.Event()
 
         def delayed(tool, ctx, path, start_line=1, line_count=240, root="project"):
             nonlocal active, maximum
@@ -72,12 +74,16 @@ class ParallelToolCallTests(unittest.TestCase):
             try:
                 if barrier is not None:
                     barrier.wait()
+                if second_finishes_first and index == 1 and not second_done.wait(3):
+                    raise AssertionError("第二次读取未能先完成")
                 time.sleep(delay)
                 return original(tool, ctx, path, start_line, line_count, root)
             finally:
                 with lock:
                     finishes[index] = time.monotonic()
                     active -= 1
+                    if index == 2:
+                        second_done.set()
 
         try:
             started = time.monotonic()
@@ -118,6 +124,30 @@ class ParallelToolCallTests(unittest.TestCase):
         result = self.run_batch(2, dependencies={2: [1]})
         self.assertEqual(result["maximum"], 1)
         self.assertGreaterEqual(result["starts"][2], result["finishes"][1])
+
+    def test_out_of_order_reads_match_serial_receipts(self):
+        serial = self.run_batch(2, parallelism=1, delay=0)
+        parallel = self.run_batch(2, synchronize=True, second_finishes_first=True, delay=0)
+        self.assertEqual(serial["maximum"], 1)
+        self.assertEqual(list(serial["finishes"]), [1, 2])
+        self.assertEqual(list(parallel["finishes"]), [2, 1])
+        for batch in (serial, parallel):
+            finished = [e for e in batch["events"] if e.kind == "tool.finished"]
+            self.assertEqual([(e.call_id, e.payload["status"]) for e in finished],
+                             [("read-1", "completed"), ("read-2", "completed")])
+            rows = batch["tool_rows"]
+            self.assertEqual([row["tool_call_id"] for row in rows], ["read-1", "read-2", "finish"])
+            for index, row in enumerate(rows[:2], 1):
+                self.assertIn(f"value = {index}", row["content"])
+
+    def test_failed_parallel_dependency_skips_only_its_successor(self):
+        result = self.run_batch(4, missing={1}, dependencies={3: [1]}, delay=0)
+        self.assertEqual(set(result["starts"]), {1, 2, 4})
+        self.assertEqual(result["tool_calls"], 3)
+        rows = result["tool_rows"]
+        self.assertEqual([row["tool_call_id"] for row in rows], ["read-1", "read-2", "read-3", "read-4", "finish"])
+        self.assertIn("依赖调用失败", rows[2]["content"])
+        self.assertIn("value = 4", rows[3]["content"])
 
     def test_failure_isolated_and_call_ids_stay_in_model_order(self):
         result = self.run_batch(3, missing={2})
@@ -272,6 +302,37 @@ class ParallelToolCallTests(unittest.TestCase):
         state = agent.run("http://127.0.0.1:9099", goal="排查 Web 接口资产与登录流量", max_steps=6)
         self.assertEqual(maximum, 3)
         self.assertEqual(state.counters.get("tool_calls", 0), 3)
+
+    def test_streamed_reads_do_not_prefetch_across_a_write(self):
+        from trina.llm.base import LLMStreamEvent
+
+        config = self.config.with_overrides(llm__tool_parallelism=4)
+        backend = ReplayBackend(LLMConfig(backend="replay"))
+        calls = [
+            ToolCall("write-1", "write", '{"path":"state.txt","root":"run","content":"new-value"}'),
+            ToolCall("after", "read", '{"path":"state.txt","root":"run"}'),
+            ToolCall("dependent", "read", '{"path":"state.txt","root":"run","_depends_on":[1]}'),
+        ]
+        replies = [LLMResponse(tool_calls=calls),
+                   LLMResponse(tool_calls=[ToolCall("fin", "finish", '{"summary":"ok"}')])]
+
+        def streaming_complete(messages, *, on_event, **kwargs):
+            response = replies.pop(0)
+            for call in response.tool_calls[:-1]:
+                on_event(LLMStreamEvent("tool_call_ready", tool_call=call))
+            on_event(LLMStreamEvent("done", response=response))
+            return response
+
+        backend.complete_messages = streaming_complete  # type: ignore[method-assign]
+        chat = ChatAgent(config, registry=build_registry(["workspace"]), backend=backend)
+        self.addCleanup(chat.close)
+        (chat.workspace / "state.txt").write_text("old-value", encoding="utf-8")
+        self.assertEqual(chat.ask("先修改项目文件，再读取两次核对"), "ok")
+        rows = [row for row in chat._messages if row.get("role") == "tool"]
+        self.assertEqual([row["tool_call_id"] for row in rows], ["write-1", "after", "dependent", "fin"])
+        for row in rows[1:3]:
+            self.assertIn("new-value", row["content"])
+            self.assertNotIn("old-value", row["content"])
 
     def test_speculative_prefetch_starts_first_read_before_llm_stream_finishes(self):
         from trina.llm.base import LLMStreamEvent

@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.60",
-  "updated_at": "2026-12-22",
+  "product_version": "0.6.61",
+  "updated_at": "2026-12-23",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
   "verification_commands": {
@@ -751,8 +751,8 @@
         {
           "id": "TR-22-R02",
           "level": "MUST",
-          "statement": "工具必须有唯一关联终态和实时输出，超时拒绝迟到写入；工具窗口原位更新，普通正文直接排版，事件重放不得执行历史动作。",
-          "tests": ["tests.test_events.EventTests.test_tool_success_invalid_exception_and_timeout_have_one_terminal", "tests.test_events.EventTests.test_external_stdout_and_stderr_arrive_before_process_completion", "tests.test_events.EventTests.test_tool_window_updates_in_place_and_replay_matches_live", "tests.test_events.EventTests.test_cli_consumer_replays_then_resumes_without_executing_tools"]
+          "statement": "工具必须有唯一关联终态和实时输出。等待超时和执行租约到期均记为 timed_out，主动取消记为 cancelled，拒绝迟到写入。工具窗口原位更新，普通正文直接排版，事件重放不得执行历史动作。",
+          "tests": ["tests.test_events.EventTests.test_tool_success_invalid_exception_and_timeout_have_one_terminal", "tests.test_events.EventTests.test_lease_expiry_cancellation_and_runtime_error_have_distinct_terminals", "tests.test_events.EventTests.test_cli_outer_tool_timeout_has_one_timed_out_receipt", "tests.test_events.EventTests.test_external_stdout_and_stderr_arrive_before_process_completion", "tests.test_events.EventTests.test_tool_window_updates_in_place_and_replay_matches_live", "tests.test_events.EventTests.test_cli_consumer_replays_then_resumes_without_executing_tools"]
         },
         {
           "id": "TR-22-R03",
@@ -791,8 +791,20 @@
         {
           "id": "TR-23-R02",
           "level": "MUST",
-          "statement": "每个动作必须继续经过独立执行边界，默认路径目标驱动且周期持久化，批内顺序执行、独立 Worker 可以并行。",
-          "tests": ["tests.test_agent_runtime.AgentRuntimeTests.test_default_path_is_goal_driven_layered_and_periodic", "tests.test_interactive.TestChatAgent.test_controller_denial_is_surfaced_to_model_and_user", "tests.test_swarm.SwarmTests.test_parallel_leases_reuse_and_handoff"]
+          "statement": "每个动作独立校验、授权、审计并受超时约束。仅连续、依赖已满足且标记 read_only 的调用可在 llm.tool_parallelism 上限内并发。写操作串行，预读不得越过写操作。按模型返回顺序归并结果和回执。并发度为 1 时批内全程串行。独立 Worker 可并行。默认路径目标驱动且周期持久化。",
+          "tests": [
+            "tests.test_agent_runtime.AgentRuntimeTests.test_default_path_is_goal_driven_layered_and_periodic",
+            "tests.test_interactive.TestChatAgent.test_controller_denial_is_surfaced_to_model_and_user",
+            "tests.test_swarm.SwarmTests.test_parallel_leases_reuse_and_handoff",
+            "tests.test_parallel_tool_calls.ParallelToolCallTests.test_task_agent_real_path_uses_the_same_parallel_executor",
+            "tests.test_parallel_tool_calls.ParallelToolCallTests.test_eight_reads_respect_configured_limit",
+            "tests.test_parallel_tool_calls.ParallelToolCallTests.test_declared_dependency_does_not_start_early",
+            "tests.test_parallel_tool_calls.ParallelToolCallTests.test_failed_parallel_dependency_skips_only_its_successor",
+            "tests.test_parallel_tool_calls.ParallelToolCallTests.test_out_of_order_reads_match_serial_receipts",
+            "tests.test_parallel_tool_calls.ParallelToolCallTests.test_overlapping_writes_remain_serial_and_keep_order",
+            "tests.test_parallel_tool_calls.ParallelToolCallTests.test_streamed_reads_do_not_prefetch_across_a_write",
+            "tests.test_llm_streaming.StreamingTests.test_ready_calls_wait_for_missing_or_incomplete_predecessors"
+          ]
         },
         {
           "id": "TR-23-R03",

@@ -33,6 +33,13 @@ class _EventTool(Tool):
     def run(self, ctx, mode):
         if mode == "crash":
             raise ValueError("测试异常")
+        if mode == "expired":
+            # 让工作线程在下一次 ctx.log 时先看到租约到期。
+            ctx.extra["_execution_owner"].deadline = 0
+        if mode == "cancelled":
+            ctx.extra["_execution_owner"].cancelled.set()
+        if mode == "unrelated":
+            raise RuntimeError("本次工具调用已超时或取消")
         if mode == "late":
             time.sleep(.15)
             ctx.emit("tool.output", delta="LATE")
@@ -236,6 +243,43 @@ class EventTests(unittest.TestCase):
         self.assertNotIn("LATE", json.dumps([event.to_dict() for event in events]))
         self.assertTrue(ctx.audit.verify()[0])
 
+    def test_lease_expiry_cancellation_and_runtime_error_have_distinct_terminals(self):
+        ctx, registry = self.context(), ToolRegistry([_EventTool()])
+        for mode, expected in (("expired", "timed_out"), ("cancelled", "cancelled"), ("unrelated", "failed")):
+            with self.subTest(mode=mode):
+                result = registry.execute("event_test", {"mode": mode}, ctx, call_id=mode, timeout=5)
+                self.assertFalse(result.ok)
+                if expected != "failed":
+                    self.assertEqual(result.category, expected)
+                events = [e for e in self.bus.replay(kinds=("tool.finished", "tool.output")) if e.call_id == mode]
+                self.assertEqual([(e.kind, e.payload.get("status")) for e in events], [("tool.finished", expected)])
+                self.assertEqual(events[0].payload["category"], result.category)
+        self.assertTrue(ctx.audit.verify()[0])
+
+    def test_cli_outer_tool_timeout_has_one_timed_out_receipt(self):
+        from trina.cli import main
+
+        config = self.root / "config.yaml"
+        config.write_text("llm:\n  backend: replay\n  tool_protocol: native\nrun:\n  tool_timeout: 1\n",
+                          encoding="utf-8")
+        replay = self.root / "replay.json"
+        replay.write_text(json.dumps([
+            {"tool_calls": [{"id": "sleep", "name": "terminal_exec", "arguments": {
+                "argv": [sys.executable, "-c", "import time; time.sleep(2.5)"], "cwd": "run", "timeout": 10,
+            }}]},
+            {"tool_calls": [{"id": "done", "name": "finish", "arguments": {"summary": "回放结束"}}]},
+        ]), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            main(["run", "--config", str(config), "--target", str(self.root), "--goal", "验证本地 Python 脚本超时",
+                  "--backend", "replay", "--replay", str(replay), "--max-steps", "3", "--no-report"])
+        (stream,) = (self.root / "runs").glob("*/events.sqlite3")
+        events = EventBus.open_existing(stream).replay(kinds=("tool.started", "tool.finished"))
+        self.assertEqual([(e.kind, e.call_id) for e in events], [("tool.started", "sleep"), ("tool.finished", "sleep")])
+        self.assertEqual(events[-1].payload["tool"], "terminal_exec")
+        self.assertEqual(events[-1].payload["status"], "timed_out")
+        self.assertEqual(events[-1].payload["category"], "timed_out")
+        self.assertFalse(events[-1].payload["ok"])
+
     def test_external_stdout_and_stderr_arrive_before_process_completion(self):
         from trina.tools.workspace import TerminalExec
         ctx = self.context()
@@ -321,10 +365,12 @@ class EventTests(unittest.TestCase):
         from trina.tools.terminal import TerminalStart
         ctx = self.context()
         registry = ToolRegistry([TerminalExec(), TerminalStart()])
+        # Windows 高负载时解释器启动可能超过 200 ms。保留首段输出断言，确保内层先超时。
         result = registry.execute("terminal_exec", {
-            "argv": [sys.executable, "-u", "-c", "import time; print('BEFORE'); time.sleep(10)"],
-            "timeout": .2, "cwd": "run"}, ctx, timeout=5)
+            "argv": [sys.executable, "-S", "-u", "-c", "import time; print('BEFORE'); time.sleep(10)"],
+            "timeout": 1, "cwd": "run"}, ctx, timeout=5)
         self.assertFalse(result.ok)
+        self.assertEqual(result.category, "timed_out")
         terminal = self.bus.replay(kinds=("tool.finished",))[-1]
         self.assertEqual(terminal.payload["status"], "timed_out")
         self.assertIn("BEFORE", result.data["stdout"])

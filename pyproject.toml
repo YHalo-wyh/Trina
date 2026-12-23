@@ -1,6 +1,6 @@
 [project]
 name = "trina"
-version = "0.6.60"
+version = "0.6.61"
 description = "Trina · 面向授权渗透与本地编程的确定性 Agent"
 requires-python = ">=3.10"
 dependencies = [

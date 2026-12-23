@@ -128,7 +128,7 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；预览截图
 
 [运行时](../trina/brain/runtime.py)按提交顺序记录批内结果。部分只读调用的执行时间可以重叠，因此回执顺序不能证明实际完成顺序。跨 Worker 的并行由调度器管理。
 
-[行为规约](../规约/规约.md)第 19 节和机器规则 `TR-23-R02` 要求批内顺序执行。`v0.6.40` 的只读并发行为与该要求有差异，验收时应区分执行顺序和回执顺序。
+[行为规约](../规约/规约.md)第 19 节和机器规则 `TR-23-R02` 只允许连续、依赖已满足的只读调用并发。写操作等待前组归并。流式预读只处理从批首开始的独立只读调用，写入前丢弃剩余预读结果。`llm.tool_parallelism=1` 关闭预读和批内并发。
 
 控制器在完整参数校验和实际执行之前作出授权决定。单凭 `executed` 无法证明调用成功。
 
@@ -174,7 +174,7 @@ ScopeSentry由外置Capability通过 `mcp_http` 复用 `ctx.http`；预览截图
 | `trina.llm.cache` | `CachePolicy.for_request/apply` | 供应商缓存字段在请求边界适配（含 Anthropic 尾部滑动断点）；内部前缀标识、明确能力及一次有界降级；不推测服务端 KV 命中 |
 | `trina.chat_store` | `ChatStore.save/list/load/acquire` | 按项目保存 SQLite WAL 事务快照，支持多模态内容块列表；列表只查元数据；对话独占锁先于读取；不导出供应商配置、不执行历史动作 |
 | `trina.session_title` | `generate_session_title`、`fallback_session_title`、`parse_generated_title` | 首条有效请求先生成确定性临时标题；当前对话轮次完成并保存后，隔离的小型标题协议生成目标级短标题，避免与主请求争用连接；失败时保留临时标题 |
-| `trina.brain.chat` | `ChatAgent.ask/save/close`、`ChatAgent.resume(config, run_id, **kwargs)` | **对话式大脑**：使用标准 API 的原生 `tools` / `tool_calls` 并维护 assistant-tool 配对；同一原生响应的多个调用按顺序执行后一次回灌，避免共享状态并发写；JSON/DSML 仅为兼容回退且不会显示成正文；共用护栏、控制器、审计和审批；自动保存及跨实例恢复，但不恢复旧进程或重放工具 |
+| `trina.brain.chat` | `ChatAgent.ask/save/close`、`ChatAgent.resume(config, run_id, **kwargs)` | 使用原生 `tools` / `tool_calls` 并维护 assistant-tool 配对。独立只读调用可并发，按原序归并后统一回传。JSON/DSML 仅为兼容回退且不会显示成正文。共用护栏、控制器、审计和审批。自动保存及跨实例恢复，恢复时不重启旧进程或重放工具 |
 | `trina.llm` | `complete_messages(messages, on_event=, tools=)`、`image_content_block`、`LLMStreamEvent`、`LLMUsage` | 标准结构化消息与多模态图片块；Chat / Anthropic / Responses 三个 API 方言均支持原生工具调用序列化与 SSE 增量解析；后端级 HTTP 连接复用、正常 EOF 兼容、截断校验与真实用量汇总 |
 | `trina.providers` / `trina.model_ui` | `ProviderPreset`、`ProviderProfile`、`ProfileStore`、`ModelManager` | 以供应商整条配置管理地址、单个 Key、模型、备注、思考档位与上下文窗口；只接受仓库外的 v2 文件，旧格式明确拒绝；编辑、切换与删除由同一管理层原子保存 |
 | `trina.provider_form` | `ProviderEditor` | 单页草稿表单；测试通过回调复用 LLM 后端，字段修改使旧结果失效，保存前校验，取消和测试不写入配置，不切换当前供应商 |

@@ -445,7 +445,7 @@ class OpenAICompatBackend(LLMBackend):
                 timing.setdefault("headers_seconds", round(time.perf_counter() - started, 4))
                 if on_event is not None:
                     on_event(LLMStreamEvent("start"))
-                ready_emitted: set[int] = set()
+                next_ready = 0
                 for event_name, data in _iter_sse(response):
                     if data == "[DONE]":
                         if self.config.api == "chat":
@@ -478,26 +478,26 @@ class OpenAICompatBackend(LLMBackend):
                         _accumulate_tool_call(tool_parts, chunk)
                     if on_event is not None and len(tool_parts) > 1:
                         max_slot = max(tool_parts)
-                        for slot_idx in sorted(tool_parts):
-                            if slot_idx >= max_slot or slot_idx in ready_emitted:
-                                continue
-                            slot = tool_parts[slot_idx]
+                        # 只交付连续的完整前缀，避免乱序分片让预读越过尚未收齐的写操作。
+                        while next_ready < max_slot and next_ready in tool_parts:
+                            slot = tool_parts[next_ready]
                             if not slot.get("name"):
-                                continue
+                                break
                             try:
                                 parsed_args = json.loads(slot.get("arguments") or "{}")
                             except json.JSONDecodeError:
-                                continue
-                            if isinstance(parsed_args, dict):
-                                ready_emitted.add(slot_idx)
-                                on_event(LLMStreamEvent(
-                                    "tool_call_ready",
-                                    tool_call=ToolCall(
-                                        id=slot.get("id") or f"call_{slot_idx}",
-                                        name=slot["name"],
-                                        arguments=slot.get("arguments") or "{}",
-                                    ),
-                                ))
+                                break
+                            if not isinstance(parsed_args, dict):
+                                break
+                            on_event(LLMStreamEvent(
+                                "tool_call_ready",
+                                tool_call=ToolCall(
+                                    id=slot.get("id") or f"call_{next_ready}",
+                                    name=slot["name"],
+                                    arguments=slot.get("arguments") or "{}",
+                                ),
+                            ))
+                            next_ready += 1
                     if nested_usage:
                         usage_raw = _merge_usage(usage_raw, nested_usage)
                     terminal = terminal or ended
