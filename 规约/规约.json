@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "contract_id": "trina-product-contract",
-  "product_version": "0.6.61",
+  "product_version": "0.6.62",
   "updated_at": "2026-12-23",
   "normative_document": "规约/规约.md",
   "requirements_document": "需求/需求.md",
@@ -751,8 +751,17 @@
         {
           "id": "TR-22-R02",
           "level": "MUST",
-          "statement": "工具必须有唯一关联终态和实时输出。等待超时和执行租约到期均记为 timed_out，主动取消记为 cancelled，拒绝迟到写入。工具窗口原位更新，普通正文直接排版，事件重放不得执行历史动作。",
-          "tests": ["tests.test_events.EventTests.test_tool_success_invalid_exception_and_timeout_have_one_terminal", "tests.test_events.EventTests.test_lease_expiry_cancellation_and_runtime_error_have_distinct_terminals", "tests.test_events.EventTests.test_cli_outer_tool_timeout_has_one_timed_out_receipt", "tests.test_events.EventTests.test_external_stdout_and_stderr_arrive_before_process_completion", "tests.test_events.EventTests.test_tool_window_updates_in_place_and_replay_matches_live", "tests.test_events.EventTests.test_cli_consumer_replays_then_resumes_without_executing_tools"]
+          "statement": "工具必须有唯一关联终态和实时输出。等待超时和执行租约到期均记为 timed_out，主动取消记为 cancelled，拒绝迟到写入。工具窗口原位更新，普通正文直接排版。Bash 工具卡在实时显示和回放时保留原始命令，展开后区分命令与输出。事件重放不得执行历史动作。",
+          "tests": [
+            "tests.test_events.EventTests.test_tool_success_invalid_exception_and_timeout_have_one_terminal",
+            "tests.test_events.EventTests.test_lease_expiry_cancellation_and_runtime_error_have_distinct_terminals",
+            "tests.test_events.EventTests.test_cli_outer_tool_timeout_has_one_timed_out_receipt",
+            "tests.test_events.EventTests.test_external_stdout_and_stderr_arrive_before_process_completion",
+            "tests.test_events.EventTests.test_tool_window_updates_in_place_and_replay_matches_live",
+            "tests.test_events.EventTests.test_cli_consumer_replays_then_resumes_without_executing_tools",
+            "tests.test_console_output.ConsoleOutputTests.test_bash_keeps_command_when_silent_and_across_view_modes",
+            "tests.test_console_output.ConsoleOutputTests.test_bash_replay_shows_original_multiline_command_above_output"
+          ]
         },
         {
           "id": "TR-22-R03",

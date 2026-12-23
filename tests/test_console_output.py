@@ -59,6 +59,51 @@ class ConsoleOutputTests(unittest.TestCase):
         self.ui.toggle_all_tools()
         self.assertNotIn("-15", self.screen())
 
+    def test_bash_keeps_command_when_silent_and_across_view_modes(self):
+        self.ui.tool_activity = "concise"
+        command = "git status --short"
+        self.bus.publish("tool.requested", call_id="status", tool="bash", params={"command": command})
+        self.assertIn(command, self.screen())
+        self.bus.publish("tool.started", call_id="status", tool="bash",
+                         params={"command": command, "cwd": "project", "timeout": 120, "pty": True})
+        self.assertIn(command, self.screen())
+        self.bus.publish("tool.finished", call_id="status", tool="bash", status="completed",
+                         command="/bin/bash -lc " + command, duration=.1, summary="bash 完成，退出码 0",
+                         data={"stdout": "", "stderr": "", "exit_code": 0})
+        self.assertEqual(len(self.ui._chunks), 1)
+        self.assertIn(command, self.screen())
+        self.assertNotIn("bash 完成", self.screen())
+        card = self.ui._chunks[0].tool_card
+        self.assertIn("git status", card.at_width(24))
+        self.assertIn(command, card.log_text()[1])
+        self.ui.toggle_all_tools()
+        expanded = self.screen()
+        self.assertEqual(expanded.count(command), 1)
+        self.assertLess(expanded.index(command), expanded.index("─── Output"))
+        self.assertNotIn("-lc", expanded)
+        self.assertNotIn('"timeout"', expanded)
+        self.assertIn("exit 0", expanded)
+        self.assertIn("（无输出）", expanded)
+
+    def test_bash_replay_shows_original_multiline_command_above_output(self):
+        command = "printf '%s' '一 二' | cat\nprintf done"
+        self.bus.publish("tool.started", call_id="pipe", tool="bash", params={"command": command})
+        self.bus.publish("tool.output", call_id="pipe", stream="stdout", delta="部分输出")
+        self.assertIn("部分输出", self.screen())
+        self.bus.publish("tool.finished", call_id="pipe", tool="bash", status="failed",
+                         command="/bin/bash -lc " + command, error="退出码 1",
+                         data={"stdout": "部分输出", "stderr": "操作失败", "exit_code": 1})
+        plain = []
+        replay = EventTranscript(plain.append)
+        for event in self.bus.replay():
+            replay.consume(event)
+        for card in (self.screen(), plain[0]):
+            self.assertIn("printf '%s' '一 二' | cat", card)
+            self.assertLess(card.index("printf done"), card.index("─── Output"))
+            self.assertLess(card.index("─── Output"), card.index("部分输出"))
+            self.assertIn("操作失败", card)
+            self.assertNotIn("-lc", card)
+
     @patch("trina.transcript.copy_to_terminal")
     def test_mouse_and_keys_keep_the_same_target(self, copy):
         self.finish("long")

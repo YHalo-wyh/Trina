@@ -313,8 +313,13 @@ def render_tool_call(tool: str, params: dict[str, Any], *, status: str = "runnin
 
 
 def tool_card_input(tool: str, params: dict[str, Any], command: str = "") -> str | list[str] | tuple[str, ...] | dict[str, Any]:
-    """Shell 卡片优先读取原始参数边界，旧事件可用记录中的命令。"""
-    if public_tool_name(tool) in {"shell", "terminal_start"}:
+    """优先显示调用方提交的脚本或参数，旧事件回退到记录中的命令行。"""
+    name = public_tool_name(tool)
+    if name == "bash":
+        script = params.get("command")
+        if isinstance(script, str) and script.strip():
+            return script
+    if name in {"bash", "shell", "terminal_start"}:
         argv = params.get("argv")
         if isinstance(argv, (list, tuple)) and argv and all(isinstance(arg, str) for arg in argv):
             return argv
@@ -358,6 +363,9 @@ def render_tool_call_fragments(tool: str, params: dict[str, Any], *, status: str
     details = f"{duration:.1f}s" if status not in {"requested", "awaiting_approval", "running"} or duration else ""
     if exit_code is not None:
         details = separator.join(part for part in (details, f"exit {exit_code}") if part)
+    if (status == "completed" and exit_code == 0 and public_tool_name(tool) in {"bash", "shell"}
+            and not (output or stderr or error)):
+        output = "（无输出）"
     return _render_tool_box_fragments(title, arguments, output, stderr, error, details, record,
                                       width=width, color=color, palette=palette, status=status, input_label=input_label,
                                       is_diff=tool == "workspace_git" and params.get("action") == "diff")

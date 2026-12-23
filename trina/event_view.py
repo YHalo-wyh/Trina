@@ -179,18 +179,23 @@ class EventTranscript:
                 stdout, stderr = data.get("stdout"), data.get("stderr")
                 output = str(stdout) if stdout is not None else ""
                 tool = payload.get("tool", row["tool"])
-                if public_tool_name(tool) in _READ_TOOLS and isinstance(data.get("text"), str):
+                name = public_tool_name(tool)
+                if name in _READ_TOOLS and isinstance(data.get("text"), str):
                     output = data["text"]
                 elif stdout is None:
                     output = str(payload.get("raw") or "") or (json.dumps(data, ensure_ascii=False, indent=2) if data else "")
                 if output or not row["output"].length:
                     row["output"] = _OutputPreview()
-                    row["output"].append(output or str(payload.get("summary") or ""))
+                    # 命令的空 stdout 也是有效结果，退出码已显示在标题中。
+                    if name in {"bash", "shell"} and stdout is not None:
+                        row["output"].append(output)
+                    else:
+                        row["output"].append(output or str(payload.get("summary") or ""))
                 if stderr:
                     row["stderr"] = _OutputPreview()
                     row["stderr"].append(str(stderr))
                 meta = (payload.get("metadata") or {}).get("command_output") or {}
-                if tool in {"terminal_exec", "shell"} and isinstance(meta, dict) and meta.get("sha256"):
+                if name in {"bash", "shell"} and isinstance(meta, dict) and meta.get("sha256"):
                     row["record_key"] = (event.run_id, str(data.get("evidence_id", "")), str(meta["sha256"]))
                 row["truncated"] = bool(payload.get("truncated"))
                 row.update(status=payload.get("status", "failed"), error=payload.get("error", ""),
@@ -250,7 +255,7 @@ class EventTranscript:
             return key + ("收起" if card.expanded else "展开")
 
         def summary(width: int) -> str | None:
-            from .console_state import _fit_cells
+            from .console_state import _cells, _fit_cells
             from .ui_theme import ascii_mode
             if card.activity == "detailed" or not card.compactable or card.expanded:
                 return None
@@ -262,14 +267,23 @@ class EventTranscript:
                                 if visible_input.get(k)), "")
             else:
                 subject = shlex.join(visible_input) if isinstance(visible_input, (list, tuple)) else visible_input
+            simple = ascii_mode(self.palette)
+            is_command = name in {"bash", "shell", "terminal_start"} and bool(visible_input)
             if not subject:
                 subject = output.split("\n", 1)[0]
             elif output and "\n" not in output.rstrip("\n") and len(output) <= 100:
-                subject = f"{subject}  {output.rstrip()}"
-            simple = ascii_mode(self.palette)
+                separator = ("  ->  " if simple else "  →  ") if is_command else "  "
+                subject = f"{subject}{separator}{output.rstrip()}"
             icon = ("+" if simple else "✓") if snapshot["status"] == "completed" else ("..." if simple else "⋯")
             duration = f"  {snapshot['duration']:.1f}s" if snapshot.get("duration") else ""
             hint = "  已复制保留输出" if card.copied else "  " + toggle_hint()
+            if is_command:
+                # 窄屏优先保留命令开头，避免耗时和快捷键挤掉整条命令。
+                prefix, suffix = f"{icon} {name}  ", duration + hint
+                available = width - _cells(prefix + suffix)
+                if available < 16:
+                    return _fit_cells(prefix + subject, width)
+                return prefix + _fit_cells(subject, available) + suffix
             return _fit_cells(f"{icon} {name}{duration}{hint}  {subject}", width)
 
         def display(width: int) -> dict[str, Any]:
